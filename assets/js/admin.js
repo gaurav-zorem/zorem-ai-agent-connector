@@ -638,6 +638,22 @@
 			bindSettingsForm( this );
 		} );
 
+		/*
+		 * Settings tab: the endpoint badge follows its switch before Save, so
+		 * the card never contradicts itself.
+		 */
+		$( document ).on( 'change', 'input[name="mcp_enabled"]', function () {
+			const on = $( this ).is( ':checked' );
+			const $badge = $( '[data-aaos-mcp-badge]' );
+
+			$badge
+				.toggleClass( 'zui-badge--success', on )
+				.toggleClass( 'zui-badge--neutral', ! on );
+			$badge
+				.find( '[data-aaos-mcp-badge-text]' )
+				.text( $badge.data( on ? 'on' : 'off' ) );
+		} );
+
 		$( document ).on(
 			'click',
 			'[data-aaos-copy-diagnostics]',

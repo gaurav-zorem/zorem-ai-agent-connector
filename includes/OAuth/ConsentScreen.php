@@ -261,7 +261,6 @@ final class ConsentScreen {
 	 * Validate the request, and connect a trusted app at once.
 	 */
 	private function validate(): void {
-
 		/*
 		 * A request that fails validation is explained on this screen, never
 		 * answered with a redirect: anyone can register a client and send an
@@ -343,7 +342,7 @@ final class ConsentScreen {
 	private function trust( Agent $agent, string $client_id ): void {
 		$trusted = (array) $agent->meta( self::TRUST_META, array() );
 
-		$trusted[ $client_id ]                           = (array) ( $trusted[ $client_id ] ?? array() );
+		$trusted[ $client_id ]                          = (array) ( $trusted[ $client_id ] ?? array() );
 		$trusted[ $client_id ][ get_current_user_id() ] = time();
 
 		$this->agents->update_meta( array( self::TRUST_META => array_slice( $trusted, -20, null, true ) ) );

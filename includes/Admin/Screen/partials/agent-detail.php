@@ -55,6 +55,10 @@ $ai_agent_os_sections = array(
 		'label' => __( 'Permissions', 'zorem-ai-agent-connector' ),
 		'icon'  => 'shield-check',
 	),
+	'skills'      => array(
+		'label' => __( 'Skills', 'zorem-ai-agent-connector' ),
+		'icon'  => 'book-open',
+	),
 	'connect'     => array(
 		'label' => __( 'Connect', 'zorem-ai-agent-connector' ),
 		'icon'  => 'globe',
@@ -100,7 +104,19 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 ?>
 <div class="zui-card aaos-agenthead">
 
-	<a class="aaos-agenthead__back" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ai-agent-os', 'tab' => 'agent' ), admin_url( 'admin.php' ) ) ); ?>">
+	<a class="aaos-agenthead__back" href="
+	<?php
+	echo esc_url(
+		add_query_arg(
+			array(
+				'page' => 'ai-agent-os',
+				'tab'  => 'agent',
+			),
+			admin_url( 'admin.php' )
+		)
+	);
+	?>
+	">
 		&larr; <?php esc_html_e( 'All agents', 'zorem-ai-agent-connector' ); ?>
 	</a>
 
@@ -164,7 +180,7 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 		</span>
 
 		<?php
-		// Every app signed in as the agent now. ("no token issued" read like a problem for an agent connected by signing in.)
+		// Every app signed in as the agent now ("no token issued" read like a problem for an agent connected by signing in).
 		require_once __DIR__ . '/app-label.php';
 
 		$ai_agent_os_head_apps = array();
@@ -200,6 +216,11 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 		// -------------------------------------------------------- Permissions.
 		ai_agent_os_section_open( 'permissions', true );
 		require __DIR__ . '/permission-matrix.php';
+		ai_agent_os_section_close();
+
+		// ------------------------------------------------------------- Skills.
+		ai_agent_os_section_open( 'skills' );
+		require __DIR__ . '/agent-skills.php';
 		ai_agent_os_section_close();
 
 		// ------------------------------------------------------------ Connect.

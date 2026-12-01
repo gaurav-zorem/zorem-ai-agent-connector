@@ -1,6 +1,8 @@
 <?php
 /**
- * The Settings tab: general and diagnostics.
+ * The Settings tab: connections, the Activity Log (PRO, locked), and what
+ * uninstalling removes. Same ZUI layout as AI Agent OS PRO's Settings tab,
+ * without the shared connector link (this plugin has one agent).
  *
  * The AI provider is not here: which model a site may call is decided through
  * the bridge's model access, by the plugins that call one.
@@ -60,71 +62,156 @@ $ai_agent_os_fetch = static function ( string $route ): array {
 
 $ai_agent_os_settings = (array) ( $ai_agent_os_fetch( '/settings' )['settings'] ?? array() );
 
+/**
+ * A bare ZUI toggle named after its setting, labelled by the element with `$label_id`.
+ *
+ * @param string $id       Setting key; becomes the input name.
+ * @param string $label_id Id of the visible label.
+ */
+$ai_agent_os_toggle = static function ( string $id, string $label_id ) use ( $ai_agent_os_settings ): void {
+	ai_agent_os_render_control(
+		$id,
+		'toggle',
+		array(
+			'value'       => ! empty( $ai_agent_os_settings[ $id ] ),
+			'aria_labels' => $label_id,
+		)
+	);
+};
+
+$ai_agent_os_mcp_on = ! empty( $ai_agent_os_settings['mcp_enabled'] );
+
+$ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMenu::MENU_SLUG . '&tab=agent' );
+
 // One section, so no sidebar. Diagnostics moved to the Status tab, beside the versions it explains.
 ?>
 <div class="zui-layout zui-layout--full">
 
 	<div class="zui-content zui-content--full">
 
-		<?php
-		// ---------------------------------------------------------------- General.
-		ai_agent_os_section_open( 'general', true );
-		?>
-		<form class="aaos-settings-form" data-aaos-settings-form>
+		<?php ai_agent_os_section_open( 'general', true ); ?>
+		<form class="aaos-settings-form aaos-settings" data-aaos-settings-form>
 			<?php
 			ai_agent_os_section_header(
-				__( 'General', 'zorem-ai-agent-connector' ),
-				__( 'Whether AI apps can connect, and what is kept.', 'zorem-ai-agent-connector' ),
+				__( 'Settings', 'zorem-ai-agent-connector' ),
+				__( 'How AI apps reach this site, and what is kept.', 'zorem-ai-agent-connector' ),
 				true
 			);
 			?>
 
-			<div class="zui-card aaos-aligned">
-				<?php
-				ai_agent_os_render_fields(
-					array(
-						'mcp_enabled'              => array(
-							'type'  => 'toggle',
-							'title'   => __( 'Allow AI apps to connect', 'zorem-ai-agent-connector' ),
-							'desc'    => __( 'Off blocks every agent address. Agents and permissions are kept.', 'zorem-ai-agent-connector' ),
-							'tooltip' => __( 'This is the MCP endpoint every agent address uses. Turn it off to stop all AI apps at once.', 'zorem-ai-agent-connector' ),
-							'value' => ! empty( $ai_agent_os_settings['mcp_enabled'] ),
+			<?php // Connections. ?>
+			<div class="zui-card aaos-settings__card">
+				<div class="aaos-settings__head">
+					<div class="aaos-settings__titles">
+						<h3 class="zui-card__title">
+							<span id="mcp_enabled-label"><?php esc_html_e( 'Connections', 'zorem-ai-agent-connector' ); ?></span>
+							<?php ai_agent_os_render_tooltip( array( 'tooltip' => __( 'This is the MCP endpoint every agent address uses. Turn it off to stop all AI apps at once.', 'zorem-ai-agent-connector' ) ) ); ?>
+						</h3>
+						<p class="zui-card__sub"><?php esc_html_e( 'Off blocks the agent address. The agent and its permissions are kept.', 'zorem-ai-agent-connector' ); ?></p>
+					</div>
+					<span class="zui-badge <?php echo esc_attr( $ai_agent_os_mcp_on ? 'zui-badge--success' : 'zui-badge--neutral' ); ?>"
+						data-aaos-mcp-badge
+						data-on="<?php esc_attr_e( 'AI apps can connect', 'zorem-ai-agent-connector' ); ?>"
+						data-off="<?php esc_attr_e( 'AI apps blocked', 'zorem-ai-agent-connector' ); ?>">
+						<span class="zui-badge__dot"></span>
+						<span data-aaos-mcp-badge-text><?php echo esc_html( $ai_agent_os_mcp_on ? __( 'AI apps can connect', 'zorem-ai-agent-connector' ) : __( 'AI apps blocked', 'zorem-ai-agent-connector' ) ); ?></span>
+					</span>
+					<?php $ai_agent_os_toggle( 'mcp_enabled', 'mcp_enabled-label' ); ?>
+				</div>
+
+				<p class="aaos-settings__label">
+					<?php
+					echo wp_kses(
+						sprintf(
+							/* translators: %s: link to the Agent tab. */
+							esc_html__( 'Where to add the agent’s address (copy it from the %s tab)', 'zorem-ai-agent-connector' ),
+							'<a href="' . esc_url( $ai_agent_os_agent_url ) . '">' . esc_html__( 'Agent', 'zorem-ai-agent-connector' ) . '</a>'
 						),
-						'oauth_grok_registration'  => array(
-							'type'  => 'toggle',
-							'title'   => __( 'Let Grok sign in', 'zorem-ai-agent-connector' ),
-							'desc'    => __( 'Allow Grok (grok.com) connectors to sign in.', 'zorem-ai-agent-connector' ),
-							'tooltip' => __( 'Grok has to register with this site first. Only Grok’s own addresses (grok.com, x.ai) may register, and you still approve every connection. Turning it off disconnects Grok.', 'zorem-ai-agent-connector' ),
-							'value' => ! empty( $ai_agent_os_settings['oauth_grok_registration'] ),
-						),
-						'delete_data_on_uninstall' => array(
-							'type'  => 'toggle',
-							'title'   => __( 'Delete all data when uninstalling', 'zorem-ai-agent-connector' ),
-							'desc'    => __( 'Off keeps your agent and its permissions if the plugin is removed.', 'zorem-ai-agent-connector' ),
-							'value' => ! empty( $ai_agent_os_settings['delete_data_on_uninstall'] ),
-						),
-					)
-				);
-				?>
+						array( 'a' => array( 'href' => array() ) )
+					);
+					?>
+				</p>
+				<div class="aaos-settings__apps">
+					<div class="zui-list-row">
+						<div class="aaos-settings__app">
+							<strong>Claude</strong>
+							<span><?php esc_html_e( 'Settings → Connectors', 'zorem-ai-agent-connector' ); ?></span>
+						</div>
+					</div>
+					<div class="zui-list-row">
+						<div class="aaos-settings__app">
+							<strong>ChatGPT</strong>
+							<span><?php esc_html_e( 'Settings → Plugins (Developer mode)', 'zorem-ai-agent-connector' ); ?></span>
+						</div>
+					</div>
+					<div class="zui-list-row">
+						<div class="aaos-settings__app">
+							<strong>Grok</strong>
+							<span>
+								<span id="oauth_grok_registration-label"><?php esc_html_e( 'Let Grok sign in', 'zorem-ai-agent-connector' ); ?></span>
+								<?php ai_agent_os_render_tooltip( array( 'tooltip' => __( 'Grok has to register with this site first. Only Grok’s own addresses (grok.com, x.ai) may register, and you still approve every connection. Turning it off disconnects Grok.', 'zorem-ai-agent-connector' ) ) ); ?>
+							</span>
+						</div>
+						<?php $ai_agent_os_toggle( 'oauth_grok_registration', 'oauth_grok_registration-label' ); ?>
+					</div>
+				</div>
+			</div>
+
+			<?php // Activity Log: PRO, shown locked. Its controls have no name, so Save ignores them. ?>
+			<div class="zui-card aaos-settings__card aaos-locked-settings">
+				<div class="aaos-settings__head">
+					<div class="aaos-settings__titles">
+						<h3 class="zui-card__title"><?php esc_html_e( 'Activity Log', 'zorem-ai-agent-connector' ); ?></h3>
+						<p class="zui-card__sub"><?php esc_html_e( 'What your agent did on this site.', 'zorem-ai-agent-connector' ); ?></p>
+					</div>
+					<?php ai_agent_os_pro_badge(); ?>
+				</div>
+				<div class="zui-lock-section__preview">
+					<div class="zui-row zui-row--inline aaos-locked-row">
+						<div class="zui-row__head">
+							<span class="zui-row__label"><?php esc_html_e( 'Keep activity for', 'zorem-ai-agent-connector' ); ?></span>
+							<p class="zui-row__desc"><?php esc_html_e( 'How long each call your agent makes is kept.', 'zorem-ai-agent-connector' ); ?></p>
+						</div>
+						<div class="zui-row__control">
+							<div class="zui-segmented" aria-disabled="true">
+								<span class="zui-segmented__item"><?php esc_html_e( '7 days', 'zorem-ai-agent-connector' ); ?></span>
+								<span class="zui-segmented__item is-active"><?php esc_html_e( '30 days', 'zorem-ai-agent-connector' ); ?></span>
+								<span class="zui-segmented__item"><?php esc_html_e( '90 days', 'zorem-ai-agent-connector' ); ?></span>
+								<span class="zui-segmented__item"><?php esc_html_e( '1 year', 'zorem-ai-agent-connector' ); ?></span>
+							</div>
+						</div>
+					</div>
+					<div class="zui-row zui-row--inline aaos-locked-row">
+						<div class="zui-row__head">
+							<span class="zui-row__label"><?php esc_html_e( 'Keep the full request and reply', 'zorem-ai-agent-connector' ); ?></span>
+							<p class="zui-row__desc"><?php esc_html_e( 'Open any entry later to see what the AI asked for and what was sent back.', 'zorem-ai-agent-connector' ); ?></p>
+						</div>
+						<div class="zui-row__control">
+							<label class="zui-toggle" aria-disabled="true">
+								<input type="checkbox" class="zui-toggle__input" disabled>
+								<span class="zui-toggle__track"><span class="zui-toggle__thumb"></span></span>
+							</label>
+						</div>
+					</div>
+				</div>
+				<p class="aaos-locked-settings__cta">
+					<a class="zui-btn zui-btn-secondary" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'settings' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?></a>
+				</p>
+			</div>
+
+			<?php // Danger: what uninstalling removes. ?>
+			<div class="zui-card aaos-settings__card aaos-settings__danger">
+				<div class="zui-row zui-row--inline">
+					<div class="zui-row__head">
+						<span class="zui-row__label" id="delete_data_on_uninstall-label"><?php esc_html_e( 'Delete all data when uninstalling', 'zorem-ai-agent-connector' ); ?></span>
+						<p class="zui-row__desc"><?php esc_html_e( 'Off keeps your agent and its permissions if the plugin is removed.', 'zorem-ai-agent-connector' ); ?></p>
+					</div>
+					<div class="zui-row__control">
+						<?php $ai_agent_os_toggle( 'delete_data_on_uninstall', 'delete_data_on_uninstall-label' ); ?>
+					</div>
+				</div>
 			</div>
 		</form>
-
-		<?php // The Activity Log's settings, as locked PRO rows. ?>
-		<div class="zui-card aaos-locked-settings">
-			<div class="zui-card__head">
-				<h3 class="zui-card__title"><?php esc_html_e( 'Activity Log', 'zorem-ai-agent-connector' ); ?></h3>
-				<?php ai_agent_os_pro_badge(); ?>
-			</div>
-			<div class="zui-lock-section__preview">
-				<?php
-				ai_agent_os_locked_row( __( 'Keep activity for (days)', 'zorem-ai-agent-connector' ), __( 'How long each call your agents make is kept, from 7 to 365 days.', 'zorem-ai-agent-connector' ), 'number' );
-				ai_agent_os_locked_row( __( 'Keep the full request and reply', 'zorem-ai-agent-connector' ), __( 'Open any entry later to see what the AI asked for and what was sent back.', 'zorem-ai-agent-connector' ) );
-				?>
-			</div>
-			<p class="aaos-locked-settings__cta">
-				<a class="zui-btn zui-btn-secondary" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'settings' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?></a>
-			</p>
-		</div>
 
 		<?php ai_agent_os_section_close(); ?>
 

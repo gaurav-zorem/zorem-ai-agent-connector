@@ -45,6 +45,10 @@ $ai_agent_os_tabs = apply_filters(
 			'label'  => __( 'Agent', 'zorem-ai-agent-connector' ),
 			'source' => __DIR__ . '/tabs/agent.php',
 		),
+		'skills'   => array(
+			'label'  => __( 'Skills', 'zorem-ai-agent-connector' ),
+			'source' => __DIR__ . '/tabs/skills.php',
+		),
 		'activity' => array(
 			'label'  => __( 'Activity Log', 'zorem-ai-agent-connector' ),
 			'source' => __DIR__ . '/tabs/activity.php',

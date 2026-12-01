@@ -3,11 +3,11 @@
  * Plugin Name:       Zorem AI Agent Connector
  * Plugin URI:        https://wordpress.org/plugins/zorem-ai-agent-connector/
  * Description:       Connect Claude, ChatGPT and other AI apps to WordPress safely: an AI agent with its own identity and exact permissions, on top of the WordPress Abilities API and the official MCP Adapter.
- * Version:           1.4
+ * Version:           1.5
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * WC requires at least: 5.0
- * WC tested up to: 11.3.0
+ * WC tested up to: 11.3.1
  * Author:            zorem
  * Author URI:        https://www.zorem.com/
  * License:           GPL-2.0-or-later
@@ -21,6 +21,26 @@
 declare( strict_types=1 );
 
 defined( 'ABSPATH' ) || exit;
+
+/*
+ * WooCommerce High-Performance Order Storage (HPOS): compatible. Orders are
+ * only read and written through WooCommerce's own APIs (abilities, REST,
+ * wc_get_order(), the order object), never as posts, so they work with either
+ * order storage. Declared on load, before WooCommerce asks; nothing happens
+ * without WooCommerce.
+ *
+ * Declared before the check below on purpose: a copy that steps aside for
+ * another active Agent OS plugin still runs nothing that touches orders, and
+ * without the declaration WooCommerce lists it as incompatible with HPOS.
+ */
+add_action(
+	'before_woocommerce_init',
+	static function (): void {
+		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		}
+	}
+);
 
 /*
  * Another plugin already provides this plugin's classes, functions and data.
@@ -43,7 +63,7 @@ if ( defined( 'AI_AGENT_OS_FILE' ) ) {
 /** Display name. Not translated here: this file loads before text domains are. */
 define( 'AI_AGENT_OS_NAME', 'Zorem AI Agent Connector' );
 
-define( 'AI_AGENT_OS_VERSION', '1.4' );
+define( 'AI_AGENT_OS_VERSION', '1.5' );
 define( 'AI_AGENT_OS_FILE', __FILE__ );
 define( 'AI_AGENT_OS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_AGENT_OS_URL', plugin_dir_url( __FILE__ ) );
@@ -69,22 +89,6 @@ require_once AI_AGENT_OS_PATH . 'includes/Core/Autoloader.php';
 require_once AI_AGENT_OS_PATH . 'includes/functions.php';
 
 \AiAgentOs\Core\Autoloader::register();
-
-/*
- * WooCommerce High-Performance Order Storage (HPOS): compatible. Orders are
- * only read and written through WooCommerce's own APIs (abilities, REST,
- * wc_get_order(), the order object), never as posts, so they work with either
- * order storage. Declared on load, before WooCommerce asks; nothing happens
- * without WooCommerce.
- */
-add_action(
-	'before_woocommerce_init',
-	static function (): void {
-		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
-			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
-		}
-	}
-);
 
 /**
  * Boot the plugin.

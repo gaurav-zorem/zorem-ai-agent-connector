@@ -1,0 +1,36 @@
+/*
+ * Zorem Delivery Timeline admin notice (includes/Admin/DeliveryTimelineNotice.php).
+ *
+ * Built on ZUI's plugin-notice (`.zui-pnotice`), which renders outside
+ * `.zui-scope`. These rules add only full width and the "New" badge.
+ */
+
+/*
+ * Full width, lined up with WordPress's own notices. `clear` drops it below the
+ * floated "Screen Options / Help" tabs, which otherwise squeeze it beside them.
+ */
+.zui-pnotice.aaos-dtnotice {
+	clear: both;
+	width: auto;
+	max-width: none;
+	margin: 16px 20px 4px 2px;
+}
+
+.zui-pnotice.aaos-dtnotice .zui-pnotice__title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.zui-pnotice.aaos-dtnotice .aaos-dtnotice__badge {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--zui-primary, #3b64d3);
+	color: #ffffff;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-transform: uppercase;
+}

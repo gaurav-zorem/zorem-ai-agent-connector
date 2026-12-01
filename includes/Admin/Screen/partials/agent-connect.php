@@ -130,9 +130,9 @@ if ( ! $ai_agent_os_grok_on ) {
 
 // The apps signed in as this agent now, and who approved each (meta.grants, stored at approval).
 
-$ai_agent_os_signed  = (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_agent->get_id() ] ?? array() );
-$ai_agent_os_grants  = (array) $ai_agent_os_agent->meta( 'grants', array() );
-$ai_agent_os_dt_fmt  = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+$ai_agent_os_signed = (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_agent->get_id() ] ?? array() );
+$ai_agent_os_grants = (array) $ai_agent_os_agent->meta( 'grants', array() );
+$ai_agent_os_dt_fmt = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 ?>
 
 <?php ai_agent_os_section_header( __( 'Connect', 'zorem-ai-agent-connector' ), __( 'Add this agent to an AI app. You approve every connection on this site.', 'zorem-ai-agent-connector' ) ); ?>

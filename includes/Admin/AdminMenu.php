@@ -99,7 +99,7 @@ final class AdminMenu {
 		 * the same vendored copy, unmodified. Plus the lock card, PRO pill and
 		 * upsell panel of the locked AI Agent OS PRO previews.
 		 */
-		foreach ( array( 'table', 'badge', 'textarea', 'filter-bar', 'note', 'actions-menu', 'stat-card', 'lock-section', 'pro-feature', 'upsell' ) as $component ) {
+		foreach ( array( 'table', 'badge', 'textarea', 'filter-bar', 'note', 'actions-menu', 'stat-card', 'lock-section', 'pro-feature', 'upsell', 'list-row' ) as $component ) {
 			wp_enqueue_style( 'zui-' . $component, $zui_url . 'css/components/' . $component . '.css', array( 'zui' ), $zui_version );
 		}
 
@@ -120,7 +120,7 @@ final class AdminMenu {
 			true
 		);
 
-		foreach ( array( 'agent' ) as $screen ) {
+		foreach ( array( 'agent', 'skills' ) as $screen ) {
 			wp_enqueue_script(
 				'ai-agent-os-' . $screen,
 				AI_AGENT_OS_URL . 'assets/js/' . $screen . '.js',
@@ -152,6 +152,11 @@ final class AdminMenu {
 			'saltRotated' => $this->requirements->salt_has_rotated(),
 			'i18n'        => array(
 				'genericError'     => __( 'Something went wrong. Please try again.', 'zorem-ai-agent-connector' ),
+				'skillNeedsText'   => __( 'Give the skill a title and write its instructions.', 'zorem-ai-agent-connector' ),
+				'skillSaved'       => __( 'Skill saved.', 'zorem-ai-agent-connector' ),
+				'skillDeleted'     => __( 'Skill deleted.', 'zorem-ai-agent-connector' ),
+				/* translators: %d: most skills an agent may have. */
+				'skillLimit'       => __( 'An agent can have %d skills in this plugin.', 'zorem-ai-agent-connector' ),
 				'saving'           => __( 'Saving…', 'zorem-ai-agent-connector' ),
 				'saved'            => __( 'Saved', 'zorem-ai-agent-connector' ),
 				'changesSaved'     => __( 'Your changes have been saved.', 'zorem-ai-agent-connector' ),

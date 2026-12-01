@@ -5,8 +5,8 @@ Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.0
 WC requires at least: 5.0
-WC tested up to: 11.3.0
-Stable tag: 1.4
+WC tested up to: 11.3.1
+Stable tag: 1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -254,6 +254,9 @@ The plugin is built on the WordPress Abilities API, which is what lets tools be 
 
 == Upgrade Notice ==
 
+= 1.5 =
+Adds Skills, two read-only agent tools and a redesigned Settings page. Your agent, token, MCP address and permissions are unchanged.
+
 = 1.4 =
 Adds the Website Brain: your agent can now answer from your store policies, the pages you choose, your WooCommerce settings and what your installed plugins do. Your agent, token, MCP address and permissions are unchanged.
 
@@ -264,6 +267,12 @@ Fixes a connection problem that could stop AI apps such as ChatGPT from loading 
 Grok can now connect, approval happens in a short popup instead of a full admin screen, and permissions are simpler (Off, View only or Full per section). Your agent, token, MCP address and existing permissions are unchanged.
 
 == Changelog ==
+
+= 1.5 =
+* New: Skills. Write one skill for your agent (store rules, tone, steps); your AI app receives it every time it connects. A skill never changes what the agent may do.
+* New: two read-only agent tools, "See all agents" and "See an agent's permissions", so your AI app can tell you what your agent may do. Off until you turn them on.
+* Improvement: a redesigned Settings page: Connections, the Activity Log (PRO) and a separate card for deleting data on uninstall.
+* Tested with WordPress 7.1.5 and WooCommerce 11.3.1.
 
 = 1.4 =
 * New: Website Brain, now included free. Give your agent your store policies, the pages you choose, WooCommerce settings and what your installed plugins do. Find it under AI Agent Connector → Website Brain.

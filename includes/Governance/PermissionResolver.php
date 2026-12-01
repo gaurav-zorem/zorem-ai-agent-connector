@@ -13,6 +13,8 @@ use ZoremAgentBrain\V1\Brain;
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Brain\AgentReaders;
 use AiAgentOs\Core\Settings;
+use AiAgentOs\Mcp\SkillResources;
+use AiAgentOs\Skills\SkillResolver;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -73,6 +75,13 @@ final class PermissionResolver {
 	private ?GovernedAbilities $governed;
 
 	/**
+	 * Which skills reach the agent, for skills exposed as MCP resources; null when skills are not wired.
+	 *
+	 * @var SkillResolver|null
+	 */
+	private ?SkillResolver $skills;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param PermissionRepository $permissions Grant storage.
@@ -81,6 +90,7 @@ final class PermissionResolver {
 	 * @param Settings             $settings    Plugin settings.
 	 * @param AgentReaders         $readers     The agent's Brain reader.
 	 * @param GovernedAbilities    $governed    Which abilities the gate wrapped.
+	 * @param SkillResolver        $skills      Which skills reach the agent.
 	 */
 	public function __construct(
 		PermissionRepository $permissions,
@@ -88,7 +98,8 @@ final class PermissionResolver {
 		AbilityInventory $inventory,
 		Settings $settings,
 		AgentReaders $readers,
-		?GovernedAbilities $governed = null
+		?GovernedAbilities $governed = null,
+		?SkillResolver $skills = null
 	) {
 		$this->permissions = $permissions;
 		$this->risk        = $risk;
@@ -96,6 +107,7 @@ final class PermissionResolver {
 		$this->settings    = $settings;
 		$this->readers     = $readers;
 		$this->governed    = $governed;
+		$this->skills      = $skills;
 	}
 
 	/**
@@ -134,6 +146,19 @@ final class PermissionResolver {
 
 		if ( null !== $entry_key ) {
 			$readable = null !== Brain::gate()->get( $this->readers->for_agent( $agent ), $entry_key );
+
+			return $this->filter( $readable ? Decision::allow( PermissionRepository::LEVEL_READ ) : Decision::deny( Decision::NOT_GRANTED ), $agent, $ability );
+		}
+
+		/*
+		 * A skill exposed as an MCP resource is not granted per ability either:
+		 * it is readable when it is assigned to the agent and sent to it, which
+		 * the skill resolver decides. With no resolver, it is denied.
+		 */
+		$skill_id = $this->skill_of( $ability );
+
+		if ( 0 !== $skill_id ) {
+			$readable = null !== $this->skills && $this->skills->is_served( $agent, $skill_id );
 
 			return $this->filter( $readable ? Decision::allow( PermissionRepository::LEVEL_READ ) : Decision::deny( Decision::NOT_GRANTED ), $agent, $ability );
 		}
@@ -226,6 +251,27 @@ final class PermissionResolver {
 		}
 
 		return null;
+	}
+
+	/**
+	 * The skill id of a skill resource ability, or 0.
+	 *
+	 * Held to the same proof as a Brain resource: the resource shape, the
+	 * name, and registration by this plugin's own files, so a plugin that
+	 * registers a predictable `ai-agent-os/skill-*` name first gets nothing.
+	 *
+	 * @param \WP_Ability $ability The ability.
+	 */
+	private function skill_of( \WP_Ability $ability ): int {
+		$mcp   = $ability->get_meta_item( 'mcp', array() );
+		$zorem = $ability->get_meta_item( 'zorem', array() );
+		$id    = SkillResources::skill_id( $ability->get_name() );
+
+		if ( 0 !== $id && is_array( $mcp ) && 'resource' === ( $mcp['type'] ?? '' ) && is_array( $zorem ) && (int) ( $zorem['skill_id'] ?? 0 ) === $id && self::registered_here( $ability->get_name() ) ) {
+			return $id;
+		}
+
+		return 0;
 	}
 
 	/**

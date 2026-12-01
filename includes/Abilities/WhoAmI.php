@@ -65,6 +65,7 @@ final class WhoAmI {
 						'note'         => array( 'type' => 'string' ),
 					),
 				),
+
 				/*
 				 * Anyone signed in may ask. Another plugin's MCP connection runs
 				 * this tool as the WordPress user it signed in, with no agent;

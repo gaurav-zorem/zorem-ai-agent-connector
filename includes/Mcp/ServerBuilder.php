@@ -12,6 +12,7 @@ namespace AiAgentOs\Mcp;
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Auth\AgentContext;
 use AiAgentOs\Governance\PermissionResolver;
+use AiAgentOs\Skills\SkillResolver;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -67,23 +68,43 @@ final class ServerBuilder {
 	private AgentAddress $addresses;
 
 	/**
+	 * Skills as resources.
+	 *
+	 * @var SkillResources
+	 */
+	private SkillResources $skill_resources;
+
+	/**
+	 * Which skills reach the agent, and their instructions.
+	 *
+	 * @var SkillResolver
+	 */
+	private SkillResolver $skills;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param PermissionResolver  $resolver   The permission authority.
-	 * @param TransportPermission $permission Transport-level gate.
-	 * @param BrainResources      $knowledge  Brain entries as resources.
-	 * @param AgentAddress        $addresses  The agent's MCP address.
+	 * @param PermissionResolver  $resolver        The permission authority.
+	 * @param TransportPermission $permission      Transport-level gate.
+	 * @param BrainResources      $knowledge       Brain entries as resources.
+	 * @param AgentAddress        $addresses       The agent's MCP address.
+	 * @param SkillResources      $skill_resources Skills as resources.
+	 * @param SkillResolver       $skills          Which skills reach the agent.
 	 */
 	public function __construct(
 		PermissionResolver $resolver,
 		TransportPermission $permission,
 		BrainResources $knowledge,
-		AgentAddress $addresses
+		AgentAddress $addresses,
+		SkillResources $skill_resources,
+		SkillResolver $skills
 	) {
-		$this->resolver   = $resolver;
-		$this->permission = $permission;
-		$this->knowledge  = $knowledge;
-		$this->addresses  = $addresses;
+		$this->resolver        = $resolver;
+		$this->permission      = $permission;
+		$this->knowledge       = $knowledge;
+		$this->addresses       = $addresses;
+		$this->skill_resources = $skill_resources;
+		$this->skills          = $skills;
 	}
 
 	/**
@@ -99,8 +120,8 @@ final class ServerBuilder {
 		$agent = AgentContext::get();
 
 		$tools = $agent instanceof Agent ? $this->resolver->granted_ability_names( $agent ) : array();
-		// Resources: the Brain entries the agent's reader may read.
-		$resources = $agent instanceof Agent ? $this->knowledge->resources_for( $agent ) : array();
+		// Resources: the Brain entries the agent's reader may read, then the full text of its skills.
+		$resources = $agent instanceof Agent ? array_merge( $this->knowledge->resources_for( $agent ), $this->skill_resources->resources_for( $agent ) ) : array();
 
 		/**
 		 * Filters the tools the agent's server lists. It may only remove: a tool
@@ -154,10 +175,15 @@ final class ServerBuilder {
 			return __( 'Governed access to this WordPress site. Authenticate with the agent\'s token to see the abilities it is permitted to use.', 'zorem-ai-agent-connector' );
 		}
 
-		return sprintf(
+		$description = sprintf(
 			/* translators: %s: agent name. */
 			__( 'Governed access to this WordPress site as the agent "%s". Only abilities granted to it are available.', 'zorem-ai-agent-connector' ),
 			$agent->get_name()
 		);
+
+		// The agent's skills: every client reads these instructions when it connects, unlike resources.
+		$skills = $this->skills->instructions( $agent );
+
+		return '' !== $skills ? $description . "\n\n" . $skills : $description;
 	}
 }

@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\CoreAbilities;
 use AiAgentOs\Admin\AdminMenu;
+use AiAgentOs\Agents\Agent;
 use AiAgentOs\Agents\AgentLifecycle;
 use AiAgentOs\Agents\AgentRepository;
 use AiAgentOs\Agents\ShadowUserManager;
@@ -49,6 +50,9 @@ use AiAgentOs\Privacy\CustomerDataExposure;
 use AiAgentOs\Privacy\PiiRedactor;
 use AiAgentOs\Rest\AgentsController;
 use AiAgentOs\Rest\SettingsController;
+use AiAgentOs\Rest\SkillsController;
+use AiAgentOs\Skills\SkillRepository;
+use AiAgentOs\Skills\SkillResolver;
 use AiAgentOs\Compat\LegacyApi;
 
 /**
@@ -141,6 +145,8 @@ final class Plugin {
 		$this->container->get( AbilityGate::class )->register();
 		$this->container->get( AgentReaders::class )->register();
 		$this->container->get( BrainResources::class )->register();
+		// Each skill's full text as a resource; its excerpt goes into the server's instructions.
+		$this->container->get( Mcp\SkillResources::class )->register();
 		( new \AiAgentOs\Abilities\WhoAmI() )->register();
 		$this->container->get( CoreAbilities::class )->register();
 		$this->container->get( \AiAgentOs\Agents\SiteAgent::class )->register();
@@ -194,6 +200,9 @@ final class Plugin {
 
 			// The Black Friday offer: hooks itself only between its start and end dates.
 			$this->container->get( Admin\SeasonalOffer::class )->register();
+
+			// Zorem Delivery Timeline (free on WordPress.org): a notice on every admin screen but this plugin's own.
+			( new Admin\DeliveryTimelineNotice() )->register();
 		}
 
 		/**
@@ -208,7 +217,7 @@ final class Plugin {
 	 * Register the administrator REST routes. Every one needs `manage_agent_os` and the REST nonce.
 	 */
 	public function register_routes(): void {
-		$controllers = array( AgentsController::class, SettingsController::class );
+		$controllers = array( AgentsController::class, SettingsController::class, SkillsController::class );
 
 		foreach ( $controllers as $controller ) {
 			$this->container->get( $controller )->register_routes();
@@ -302,8 +311,20 @@ final class Plugin {
 		$c->set( \AiAgentOs\Agents\SiteAgent::class, static fn ( Container $c ): \AiAgentOs\Agents\SiteAgent => new \AiAgentOs\Agents\SiteAgent( $c->get( AgentRepository::class ), $c->get( ShadowUserManager::class ), $c->get( AbilityInventory::class ), $c->get( PermissionRepository::class ) ) );
 		$c->set(
 			PermissionResolver::class,
-			static fn ( Container $c ): PermissionResolver => new PermissionResolver( $c->get( PermissionRepository::class ), $c->get( RiskClassifier::class ), $c->get( AbilityInventory::class ), $c->get( Settings::class ), $c->get( AgentReaders::class ), $c->get( GovernedAbilities::class ) )
+			static fn ( Container $c ): PermissionResolver => new PermissionResolver( $c->get( PermissionRepository::class ), $c->get( RiskClassifier::class ), $c->get( AbilityInventory::class ), $c->get( Settings::class ), $c->get( AgentReaders::class ), $c->get( GovernedAbilities::class ), $c->get( SkillResolver::class ) )
 		);
+
+		// Skills: instructions the administrator writes and assigns to the agent. They never grant anything.
+		$c->set( SkillRepository::class, static fn ( Container $c ): SkillRepository => new SkillRepository( $c->get( AgentRepository::class ) ) );
+		$c->set(
+			SkillResolver::class,
+			static fn ( Container $c ): SkillResolver => new SkillResolver(
+				$c->get( SkillRepository::class ),
+				// Asked of the permission authority when a skill is checked, not at construction: the authority asks this resolver about skill resources.
+				static fn ( Agent $agent, string $ability ): bool => $c->get( PermissionResolver::class )->resolve_by_name( $agent, $ability )->is_allowed()
+			)
+		);
+		$c->set( Mcp\SkillResources::class, static fn ( Container $c ): Mcp\SkillResources => new Mcp\SkillResources( $c->get( SkillRepository::class ), $c->get( SkillResolver::class ) ) );
 		$c->set(
 			AbilityGate::class,
 			static fn ( Container $c ): AbilityGate => new AbilityGate( $c->get( PermissionResolver::class ), $c->get( CapabilityBridge::class ), $c->get( ActivityRecorder::class ), $c->get( PiiRedactor::class ), $c->get( CallAnnotations::class ), $c->get( RiskClassifier::class ), $c->get( GovernedAbilities::class ) )
@@ -329,7 +350,7 @@ final class Plugin {
 		$c->set( Mcp\SessionNotFound::class, static fn (): Mcp\SessionNotFound => new Mcp\SessionNotFound() );
 		$c->set( Mcp\ToolSchemaNormalizer::class, static fn (): Mcp\ToolSchemaNormalizer => new Mcp\ToolSchemaNormalizer() );
 		$c->set( Mcp\BatchRefusal::class, static fn ( Container $c ): Mcp\BatchRefusal => new Mcp\BatchRefusal( $c->get( ActivityRecorder::class ) ) );
-		$c->set( ServerBuilder::class, static fn ( Container $c ): ServerBuilder => new ServerBuilder( $c->get( PermissionResolver::class ), $c->get( TransportPermission::class ), $c->get( BrainResources::class ), $c->get( Mcp\AgentAddress::class ) ) );
+		$c->set( ServerBuilder::class, static fn ( Container $c ): ServerBuilder => new ServerBuilder( $c->get( PermissionResolver::class ), $c->get( TransportPermission::class ), $c->get( BrainResources::class ), $c->get( Mcp\AgentAddress::class ), $c->get( Mcp\SkillResources::class ), $c->get( SkillResolver::class ) ) );
 		$c->set( McpBootstrap::class, static fn ( Container $c ): McpBootstrap => new McpBootstrap( $c->get( Requirements::class ), $c->get( Settings::class ), $c->get( ServerBuilder::class ) ) );
 
 		// What Core provides to other plugins through the bridge.
@@ -340,6 +361,7 @@ final class Plugin {
 		// The administrator's REST routes.
 		$c->set( AgentsController::class, static fn ( Container $c ): AgentsController => new AgentsController( $c ) );
 		$c->set( SettingsController::class, static fn ( Container $c ): SettingsController => new SettingsController( $c ) );
+		$c->set( SkillsController::class, static fn ( Container $c ): SkillsController => new SkillsController( $c ) );
 
 		$c->set( Mcp\NotFoundResponse::class, static fn (): Mcp\NotFoundResponse => new Mcp\NotFoundResponse() );
 		$c->set(

@@ -11,6 +11,7 @@ namespace AiAgentOs\Agents;
 
 defined( 'ABSPATH' ) || exit;
 
+use AiAgentOs\Abilities\Agents\AgentManagementGuard;
 use AiAgentOs\Abilities\CoreAbilities;
 use AiAgentOs\Abilities\WhoAmI;
 use AiAgentOs\Core\Capabilities;
@@ -274,7 +275,8 @@ final class SiteAgent {
 		$grants = array();
 
 		foreach ( $this->inventory->descriptors() as $name => $descriptor ) {
-			if ( ! self::is_shipped_tool( (string) $name ) ) {
+			// The agent tools stay off until a person turns them on, as in AI Agent OS PRO.
+			if ( ! self::is_shipped_tool( (string) $name ) || AgentManagementGuard::is_management_ability( (string) $name ) ) {
 				continue;
 			}
 

@@ -519,8 +519,10 @@ final class AgentsController extends AbstractAdminController {
 			return $this->error( 'ai_agent_os_not_found', __( 'That app is not signed in as this agent.', 'zorem-ai-agent-connector' ), 404 );
 		}
 
-		// Every access and refresh token from that one approval; other apps stay signed in.
 		/*
+		 * Every access and refresh token from that one approval; other apps
+		 * stay signed in.
+		 *
 		 * Disconnecting also forgets "Don't ask again" for that app on this
 		 * agent; otherwise the app would sign straight back in unasked.
 		 */

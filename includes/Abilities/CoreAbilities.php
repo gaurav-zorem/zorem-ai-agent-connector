@@ -78,6 +78,8 @@ final class CoreAbilities {
 		Site\SearchReplace::class,
 		Site\UpdatePostMeta::class,
 		Site\RefreshCache::class,
+		Agents\ListAgents::class,
+		Agents\GetAgentPermissions::class,
 	);
 
 	/**
@@ -228,6 +230,10 @@ final class CoreAbilities {
 			'ai-agent-os-site'     => array(
 				'label'       => __( 'Maintenance', 'zorem-ai-agent-connector' ),
 				'description' => __( 'Site statistics, post meta, active plugins and cache.', 'zorem-ai-agent-connector' ),
+			),
+			'ai-agent-os-agents'   => array(
+				'label'       => __( 'Agents', 'zorem-ai-agent-connector' ),
+				'description' => __( 'See the site\'s agent and its permissions. Only agents that act for the store administrator.', 'zorem-ai-agent-connector' ),
 			),
 		);
 	}

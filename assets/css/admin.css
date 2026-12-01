@@ -1674,7 +1674,7 @@ body:has(.zui-scope) #wpcontent {
 }
 
 .zui-scope .aaos-locked-settings {
-	margin-block-start: 24px;
+	margin-block-start: 0;
 }
 
 .zui-scope .aaos-locked-settings .zui-card__head {
@@ -1685,7 +1685,7 @@ body:has(.zui-scope) #wpcontent {
 
 .zui-scope .aaos-locked-settings__cta {
 	margin: 0;
-	padding: 12px 20px 20px;
+	padding: 4px 24px 20px;
 }
 
 /* Sample outcomes in the locked Activity Log preview. */
@@ -3411,4 +3411,211 @@ body:has(.zui-scope) #wpcontent {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 12px;
 	white-space: nowrap;
+}
+/* ---- Skills: the tab, the editor and an agent's Skills section. ---- */
+
+/* The tab's blocks, spaced like a `.zui-section`: header card, limit note, table. */
+.zui-scope .aaos-skills {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.zui-scope .aaos-skilltable .aaos-linkbtn {
+	font-weight: var( --zui-fw-semibold );
+	text-align: start;
+}
+
+.zui-scope .aaos-skill-editor .zui-modal__dialog {
+	width: min( 720px, calc( 100vw - 32px ) );
+	max-width: none;
+}
+
+.zui-scope .aaos-skill-editor__body {
+	max-height: calc( 100vh - 220px );
+	overflow-y: auto;
+}
+
+.zui-scope .aaos-skill-editor .aaos-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-block: 0 16px;
+}
+
+.zui-scope .aaos-skill-editor .zui-textarea,
+.zui-scope .aaos-skill-editor .zui-input {
+	width: 100%;
+	max-width: none;
+}
+
+.zui-scope .aaos-skill-editor__content {
+	min-height: 220px;
+	font-family: var( --zui-font-mono, ui-monospace, monospace );
+	font-size: var( --zui-fs-sm );
+}
+
+.zui-scope .aaos-skill-editor__tools summary {
+	cursor: pointer;
+	font-weight: var( --zui-fw-semibold );
+}
+
+.zui-scope .aaos-skill-editor__toollist {
+	max-height: 220px;
+	overflow-y: auto;
+	padding: 8px;
+	border: 1px solid var( --zui-border );
+	border-radius: var( --zui-radius, 6px );
+}
+
+.zui-scope .aaos-skill-editor__tool {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding-block: 3px;
+}
+
+.zui-scope .aaos-skill-editor__tool code {
+	color: var( --zui-text-faint );
+	font-size: var( --zui-fs-xs );
+}
+
+.zui-scope .aaos-skillpick__row.is-held .zui-row__desc {
+	color: var( --zui-warning, #b45309 );
+}
+
+.zui-scope .aaos-skillpick__foot {
+	margin-block: 12px 0;
+}
+
+.zui-scope .aaos-skillpick__foot a {
+	margin-inline-start: 4px;
+}
+
+.zui-scope .aaos-skill-editor .aaos-field__label {
+	font-size: var( --zui-fs-sm );
+	font-weight: var( --zui-fw-semibold );
+	color: var( --zui-text );
+}
+
+.zui-scope .aaos-skill-editor .aaos-field__hint {
+	font-size: var( --zui-fs-xs );
+	color: var( --zui-text-faint );
+}
+
+/* The editor's buttons keep their label on one line; the dialog's footer is narrower than the label would like. */
+.zui-scope .aaos-skill-editor .zui-modal__actions .zui-btn {
+	white-space: nowrap;
+	flex: 0 0 auto;
+}
+
+/* --------------------------------------------------------------------------
+   Settings tab (tabs/settings.php): three ZUI cards in one form.
+   Connections (endpoint switch in the head, the apps the agent's address goes
+   into), the locked PRO Activity Log, and a danger card.
+   -------------------------------------------------------------------------- */
+
+.zui-scope .aaos-settings .zui-card .zui-row {
+	padding: 18px 24px;
+}
+
+.zui-scope .aaos-settings__head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 20px 24px;
+	border-block-end: 1px solid var( --zui-divider );
+}
+
+.zui-scope .aaos-settings__titles {
+	flex: 1;
+	min-width: 0;
+}
+
+.zui-scope .aaos-settings__titles .zui-card__title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* The shared link sits under its switch's row, as one block. */
+.zui-scope .aaos-settings .zui-card .zui-row:has( + .aaos-shared-connect ) {
+	padding-block-end: 8px;
+	border-block-end: 0;
+}
+
+.zui-scope .zui-card .aaos-shared-connect {
+	padding: 0 24px 20px;
+	border-block-end: 1px solid var( --zui-divider );
+}
+
+.zui-scope .aaos-shared-connect .zui-subgroup {
+	margin: 0;
+}
+
+.zui-scope .aaos-shared-connect__steps {
+	margin: 12px 0 0;
+}
+
+.zui-scope .aaos-settings__label {
+	margin: 0;
+	padding: 16px 24px 10px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var( --zui-text-muted );
+}
+
+.zui-scope .aaos-settings__apps {
+	display: grid;
+	grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+	gap: 12px;
+	padding: 0 24px 24px;
+}
+
+/* Information tiles, not draggable rows: no hover lift. */
+.zui-scope .aaos-settings__apps .zui-list-row,
+.zui-scope .aaos-settings__apps .zui-list-row:hover {
+	justify-content: space-between;
+	margin: 0;
+	border-color: var( --zui-border );
+	box-shadow: none;
+}
+
+.zui-scope .aaos-settings__app strong {
+	display: block;
+	font-size: 13px;
+	color: var( --zui-text-strong );
+}
+
+.zui-scope .aaos-settings__app > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12px;
+	color: var( --zui-text-muted );
+}
+
+/* Retention as a segmented control: radios inside the pills. */
+.zui-scope .aaos-segmented-radio .zui-segmented__item:has( input:focus-visible ) {
+	outline: 2px solid var( --zui-primary );
+	outline-offset: -2px;
+}
+
+.zui-scope .aaos-settings__danger {
+	border-color: #fecaca;
+}
+
+.zui-scope .aaos-settings__danger .zui-row__label {
+	color: #b91c1c;
+}
+
+@media ( max-width: 900px ) {
+	.zui-scope .aaos-settings__apps {
+		grid-template-columns: minmax( 0, 1fr );
+	}
+}
+
+/* Locked Activity Log preview: the retention pills are not clickable. */
+.zui-scope .aaos-locked-settings .zui-segmented__item {
+	cursor: not-allowed;
 }

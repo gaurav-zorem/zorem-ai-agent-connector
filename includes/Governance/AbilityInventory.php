@@ -300,6 +300,7 @@ final class AbilityInventory {
 		'ai-agent-os-site-building',
 		'ai-agent-os-users',
 		'ai-agent-os-site',
+		'ai-agent-os-agents',
 		'ai-agent-os',
 		'woocommerce',
 		'woocommerce-rest',
