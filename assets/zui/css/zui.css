@@ -70,14 +70,6 @@
 @import url("./components/notice.css");
 @import url("./components/plugin-notice.css");
 
-/* ---- License page (cross-plugin shared template) ---- */
-@import url("./components/lic-page.css");
-@import url("./components/lic-card.css");
-@import url("./components/lic-active.css");
-@import url("./components/lic-inactive.css");
-@import url("./components/lic-help.css");
-@import url("./components/lic-eco.css");
-@import url("./components/lic-plugin.css");
 
 /* =================================================================
    Phase 2 (deferred) — kept on disk, not imported yet.

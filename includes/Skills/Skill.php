@@ -164,10 +164,10 @@ final class Skill {
 		}
 
 		$cut   = mb_substr( $content, 0, $length );
-		$space = mb_strrpos( $cut, ' ' );
+		$words = substr( $cut, 0, (int) strrpos( $cut, ' ' ) );
 
-		if ( false !== $space && $space > (int) ( $length * 0.8 ) ) {
-			$cut = mb_substr( $cut, 0, $space );
+		if ( mb_strlen( $words ) > (int) ( $length * 0.8 ) ) {
+			$cut = $words;
 		}
 
 		return rtrim( $cut ) . '…';

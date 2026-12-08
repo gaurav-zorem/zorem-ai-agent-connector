@@ -100,7 +100,7 @@ final class WhoAmI {
 						'pii_masked'   => false,
 						'note'         => sprintf(
 							/* translators: %s: WordPress user's display name. */
-							__( 'This connection is not the site\'s AI agent. It is signed in as the WordPress user "%s", so tools run with that user\'s own WordPress permissions, and the agent\'s permissions and masking do not apply. To connect as the agent, add its MCP address from AI Agent Connector → Agent.', 'zorem-ai-agent-connector' ),
+							__( 'This connection is not the site\'s AI agent. It is signed in as the WordPress user "%s", so tools run with that user\'s own WordPress permissions, and the agent\'s permissions and masking do not apply. To connect as the agent, add its MCP address from Zorem Agents OS → Agent.', 'zorem-ai-agent-connector' ),
 							$name
 						),
 					);

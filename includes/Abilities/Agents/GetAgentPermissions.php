@@ -63,11 +63,58 @@ final class GetAgentPermissions {
 						'type'  => 'array',
 						'items' => self::permission_schema(),
 					),
+					'waiting'     => array(
+						'type'        => 'array',
+						'description' => 'Changes the agent asked for that wait for a person to review them. Not in effect.',
+						'items'       => self::waiting_schema(),
+					),
 				),
 			),
 			'permission_callback' => array( AgentManagementGuard::class, 'caller_allowed' ),
 			'execute_callback'    => array( self::class, 'execute' ),
 			'meta'                => Schema::meta( RiskClassifier::RISK_READ, self::CAPS ),
+		);
+	}
+
+	/**
+	 * One waiting change, as the agent abilities return it.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function waiting_schema(): array {
+		return array(
+			'type'       => 'object',
+			'properties' => array(
+				'ability'      => array( 'type' => 'string' ),
+				'label'        => array( 'type' => 'string' ),
+				'section'      => array( 'type' => 'string' ),
+				'from'         => array(
+					'type' => 'string',
+					'enum' => array_values( self::LEVEL_NAMES ),
+				),
+				'to'           => array(
+					'type' => 'string',
+					'enum' => array_values( self::LEVEL_NAMES ),
+				),
+				'requested_by' => array( 'type' => 'string' ),
+			),
+		);
+	}
+
+	/**
+	 * A PermissionDrafts row in the agent tools' words.
+	 *
+	 * @param array<string, mixed> $row PermissionDrafts::describe() row.
+	 * @return array<string, mixed>
+	 */
+	public static function waiting_row( array $row ): array {
+		return array(
+			'ability'      => (string) $row['ability'],
+			'label'        => (string) $row['label'],
+			'section'      => (string) $row['section'],
+			'from'         => self::LEVEL_NAMES[ (string) $row['from'] ] ?? 'off',
+			'to'           => self::LEVEL_NAMES[ (string) $row['to'] ] ?? 'off',
+			'requested_by' => (string) $row['requested_by'],
 		);
 	}
 
@@ -112,9 +159,17 @@ final class GetAgentPermissions {
 			return $agent;
 		}
 
+		/**
+		 * Permission drafts.
+		 *
+		 * @var \AiAgentOs\Governance\PermissionDrafts $drafts
+		 */
+		$drafts = AgentManagementGuard::service( \AiAgentOs\Governance\PermissionDrafts::class );
+
 		return array(
 			'agent'       => AgentManagementGuard::describe( $agent ),
 			'permissions' => self::permissions_of( $agent->get_id(), ! empty( $input['include_off'] ) ),
+			'waiting'     => array_map( array( self::class, 'waiting_row' ), $drafts->describe() ),
 		);
 	}
 

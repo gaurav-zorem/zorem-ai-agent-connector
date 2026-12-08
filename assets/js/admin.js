@@ -496,6 +496,19 @@
 			}
 		} );
 
+		// The upgrade banner talks about the open tab's feature where it has a version for it, about PRO in general elsewhere.
+		$( document ).on( 'zui:tab', function ( event ) {
+			const tab = event.originalEvent && event.originalEvent.detail ? event.originalEvent.detail.tab : null;
+			const shown = tab && $( '[data-aaos-promo="' + tab + '"]' ).length ? tab : 'general';
+
+			$( '[data-aaos-promo]' ).each( function () {
+				this.hidden = this.getAttribute( 'data-aaos-promo' ) !== shown;
+			} );
+
+			// The Go PRO tab is the upgrade page itself, so the banner steps aside there.
+			$( '.aaos-promo' ).prop( 'hidden', 'go-pro' === tab );
+		} );
+
 		$( document ).on( 'zui:tab', function ( event ) {
 			const tab =
 				event.originalEvent && event.originalEvent.detail
@@ -617,6 +630,92 @@
 		bindNavigationState();
 
 		/*
+		 * The Add agent popup: clicking the discount code copies it, and so
+		 * does "Get PRO with 20% off", so the code is ready at checkout.
+		 */
+		function copyCoupon() {
+			// The banner and the "Add agent" popup each show the code; each shows its own "Copied".
+			const $box = $( this ).closest( '[data-aaos-coupon-box]' );
+			const $code = $box.find( '[data-aaos-coupon]' ).first();
+			const code = $code.attr( 'data-aaos-coupon' );
+
+			if ( ! code ) {
+				return;
+			}
+
+			const shown = function () {
+				const $copied = $box.find( '[data-aaos-coupon-copied]' );
+				const $hint = $box.find( '[data-aaos-coupon-hint]' );
+
+				// "Copied" takes the hint's place for a moment.
+				$copied.prop( 'hidden', false );
+				$hint.prop( 'hidden', true );
+				window.clearTimeout( copyCoupon.timer );
+				copyCoupon.timer = window.setTimeout( function () {
+					$copied.prop( 'hidden', true );
+					$hint.prop( 'hidden', false );
+				}, 2500 );
+			};
+
+			// The clipboard API needs HTTPS; a site on plain HTTP copies through a hidden field.
+			const fallback = function () {
+				const field = $( '<textarea>' )
+					.val( code )
+					.css( { position: 'fixed', opacity: 0 } )
+					.appendTo( 'body' )[ 0 ];
+
+				field.select();
+				document.execCommand( 'copy' );
+				$( field ).remove();
+				shown();
+			};
+
+			if ( window.navigator.clipboard && window.isSecureContext ) {
+				window.navigator.clipboard.writeText( code ).then( shown ).catch( fallback );
+				return;
+			}
+
+			fallback();
+		}
+
+		$( document ).on( 'click', '[data-aaos-coupon], [data-aaos-coupon-cta]', copyCoupon );
+
+		// The upgrade popup takes the heading of the button that opened it, or its own.
+		$( document ).on( 'click', '[data-zui-modal-toggle="aaos-add-agent-pro"]', function () {
+			const opener = this;
+
+			[ [ 'title', '.zui-modal__title' ], [ 'sub', '.zui-modal__sub' ] ].forEach( function ( part ) {
+				const $text = $( '#aaos-add-agent-pro ' + part[ 1 ] ).first();
+
+				if ( undefined === $text.data( 'aaosDefault' ) ) {
+					$text.data( 'aaosDefault', $text.text() );
+				}
+
+				$text.text( opener.getAttribute( 'data-aaos-upgrade-' + part[ 0 ] ) || $text.data( 'aaosDefault' ) );
+			} );
+		} );
+
+		/*
+		 * The Agent tab, clicked while an agent's page is open on it, goes back
+		 * to the agents list. The tabs only switch panels, so clicking the tab
+		 * already shown did nothing. Captured before the tab switcher runs, so
+		 * "already shown" is read before it changes.
+		 */
+		document.addEventListener(
+			'click',
+			function ( event ) {
+				const tab = event.target.closest ? event.target.closest( '.zui-tabs__item[data-zui-tab="agent"]' ) : null;
+				const back = document.querySelector( '.aaos-agenthead__back' );
+
+				if ( tab && back && tab.classList.contains( 'is-active' ) ) {
+					event.preventDefault();
+					window.location.href = back.href;
+				}
+			},
+			true
+		);
+
+		/*
 		 * A row's three-dot menu closes once an item is picked. The library
 		 * closes it only on a click outside, so a Delete that opens a dialog
 		 * left the menu open behind it. → upstream.
@@ -642,9 +741,28 @@
 		 * Settings tab: the endpoint badge follows its switch before Save, so
 		 * the card never contradicts itself.
 		 */
-		$( document ).on( 'change', 'input[name="mcp_enabled"]', function () {
-			const on = $( this ).is( ':checked' );
+		/*
+		 * A segmented control made of radios (as in AI Agent OS PRO). ZUI's
+		 * contract is that the plugin moves `.is-active`; the radio carries the value.
+		 */
+		$( document ).on( 'change', '.aaos-segmented-radio input[type="radio"]', function () {
+			$( this ).closest( '.aaos-segmented-radio' ).find( '.zui-segmented__item' ).removeClass( 'is-active' );
+			$( this ).closest( '.zui-segmented__item' ).addClass( 'is-active' );
+		} );
+
+		/*
+		 * Settings tab: the endpoint badge follows its switch before Save, so
+		 * the card never contradicts itself.
+		 */
+		function syncConnections() {
+			const $mcp = $( 'input[type="checkbox"][name="mcp_enabled"]' );
 			const $badge = $( '[data-aaos-mcp-badge]' );
+
+			if ( ! $mcp.length ) {
+				return;
+			}
+
+			const on = $mcp.is( ':checked' );
 
 			$badge
 				.toggleClass( 'zui-badge--success', on )
@@ -652,7 +770,9 @@
 			$badge
 				.find( '[data-aaos-mcp-badge-text]' )
 				.text( $badge.data( on ? 'on' : 'off' ) );
-		} );
+		}
+
+		$( document ).on( 'change', 'input[name="mcp_enabled"]', syncConnections );
 
 		$( document ).on(
 			'click',

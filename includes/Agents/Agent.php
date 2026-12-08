@@ -265,13 +265,8 @@ final class Agent {
 	 * @param string $acts_for An acts_for value.
 	 */
 	public static function acts_for_label( string $acts_for ): string {
-		$labels = array(
-			self::ACTS_FOR_ADMIN   => __( 'Store administrator', 'zorem-ai-agent-connector' ),
-			self::ACTS_FOR_PARTNER => __( 'A partner', 'zorem-ai-agent-connector' ),
-			self::ACTS_FOR_PUBLIC  => __( 'The public', 'zorem-ai-agent-connector' ),
-		);
-
-		return $labels[ $acts_for ] ?? $acts_for;
+		// Two types, as in AI Agent OS PRO: partner and public agents work the same.
+		return self::ACTS_FOR_ADMIN === $acts_for ? __( 'Admin agent', 'zorem-ai-agent-connector' ) : __( 'Regular agent', 'zorem-ai-agent-connector' );
 	}
 
 	/**

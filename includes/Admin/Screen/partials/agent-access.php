@@ -17,6 +17,11 @@ if ( '' !== $ai_agent_os_expires ) {
 	$ai_agent_os_expires = substr( $ai_agent_os_expires, 0, 10 );
 }
 ?>
+<?php
+// A regular agent is stored as public or partner, which work the same: it keeps the one it has.
+$ai_agent_os_regular = \AiAgentOs\Agents\Agent::ACTS_FOR_ADMIN === $ai_agent_os_agent->get_acts_for() ? \AiAgentOs\Agents\Agent::ACTS_FOR_PUBLIC : $ai_agent_os_agent->get_acts_for();
+?>
+
 <?php // The form starts above the header, so the header's Save button is inside it. ?>
 <form class="aaos-settings-form" data-aaos-agent-form
 	data-aaos-endpoint="/agent"
@@ -43,14 +48,13 @@ ai_agent_os_section_header(
 					'value'   => $ai_agent_os_expires,
 				),
 				'acts_for'            => array(
-					'type'    => 'select',
-					'title'   => __( 'Acts for', 'zorem-ai-agent-connector' ),
-					'desc'    => __( 'Who will use this agent.', 'zorem-ai-agent-connector' ),
-					'tooltip' => __( 'Partner and public agents get masked customer data by default. Choose the store administrator only for you and your team.', 'zorem-ai-agent-connector' ),
+					'type'    => 'segmented',
+					'title'   => __( 'Type', 'zorem-ai-agent-connector' ),
+					'desc'    => __( 'Regular suits most agents. Choose Admin only for you and your team.', 'zorem-ai-agent-connector' ),
+					'tooltip' => __( 'Regular agents get masked customer data by default, cannot read internal Website Brain knowledge, and cannot be given full administrator access. Choose Admin agent only for you and your team.', 'zorem-ai-agent-connector' ),
 					'options' => array(
-						\AiAgentOs\Agents\Agent::ACTS_FOR_ADMIN   => __( 'You and your team (store administrator)', 'zorem-ai-agent-connector' ),
-						\AiAgentOs\Agents\Agent::ACTS_FOR_PARTNER => __( 'A partner — supplier or agency', 'zorem-ai-agent-connector' ),
-						\AiAgentOs\Agents\Agent::ACTS_FOR_PUBLIC  => __( 'The public — shoppers and visitors', 'zorem-ai-agent-connector' ),
+						\AiAgentOs\Agents\Agent::ACTS_FOR_ADMIN => __( 'Admin agent', 'zorem-ai-agent-connector' ),
+						$ai_agent_os_regular => __( 'Regular agent', 'zorem-ai-agent-connector' ),
 					),
 					'value'   => $ai_agent_os_agent->get_acts_for(),
 				),
@@ -58,7 +62,7 @@ ai_agent_os_section_header(
 					'type'    => 'toggle',
 					'title'   => __( 'Mask customer personal data', 'zorem-ai-agent-connector' ),
 					'desc'    => __( 'Hide customers’ names, emails, phone numbers and addresses.', 'zorem-ai-agent-connector' ),
-					'tooltip' => __( 'Customer names, emails, phone numbers and addresses come back as [masked]. On by default for partner and public agents.', 'zorem-ai-agent-connector' ),
+					'tooltip' => __( 'Customer names, emails, phone numbers and addresses come back as [masked] in order and customer answers. On by default for regular agents.', 'zorem-ai-agent-connector' ),
 					'help'    => (string) $ai_agent_os_exposure_data['detail'],
 					'value'   => $ai_agent_os_agent->masks_pii(),
 				),

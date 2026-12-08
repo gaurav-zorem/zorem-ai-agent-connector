@@ -15,6 +15,61 @@
 	const api = window.aiAgentOsAdmin;
 	const settings = window.aiAgentOs || {};
 
+	/* ------------------------------------------------------------------
+	   Permission changes the agent asked for (drafts).
+	   ------------------------------------------------------------------ */
+
+	$( document ).on( 'click', '[data-aaos-pdraft-save]', function () {
+		const $panel = $( this ).closest( '[data-aaos-pdraft]' );
+		const abilities = $panel
+			.find( '[data-aaos-pdraft-change]:checked' )
+			.map( function () {
+				return this.value;
+			} )
+			.get();
+
+		if ( ! abilities.length ) {
+			fail(
+				( settings.i18n || {} ).draftPickOne ||
+					'Tick at least one change to save.'
+			);
+
+			return;
+		}
+
+		$panel.find( 'button' ).prop( 'disabled', true );
+
+		api.post( '/agent/permission-draft', { abilities } )
+			.then( function ( data ) {
+				const skipped = Object.values( ( data && data.skipped ) || {} );
+
+				if ( skipped.length ) {
+					fail( skipped.join( ' ' ) );
+				}
+
+				window.location.reload();
+			} )
+			.fail( function ( error ) {
+				$panel.find( 'button' ).prop( 'disabled', false );
+				fail( error.message );
+			} );
+	} );
+
+	$( document ).on( 'click', '[data-aaos-pdraft-discard]', function () {
+		const $panel = $( this ).closest( '[data-aaos-pdraft]' );
+
+		$panel.find( 'button' ).prop( 'disabled', true );
+
+		api.del( '/agent/permission-draft' )
+			.then( function () {
+				window.location.reload();
+			} )
+			.fail( function ( error ) {
+				$panel.find( 'button' ).prop( 'disabled', false );
+				fail( error.message );
+			} );
+	} );
+
 	if ( ! api ) {
 		return;
 	}
@@ -29,70 +84,93 @@
 	}
 
 	/* ------------------------------------------------------------------
-	   The token, on the Connection tab.
+	   The token, in the Connect card (as in AI Agent OS PRO).
 
-	   There is no token dialog. The agent starts without a token (most
-	   connect by signing in), and one is issued on its Connection tab, where
-	   the plaintext is shown in the Token card. PHP never renders it and
-	   nothing persists it; it lives in that field until the page is left or
-	   reloaded, which is the "shown once" the notice beside it describes.
+	   The agent starts without a token (most connect by signing in). One is
+	   issued here, and the plaintext is put in the Token field. PHP never
+	   renders it and nothing persists it; it lives in that field until the
+	   page is left. "Copy token" copies only then: an older token is stored
+	   as a hash.
 	   ------------------------------------------------------------------ */
 
 	/**
-	 * Show a freshly issued token in the Connection tab's Token card.
+	 * Show one of the notes under the Token field, or none.
+	 *
+	 * @param {string} name Note to show: none, confirm, ready, or ''.
+	 */
+	function tokenNote( name ) {
+		$( '[data-aaos-token-note]' ).each( function () {
+			this.hidden = this.getAttribute( 'data-aaos-token-note' ) !== name;
+		} );
+	}
+
+	/**
+	 * Put a freshly issued token in the Token field, ready to copy.
 	 *
 	 * @param {string} token The plaintext token.
-	 * @return {boolean} Whether there was a Token card to show it in.
 	 */
 	function fillToken( token ) {
-		const $box = $( '[data-aaos-token-inline]' ).first();
-
-		if ( ! $box.length || ! token ) {
-			return false;
-		}
-
-		$box.find( '[data-aaos-token-value]' ).val( token );
-		$box.prop( 'hidden', false );
+		$( '[data-aaos-token-value]' ).val( token );
 
 		// The prefix is what the server keeps readable: TokenService::display_prefix(), twelve characters.
 		$( '[data-aaos-token-prefix]' ).text( token.slice( 0, 12 ) + '…' );
 
-		const field = $box.find( '[data-aaos-token-value]' ).get( 0 );
-
-		if ( field ) {
-			field.scrollIntoView( { behavior: 'smooth', block: 'center' } );
-			field.focus();
-			field.select();
-		}
-
-		return true;
+		// From here "Copy token" is an ordinary copy button, and another new token asks first.
+		$( '[data-aaos-token-copy]' )
+			.attr( 'data-aaos-copy-target', "[data-aaos-copy-source='token']" )
+			.trigger( 'focus' );
+		$( '[data-aaos-token-new]' ).attr( 'data-aaos-token-new', 'ask' );
+		tokenNote( 'ready' );
 	}
 
-	/*
-	 * No token yet: issue one without asking, since there is nothing for it
-	 * to replace. Replacing an existing token goes through the
-	 * "Issue a new token?" confirmation instead (data-aaos-confirm below).
-	 */
-	$( document ).on( 'click', '[data-aaos-issue-token]', function () {
+	function issueToken() {
 		if ( ! hasAgent() ) {
 			return;
 		}
 
-		const $button = $( this );
+		const $buttons = $( '[data-aaos-token-new], [data-aaos-issue-token]' );
 
-		$( '[data-aaos-issue-token]' ).prop( 'disabled', true );
+		$buttons.prop( 'disabled', true );
 
 		api.post( '/agent/rotate-token', {} )
 			.then( function ( data ) {
-				$( '[data-aaos-issue-token]' ).prop( 'hidden', true );
+				$buttons.prop( 'disabled', false );
 				fillToken( data.token );
 			} )
 			.fail( function ( error ) {
-				$( '[data-aaos-issue-token]' ).prop( 'disabled', false );
-				$button.trigger( 'blur' );
+				$buttons.prop( 'disabled', false );
 				fail( error.message );
 			} );
+	}
+
+	// With a token to replace it asks first; with none there is nothing to lose.
+	$( document ).on( 'click', '[data-aaos-token-new]', function () {
+		if ( this.getAttribute( 'data-aaos-token-new' ) ) {
+			tokenNote( 'confirm' );
+			return;
+		}
+
+		issueToken();
 	} );
+
+	$( document ).on( 'click', '[data-aaos-issue-token]', issueToken );
+
+	$( document ).on( 'click', '[data-aaos-token-cancel]', function () {
+		tokenNote(
+			$( '[data-aaos-token-copy][data-aaos-copy-target]' ).length
+				? 'ready'
+				: ''
+		);
+	} );
+
+	// No whole token on screen to copy: say so. Once there is one, the copy handler below takes over.
+	$( document ).on(
+		'click',
+		'[data-aaos-token-copy]:not([data-aaos-copy-target])',
+		function () {
+			tokenNote( 'none' );
+		}
+	);
 
 	/* ------------------------------------------------------------------
 	   Copy, anywhere on the page.
@@ -209,7 +287,8 @@
 	}
 
 	$( document ).on( 'click', '[data-aaos-confirm]', function () {
-		if ( ! hasAgent() ) {
+		// The agent's page, or the agents list, whose row menu revokes it too.
+		if ( ! hasAgent() && null === document.querySelector( '[data-aaos-agent-list]' ) ) {
 			return;
 		}
 
@@ -242,7 +321,9 @@
 
 				if ( action === 'rotate-token' ) {
 					// Filled into the Connection tab; anywhere else, open that tab, where the next token is issued.
-					if ( ! fillToken( data.token ) ) {
+					if ( $( '[data-aaos-token-value]' ).length ) {
+						fillToken( data.token );
+					} else {
 						window.location.href =
 							( settings.agentUrl ||
 								'?page=ai-agent-os&tab=agent' ) +
@@ -601,8 +682,8 @@
 		const $box = $tab.closest( '[data-aaos-cx-apps]' );
 		const app = $tab.attr( 'data-aaos-cx-tab' );
 
-		$box.find( '[data-aaos-cx-tab]' ).attr( { 'aria-selected': 'false', tabindex: '-1' } );
-		$tab.attr( { 'aria-selected': 'true', tabindex: '0' } );
+		$box.find( '[data-aaos-cx-tab]' ).removeClass( 'is-active' ).attr( { 'aria-selected': 'false', tabindex: '-1' } );
+		$tab.addClass( 'is-active' ).attr( { 'aria-selected': 'true', tabindex: '0' } );
 		$box.find( '[data-aaos-cx-panel]' ).prop( 'hidden', true );
 		$box.find( '[data-aaos-cx-panel="' + app + '"]' ).prop( 'hidden', false );
 
@@ -612,11 +693,57 @@
 
 			this.hidden = forApps.indexOf( app ) === -1;
 		} );
+		$box.find( '[data-aaos-cx-hint]' ).each( function () {
+			this.hidden = this.getAttribute( 'data-aaos-cx-hint' ) !== app;
+		} );
 	}
+
+	// A skill's info button shows what it is for (as in AI Agent OS PRO).
+	$( document ).on( 'click', '[data-aaos-skill-info]', function () {
+		const about = document.getElementById( this.getAttribute( 'aria-controls' ) );
+
+		about.hidden = ! about.hidden;
+		this.setAttribute( 'aria-expanded', String( ! about.hidden ) );
+	} );
 
 	$( document ).on( 'click', '[data-aaos-cx-tab]', function () {
 		selectAppTab( $( this ) );
 	} );
+
+	/*
+	 * The agents list's Connect drawer (as in AI Agent OS PRO). "Issue token"
+	 * opens it on Other, where the token block is. Closed however it is (X,
+	 * outside, Escape), a token shown in it is taken off the page.
+	 */
+	$( document ).on( 'click', '[data-zui-slideout-toggle="aaos-list-connect"]', function () {
+		const app = this.getAttribute( 'data-aaos-list-connect-app' );
+		const $drawer = $( '#aaos-list-connect' );
+		const $tab = $drawer.find( '[data-aaos-cx-tab="' + ( app || '' ) + '"]' );
+
+		selectAppTab( $tab.length ? $tab : $drawer.find( '[data-aaos-cx-tab]' ).first() );
+	} );
+
+	( function () {
+		const drawer = document.getElementById( 'aaos-list-connect' );
+
+		if ( ! drawer ) {
+			return;
+		}
+
+		new window.MutationObserver( function () {
+			const $copy = $( drawer ).find( '[data-aaos-token-copy][data-aaos-copy-target]' );
+
+			if ( ! drawer.hidden || ! $copy.length ) {
+				return;
+			}
+
+			const $field = $( drawer ).find( '[data-aaos-token-value]' );
+
+			$field.val( String( $field.val() ).slice( 0, 12 ) + '••••••••••••' );
+			$copy.removeAttr( 'data-aaos-copy-target' );
+			tokenNote( '' );
+		} ).observe( drawer, { attributeFilter: [ 'hidden' ] } );
+	} )();
 
 	// Arrow keys move between tabs, as in any tab list.
 	$( document ).on( 'keydown', '[data-aaos-cx-tab]', function ( event ) {

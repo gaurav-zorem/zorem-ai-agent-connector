@@ -30,7 +30,6 @@
 			this._wireSegmentedTabs( root );
 			this._wireShell( root );
 			this._wireMultiselect( root );
-			this._wireLicense( root );
 			this._wireAccordions( root );
 		},
 
@@ -376,72 +375,6 @@
 			);
 		},
 
-		/**
-		 * Wire the License & Extensions page: ecosystem grid search + filter
-		 * buttons, and the live "secure connection" clock. Markup contract:
-		 *   #zui-lic-grid      → grid wrapping .zui-lic-plugin cards
-		 *   #zui-lic-search    → text input for name search
-		 *   #zui-lic-empty     → empty-state message (toggled hidden)
-		 *   #zui-lic-time      → element to receive (HH:MM:SS) tick
-		 *   .zui-lic-eco__filter[data-filter] → all|active|addons buttons
-		 *   .zui-lic-plugin[data-name][data-active] → cards
-		 */
-		_wireLicense: function ( root ) {
-			root = root || document;
-			var grid    = root.querySelector( '#zui-lic-grid' );
-			var emptyEl = root.querySelector( '#zui-lic-empty' );
-			var searchEl = root.querySelector( '#zui-lic-search' );
-			var timeEl  = root.querySelector( '#zui-lic-time' );
-
-			if ( grid && ! grid._zuiLicBound ) {
-				grid._zuiLicBound = true;
-				var filter = 'all';
-
-				function applyFilter () {
-					var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
-					var shown = 0;
-					Array.prototype.forEach.call( grid.querySelectorAll( '.zui-lic-plugin' ), function ( card ) {
-						var name = ( card.getAttribute( 'data-name' ) || '' ).toLowerCase();
-						var active = card.getAttribute( 'data-active' ) === '1';
-						var matchSearch = ! q || name.indexOf( q ) !== -1;
-						var matchFilter = ( filter === 'all' ) || ( filter === 'active' && active ) || ( filter === 'addons' && ! active );
-						var show = matchSearch && matchFilter;
-						card.style.display = show ? '' : 'none';
-						if ( show ) { shown++; }
-					} );
-					if ( emptyEl ) {
-						if ( shown === 0 ) { emptyEl.removeAttribute( 'hidden' ); }
-						else { emptyEl.setAttribute( 'hidden', '' ); }
-					}
-				}
-
-				if ( searchEl ) { searchEl.addEventListener( 'input', applyFilter ); }
-				Array.prototype.forEach.call( root.querySelectorAll( '.zui-lic-eco__filter' ), function ( btn ) {
-					btn.addEventListener( 'click', function () {
-						filter = btn.getAttribute( 'data-filter' );
-						Array.prototype.forEach.call( root.querySelectorAll( '.zui-lic-eco__filter' ), function ( b ) {
-							b.classList.toggle( 'is-active', b === btn );
-						} );
-						applyFilter();
-					} );
-				} );
-			}
-
-			if ( timeEl && ! timeEl._zuiLicBound ) {
-				timeEl._zuiLicBound = true;
-				var tick = function () { timeEl.textContent = '(' + new Date().toLocaleTimeString() + ')'; };
-				tick();
-				setInterval( tick, 5000 );
-			}
-
-			// Activate (anchor → navigates) and Deactivate (form submit → page
-			// reloads): both just need an on-click "Saving…" label swap. Page
-			// transition cleans up. data-label-saving carries the i18n text.
-			_delegateClick( root, '.zui-lic-activate, .zui-lic-deactivate', function ( btn ) {
-				if ( btn.classList.contains( 'is-saving' ) ) { return; }
-				_setBtnSavingState( btn );
-			} );
-		},
 
 		/* Public lifecycle helpers — let plugin-specific AJAX flows
 		 * (e.g. AST's usage-tracking fetch) drive the same Saving…/Saved

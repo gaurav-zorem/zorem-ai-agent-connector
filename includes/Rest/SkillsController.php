@@ -121,6 +121,7 @@ final class SkillsController extends AbstractAdminController {
 				'count'   => count( $items ),
 				'limit'   => $skills->limit(),
 				'can_add' => $skills->can_add(),
+				'kept'    => $skills->kept(),
 			)
 		);
 	}

@@ -80,6 +80,7 @@ final class CoreAbilities {
 		Site\RefreshCache::class,
 		Agents\ListAgents::class,
 		Agents\GetAgentPermissions::class,
+		Agents\RequestPermissionChanges::class,
 	);
 
 	/**
@@ -196,7 +197,7 @@ final class CoreAbilities {
 		return array(
 			// Who-am-I: the agent asking about itself; also the Website Brain entries it may read (Mcp\BrainResources).
 			'ai-agent-os'          => array(
-				'label'       => __( 'Zorem AI Agent Connector', 'zorem-ai-agent-connector' ),
+				'label'       => __( 'Zorem Agents OS', 'zorem-ai-agent-connector' ),
 				'description' => __( 'The agent asking about itself, and the Website Brain entries it may read.', 'zorem-ai-agent-connector' ),
 			),
 			'ai-agent-os-content'  => array(

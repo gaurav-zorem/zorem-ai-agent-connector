@@ -267,7 +267,7 @@ final class SeasonalOffer {
 		<div class="zui-pnotice aaos-offer aaos-offer--notice" role="status" data-aaos-offer>
 			<span class="zui-pnotice__avatar aaos-offer__avatar" aria-hidden="true"><?php \Zorem\UI\icon( 'zap' ); ?></span>
 			<div class="zui-pnotice__body">
-				<strong class="zui-pnotice__title"><?php esc_html_e( 'Black Friday: 40% off AI Agent OS PRO — only sale of the year', 'zorem-ai-agent-connector' ); ?></strong>
+				<strong class="zui-pnotice__title"><?php esc_html_e( 'Black Friday: 40% off Agent OS PRO — only sale of the year', 'zorem-ai-agent-connector' ); ?></strong>
 				<p class="zui-pnotice__text aaos-offer__line"><?php self::details(); ?></p>
 				<div class="zui-pnotice__actions"><?php self::button( 'black-friday-notice' ); ?></div>
 			</div>
@@ -288,10 +288,10 @@ final class SeasonalOffer {
 			<div class="aaos-offer__tile" aria-hidden="true">
 				<span class="aaos-offer__tile-eyebrow"><?php esc_html_e( 'Black Friday', 'zorem-ai-agent-connector' ); ?></span>
 				<span class="aaos-offer__tile-big">40<small>%</small></span>
-				<span class="aaos-offer__tile-sub"><?php esc_html_e( 'off AI Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+				<span class="aaos-offer__tile-sub"><?php esc_html_e( 'off Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
 			</div>
 			<div class="zui-pnotice__body aaos-offer__body">
-				<strong class="zui-pnotice__title"><?php esc_html_e( 'Black Friday: 40% off AI Agent OS PRO — only sale of the year', 'zorem-ai-agent-connector' ); ?></strong>
+				<strong class="zui-pnotice__title"><?php esc_html_e( 'Black Friday: 40% off Agent OS PRO — only sale of the year', 'zorem-ai-agent-connector' ); ?></strong>
 				<p class="zui-pnotice__text aaos-offer__line"><?php self::details(); ?></p>
 			</div>
 			<div class="aaos-offer__aside"><?php self::button( 'black-friday-banner' ); ?></div>

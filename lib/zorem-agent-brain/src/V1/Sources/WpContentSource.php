@@ -93,6 +93,29 @@ final class WpContentSource {
 	public const MAX_ALL_POSTS = 200;
 
 	/**
+	 * Option recording that entries left by an earlier opt-out were cleared.
+	 *
+	 * Before 1.3.8 switching the rule off removed only the newest 200 posts'
+	 * entries, while the rule had read every post saved since it was switched
+	 * on. Sites that switched it off then still hold the rest; this clears them
+	 * once.
+	 */
+	public const OPTION_RECONCILED = 'zorem_agent_brain_wp_content_reconciled';
+
+	/**
+	 * Entries read per batch when removing what the rule brought in.
+	 */
+	private const PURGE_BATCH = 500;
+
+	/**
+	 * Why an entry was read: picked by hand, or by the "every post" rule.
+	 */
+	public const BY_SELECTION = 'selection';
+
+	/** See BY_SELECTION. */
+	public const BY_RULE = 'rule';
+
+	/**
 	 * Post types a merchant may select from.
 	 *
 	 * Pages and posts. Not products — those are read live by the catalogue
@@ -141,6 +164,8 @@ final class WpContentSource {
 	public function register(): void {
 		add_action( 'save_post', array( $this, 'on_save_post' ), 20, 2 );
 		add_action( 'trashed_post', array( $this, 'on_trashed_post' ) );
+		add_action( 'before_delete_post', array( $this, 'on_trashed_post' ) );
+		add_action( 'admin_init', array( $this, 'maybe_reconcile' ) );
 	}
 
 	// -----------------------------------------------------------------
@@ -327,6 +352,7 @@ final class WpContentSource {
 						'permalink'     => (string) get_permalink( $post_id ),
 						'ingested_at'   => current_time( 'mysql', true ),
 						'selected_by'   => get_current_user_id(),
+						'indexed_by'    => in_array( $post_id, $this->selected(), true ) ? self::BY_SELECTION : self::BY_RULE,
 						'was_truncated' => mb_strlen( $this->raw_content( $post ) ) > self::MAX_CONTENT,
 					),
 				),
@@ -399,25 +425,22 @@ final class WpContentSource {
 		$ingested = 0;
 		$removed  = 0;
 
-		foreach ( $ids as $id ) {
-			if ( $on ) {
+		if ( $on ) {
+			foreach ( $ids as $id ) {
 				if ( '' === $this->cannot_ingest( $id ) && $this->rule_may_read( $id ) && $this->ingest( $id ) ) {
 					++$ingested;
 				}
-
-				continue;
 			}
-
+		} else {
 			/*
-			 * Off again drops what the rule brought in — but never a post the
-			 * merchant had ticked by hand. Their choice predates the rule and
-			 * outlives it; a switch that quietly deletes something somebody
-			 * selected deliberately is a switch nobody can trust twice.
+			 * Off again drops everything the rule brought in — read from the
+			 * index, not from the newest posts. The rule reads every post saved
+			 * while it is on, so an older post can have an entry the bounded list
+			 * never shows, and it would stay readable after the merchant said no.
+			 * A post the merchant ticked by hand is kept: their choice predates the
+			 * rule and outlives it.
 			 */
-			if ( ! in_array( $id, $this->selected(), true ) ) {
-				$this->forget( $id );
-				++$removed;
-			}
+			$removed = $this->purge_unselected();
 		}
 
 		return array(
@@ -427,6 +450,66 @@ final class WpContentSource {
 			'total'     => $this->published_post_count(),
 			'read'      => count( $ids ),
 		);
+	}
+
+	/**
+	 * Remove every page or post entry that the merchant did not select by hand.
+	 *
+	 * Walks the whole index in batches, collecting first and deleting after,
+	 * so deleting does not shift the pages being read.
+	 *
+	 * @return int How many entries were removed.
+	 */
+	public function purge_unselected(): int {
+		$selected = $this->selected();
+		$doomed   = array();
+		$page     = 1;
+
+		do {
+			$result = $this->repository->query(
+				array(
+					'source_type'   => KnowledgeEntry::SOURCE_WP_CONTENT,
+					'include_stale' => true,
+					'per_page'      => self::PURGE_BATCH,
+					'page'          => $page,
+				)
+			);
+
+			foreach ( (array) $result['items'] as $entry ) {
+				if ( ! in_array( (int) $entry->get_source_ref(), $selected, true ) ) {
+					$doomed[] = $entry->get_id();
+				}
+			}
+
+			++$page;
+		} while ( count( (array) $result['items'] ) === self::PURGE_BATCH );
+
+		$removed = 0;
+
+		foreach ( $doomed as $id ) {
+			if ( $id > 0 && $this->repository->delete( (int) $id ) ) {
+				++$removed;
+			}
+		}
+
+		return $removed;
+	}
+
+	/**
+	 * Once per site, clear what an earlier opt-out left behind.
+	 *
+	 * Only while the rule is off; with it on, every entry is wanted.
+	 */
+	public function maybe_reconcile(): void {
+		if ( get_option( self::OPTION_RECONCILED ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		if ( ! $this->all_posts() ) {
+			$this->purge_unselected();
+		}
+
+		update_option( self::OPTION_RECONCILED, 1, false );
 	}
 
 	/**
@@ -463,6 +546,15 @@ final class WpContentSource {
 		$by_rule  = ! $selected && $this->all_posts() && 'post' === get_post_type( $post_id );
 
 		if ( ! $selected && ! $by_rule ) {
+			/*
+			 * Neither picked nor covered: an entry left from when it was (the
+			 * rule was on, or it was ticked) must not outlive the reason it was
+			 * read, or keep the old text after this edit.
+			 */
+			if ( in_array( get_post_type( $post_id ), self::selectable_types(), true ) ) {
+				$this->forget( (int) $post_id );
+			}
+
 			return;
 		}
 
@@ -490,15 +582,15 @@ final class WpContentSource {
 	}
 
 	/**
-	 * Drop a selected page's entry when it is trashed.
+	 * Drop a page's entry when it is trashed or deleted.
+	 *
+	 * Whatever brought it in: an entry for a page that is gone is never right,
+	 * and the rule may have been switched off since it was read.
 	 *
 	 * @param int $post_id Post id.
 	 */
 	public function on_trashed_post( $post_id ): void {
-		$covered = in_array( (int) $post_id, $this->selected(), true )
-			|| ( $this->all_posts() && 'post' === get_post_type( $post_id ) );
-
-		if ( $covered ) {
+		if ( in_array( get_post_type( $post_id ), self::selectable_types(), true ) ) {
 			$this->forget( (int) $post_id );
 		}
 	}

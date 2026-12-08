@@ -22,7 +22,7 @@ if ( ! function_exists( 'ai_agent_os_brand' ) ) {
 		return array(
 			'name'         => AI_AGENT_OS_NAME,
 			'badge'        => '',
-			'tagline'      => __( 'Agent governance', 'zorem-ai-agent-connector' ),
+			'tagline'      => __( 'Governance & Brain', 'zorem-ai-agent-connector' ),
 			'icon'         => 'shield-check',
 			'emblem_bg'    => '#DBEAFE',
 			'emblem_color' => '#2563EB',

@@ -84,27 +84,25 @@ $ai_agent_os_detail_url = add_query_arg(
 						<?php esc_html_e( 'The AI agent that can connect to this store — its permissions, connected apps and access.', 'zorem-ai-agent-connector' ); ?>
 					</p>
 				</div>
-				<?php // More agents are AI Agent OS PRO: the button shows the PRO badge and opens the upgrade page. ?>
-				<a class="aaos-btn aaos-btn--primary aaos-pro-action" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'add-agent' ) ); ?>" target="_blank" rel="noopener noreferrer"
-					title="<?php esc_attr_e( 'More agents are in AI Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
-					<?php \Zorem\UI\icon( 'plus' ); ?>
+				<?php // More agents are AI Agent OS PRO: the button opens the Free vs PRO popup. ?>
+				<button type="button" class="aaos-btn aaos-btn--primary aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
+					title="<?php esc_attr_e( 'More agents are in Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
 					<span><?php esc_html_e( 'Add agent', 'zorem-ai-agent-connector' ); ?></span>
-					<span class="zui-pro-feature__badge aaos-pro-action__badge"><?php esc_html_e( 'PRO', 'zorem-ai-agent-connector' ); ?></span>
-				</a>
+				</button>
 			</div>
 
-			<div class="aaos-tablecard">
+			<div class="aaos-tablecard" data-aaos-agent-list>
 
 				<div class="aaos-tablecard__toolbar">
 					<p class="aaos-muted" style="margin:0">
 						<?php esc_html_e( 'Click the agent’s name to set its permissions and connect an app.', 'zorem-ai-agent-connector' ); ?>
 					</p>
-					<a class="aaos-btn aaos-btn--ghost aaos-pro-action" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'export-agents' ) ); ?>" target="_blank" rel="noopener noreferrer"
-						title="<?php esc_attr_e( 'Exporting agents is in AI Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+					<button type="button" class="aaos-btn aaos-btn--ghost aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
+						title="<?php esc_attr_e( 'Exporting agents is in Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
 						<?php \Zorem\UI\icon( 'download' ); ?>
 						<span><?php esc_html_e( 'Export all agents', 'zorem-ai-agent-connector' ); ?></span>
 						<span class="zui-pro-feature__badge aaos-pro-action__badge"><?php esc_html_e( 'PRO', 'zorem-ai-agent-connector' ); ?></span>
-					</a>
+					</button>
 				</div>
 
 				<div class="aaos-tablecard__scroll">
@@ -133,6 +131,9 @@ $ai_agent_os_detail_url = add_query_arg(
 										<span class="aaos-pill__dot" aria-hidden="true"></span>
 										<?php echo esc_html( $ai_agent_os_status['label'] ); ?>
 									</span>
+									<?php if ( ai_agent_os_service( \AiAgentOs\Governance\PermissionDrafts::class )->has() ) : ?>
+										<span class="zui-badge zui-badge--warning aaos-pdraft-badge"><?php esc_html_e( 'Changes waiting', 'zorem-ai-agent-connector' ); ?></span>
+									<?php endif; ?>
 								</td>
 								<td>
 									<?php if ( array() === $ai_agent_os_apps ) : ?>
@@ -162,7 +163,31 @@ $ai_agent_os_detail_url = add_query_arg(
 								<td class="aaos-atable__muted"><?php echo esc_html( ai_agent_os_local_datetime( $ai_agent_os_agent->get_expires_at(), true ) ); ?></td>
 								<td class="aaos-atable__mono aaos-atable__muted"><?php echo esc_html( ai_agent_os_local_datetime( $ai_agent_os_agent->get_token_last_used_at() ) ); ?></td>
 								<td class="aaos-atable__actions">
-									<a class="aaos-btn aaos-btn--ghost aaos-btn--sm" href="<?php echo esc_url( $ai_agent_os_detail_url ); ?>"><?php esc_html_e( 'Configure', 'zorem-ai-agent-connector' ); ?></a>
+									<?php // The same menu as in AI Agent OS PRO; Delete is left out, as the free plugin keeps its one agent. ?>
+									<div class="zui-actions">
+										<button type="button" class="zui-actions-toggle" aria-haspopup="true" aria-expanded="false" aria-label="<?php esc_attr_e( 'Actions', 'zorem-ai-agent-connector' ); ?>"><?php \Zorem\UI\icon( 'more-vertical' ); ?></button>
+										<div class="zui-actions-menu" hidden role="menu">
+											<?php if ( $ai_agent_os_agent->is_active() ) : ?>
+												<button type="button" class="zui-actions-item" role="menuitem" data-zui-slideout-toggle="aaos-list-connect"><?php \Zorem\UI\icon( 'globe' ); ?><span><?php esc_html_e( 'Connect', 'zorem-ai-agent-connector' ); ?></span></button>
+											<?php endif; ?>
+											<a class="zui-actions-item" role="menuitem" href="<?php echo esc_url( add_query_arg( 'section', 'permissions', $ai_agent_os_detail_url ) ); ?>"><?php \Zorem\UI\icon( 'settings' ); ?><span><?php esc_html_e( 'Permissions', 'zorem-ai-agent-connector' ); ?></span></a>
+											<?php if ( 'revoked' !== $ai_agent_os_agent->get_status() ) : ?>
+												<?php if ( $ai_agent_os_agent->is_active() ) : ?>
+													<?php // The Connect drawer on Other, whose token block issues it and shows it once, ready to copy. ?>
+													<button type="button" class="zui-actions-item" role="menuitem" data-zui-slideout-toggle="aaos-list-connect" data-aaos-list-connect-app="other"><?php \Zorem\UI\icon( 'shield-check' ); ?><span><?php esc_html_e( 'Issue token', 'zorem-ai-agent-connector' ); ?></span></button>
+												<?php endif; ?>
+												<button type="button" class="zui-actions-item" role="menuitem"
+													data-zui-modal-toggle="aaos-agent-revoke"
+													data-aaos-agent-name="<?php echo esc_attr( $ai_agent_os_name ); ?>">
+													<?php \Zorem\UI\icon( 'lock' ); ?><span><?php esc_html_e( 'Revoke', 'zorem-ai-agent-connector' ); ?></span>
+												</button>
+											<?php else : ?>
+												<button type="button" class="zui-actions-item" role="menuitem" data-aaos-reactivate>
+													<?php \Zorem\UI\icon( 'refresh-cw' ); ?><span><?php esc_html_e( 'Reactivate', 'zorem-ai-agent-connector' ); ?></span>
+												</button>
+											<?php endif; ?>
+										</div>
+									</div>
 								</td>
 							</tr>
 						</tbody>
@@ -186,3 +211,56 @@ $ai_agent_os_detail_url = add_query_arg(
 		</div>
 	</div>
 </div>
+
+<?php
+// --------------------------------------------------------------- Connect.
+
+/*
+ * The Connect drawer, from the row's menu, as in AI Agent OS PRO: the Connect
+ * section of the agent's own page (agent-connect.php) without its cards,
+ * rendered in a function to keep its variables apart. `data-aaos-agent` lets
+ * its token buttons work as they do there.
+ */
+if ( $ai_agent_os_agent->is_active() ) :
+	$ai_agent_os_connect = static function ( \AiAgentOs\Agents\Agent $ai_agent_os_agent ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Used by agent-connect.php.
+		$ai_agent_os_in_drawer = true;
+
+		require __DIR__ . '/agent-connect.php';
+	};
+
+	$ai_agent_os_drawer_used = $ai_agent_os_agent->get_token_last_used_at()
+		/* translators: %s: date and time. */
+		? sprintf( __( 'Last used %s', 'zorem-ai-agent-connector' ), ai_agent_os_local_datetime( $ai_agent_os_agent->get_token_last_used_at() ) )
+		: __( 'Not used yet', 'zorem-ai-agent-connector' );
+	?>
+	<div class="zui-slideout aaos-slideout" id="aaos-list-connect" hidden>
+		<div class="zui-slideout__backdrop zui-modal__backdrop" data-zui-slideout-close></div>
+		<div class="zui-slideout__panel aaos-slideout__panel" role="dialog" aria-modal="true" aria-labelledby="aaos-list-connect-title">
+			<header class="zui-slideout__header zui-modal__head">
+				<div>
+					<h3 class="zui-slideout__title zui-modal__title aaos-slideout__title" id="aaos-list-connect-title"><?php esc_html_e( 'Connect', 'zorem-ai-agent-connector' ); ?> <?php echo esc_html( $ai_agent_os_name ); ?></h3>
+					<p class="zui-modal__sub"><?php echo esc_html( $ai_agent_os_drawer_used ); ?></p>
+				</div>
+				<button type="button" class="zui-slideout__close zui-modal__close" data-zui-slideout-close aria-label="<?php esc_attr_e( 'Close', 'zorem-ai-agent-connector' ); ?>">
+					<?php \Zorem\UI\icon( 'x' ); ?>
+				</button>
+			</header>
+			<div class="zui-slideout__body zui-modal__body aaos-slideout__body" data-aaos-agent>
+				<?php $ai_agent_os_connect( $ai_agent_os_agent ); ?>
+			</div>
+		</div>
+	</div>
+	<?php
+endif;
+
+// Revoke asks first, in the same dialog as on the agent's own page.
+ai_agent_os_confirm_modal(
+	array(
+		'id'      => 'aaos-agent-revoke',
+		'title'   => __( 'Revoke this agent?', 'zorem-ai-agent-connector' ),
+		'body'    => __( 'Its token stops working immediately and any client connected as this agent will start failing. Its permissions are kept, so you can reactivate it later.', 'zorem-ai-agent-connector' ),
+		'confirm' => __( 'Revoke agent', 'zorem-ai-agent-connector' ),
+		'action'  => 'revoke-agent',
+	)
+);
+?>

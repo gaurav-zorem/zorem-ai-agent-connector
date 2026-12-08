@@ -52,6 +52,11 @@ final class OAuthController {
 	public const REFRESH_REUSE_GRACE = 30;
 
 	/**
+	 * Most seconds a replay waits for the winning refresh to save its pair.
+	 */
+	private const PAIR_WAIT_SECONDS = 3;
+
+	/**
 	 * Discovery documents.
 	 *
 	 * @var OAuthMetadata
@@ -539,15 +544,6 @@ final class OAuthController {
 			return $this->oauth_error( 'invalid_grant', 'This refresh token has expired.' );
 		}
 
-		// An approval lasts MAX_GRANT_AGE at most, however often it is refreshed; then the client asks again.
-		$granted = strtotime( (string) ( $row['grant_created_at'] ?? '' ) . ' UTC' );
-
-		if ( false !== $granted && time() - $granted > OAuthStore::MAX_GRANT_AGE ) {
-			$this->store->delete_grant( (string) $row['grant_id'] );
-
-			return $this->oauth_error( 'invalid_grant', 'This connection was approved too long ago. Approve it again.' );
-		}
-
 		$client = $this->authenticate_client( $body );
 
 		if ( $client instanceof \WP_REST_Response ) {
@@ -593,24 +589,62 @@ final class OAuthController {
 		}
 
 		/*
-		 * The client's own retry gets the very pair the first refresh issued,
-		 * not a second, independent one: one refresh, one live connection.
+		 * One predecessor, one successor. Only the request that spent the token
+		 * above issues a pair; a replay inside the grace gets that same pair
+		 * back and never a second, independent one. If the pair is not there
+		 * (the first refresh failed, or is still being written and does not
+		 * finish in time), the replay is refused rather than answered with a
+		 * fresh pair: two live refresh tokens for one connection is exactly
+		 * what rotation exists to prevent.
 		 */
 		if ( $reused ) {
-			$remembered = $this->store->remembered_pair( (string) $body['refresh_token'] );
+			$remembered = $this->await_remembered_pair( (string) $body['refresh_token'] );
 
-			if ( null !== $remembered ) {
-				return $this->json( $remembered );
+			if ( null === $remembered ) {
+				return $this->oauth_error( 'invalid_grant', 'This refresh token has already been used.' );
 			}
+
+			return $this->json( $remembered );
 		}
 
 		$issued = $this->issue_pair( $agent, (string) $row['grant_id'], $client, (string) ( $row['resource'] ?? '' ), (string) ( $row['grant_created_at'] ?? '' ) );
 
-		if ( ! $reused && 200 === $issued->get_status() ) {
-			$this->store->remember_pair( (string) $body['refresh_token'], (array) $issued->get_data(), self::REFRESH_REUSE_GRACE );
+		if ( 200 !== $issued->get_status() ) {
+			// Nothing was issued, so the spent token is still the client's only way back in.
+			$this->store->unconsume( (int) $row['id'] );
+
+			return $issued;
 		}
 
+		$this->store->remember_pair( (string) $body['refresh_token'], (array) $issued->get_data(), self::REFRESH_REUSE_GRACE );
+
 		return $issued;
+	}
+
+	/**
+	 * The pair the winning refresh issued, waiting briefly for it to be saved.
+	 *
+	 * Two requests racing with one token arrive milliseconds apart; the loser
+	 * can get here before the winner has written its pair. A short wait lets
+	 * it return the winner's pair instead of an error.
+	 *
+	 * @param string $refresh_token The spent refresh token.
+	 * @return array<string, mixed>|null
+	 */
+	private function await_remembered_pair( string $refresh_token ): ?array {
+		$deadline = microtime( true ) + self::PAIR_WAIT_SECONDS;
+
+		do {
+			$pair = $this->store->remembered_pair( $refresh_token );
+
+			if ( null !== $pair ) {
+				return $pair;
+			}
+
+			usleep( 100000 );
+		} while ( microtime( true ) < $deadline );
+
+		return null;
 	}
 
 	/**
@@ -648,6 +682,15 @@ final class OAuthController {
 		$refresh = $this->store->issue( OAuthStore::TYPE_REFRESH, $agent->get_id(), $grant_id, $client_id, $extra );
 
 		if ( is_wp_error( $access ) || is_wp_error( $refresh ) ) {
+			// All or nothing: a lone half of a pair is a credential nobody was given.
+			if ( ! is_wp_error( $access ) ) {
+				$this->store->revoke( $access, OAuthStore::TYPE_ACCESS );
+			}
+
+			if ( ! is_wp_error( $refresh ) ) {
+				$this->store->revoke( $refresh, OAuthStore::TYPE_REFRESH );
+			}
+
 			return $this->oauth_error( 'server_error', 'The tokens could not be issued.', 500 );
 		}
 

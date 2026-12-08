@@ -38,7 +38,7 @@ if ( ! function_exists( 'ai_agent_os_register_skill' ) ) {
 	function ai_agent_os_register_skill( array $args ): \WP_Error {
 		unset( $args );
 
-		return new \WP_Error( 'ai_agent_os_skills_removed', __( 'Zorem AI Agent Connector no longer has skills, so nothing was registered.', 'zorem-ai-agent-connector' ) );
+		return new \WP_Error( 'ai_agent_os_skills_removed', __( 'Zorem Agents OS no longer has skills, so nothing was registered.', 'zorem-ai-agent-connector' ) );
 	}
 }
 

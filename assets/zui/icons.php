@@ -2,8 +2,7 @@
 /**
  * Zorem UI — shared inline SVG icon set.
  *
- * Lucide-style stroke icons in a single resolver function. Any consumer
- * plugin (AST PRO, CEV PRO, CBR PRO, Local Pickup PRO, etc.) can include
+ * Lucide-style stroke icons in a single resolver function. Include
  * THIS file once and call `\Zorem\UI\icon( 'name' )` /
  * `\Zorem\UI\get_icon( 'name' )` without shipping its own icon set —
  * keeps the UI consistent across the whole Zorem plugin family and
@@ -87,7 +86,7 @@ if ( ! function_exists( __NAMESPACE__ . '\\get_icon' ) ) {
 			'message-square'    => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 			'lock'              => '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 
-			/* ---- Plugin / ecosystem icons (License tab plugin grid) ---- */
+			/* ---- More icons ---- */
 			'truck'             => '<path d="M5 18H3c-.6 0-1-.4-1-1V7c0-.6.4-1 1-1h10c.6 0 1 .4 1 1v11"/><path d="M14 9h4l4 4v4c0 .6-.4 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
 			'package'           => '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
 			'store'             => '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-4 0V7"/><path d="M18 10a2 2 0 0 1-4 0V7"/><path d="M14 10a2 2 0 0 1-4 0V7"/><path d="M10 10a2 2 0 0 1-4 0V7"/><path d="M6 10a2 2 0 0 1-4 0V7"/>',

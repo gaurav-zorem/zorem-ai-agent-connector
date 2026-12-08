@@ -59,7 +59,7 @@ if ( ! function_exists( 'ai_agent_os_popup_app' ) ) {
 		return array(
 			'name'   => $name,
 			'color'  => '#64748b',
-			'letter' => mb_strtoupper( mb_substr( $name, 0, 1 ) ),
+			'letter' => mb_substr( $name, 0, 1 ),
 			'known'  => false,
 		);
 	}
@@ -102,16 +102,16 @@ if ( ! headers_sent() ) {
 	body { min-height: 100vh; background: #f1f4f8; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); font-size: 14px; line-height: 1.5; display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px; }
 	.card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #dde3ea; border-radius: 16px; box-shadow: 0 10px 30px rgba(15,23,42,.08); padding: 22px 24px 20px; }
 	.site { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); margin: 0 0 16px; }
-	.site .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--blue-bg); color: var(--blue); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+	.site .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--blue-bg); color: var(--blue); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 	.pair { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 14px; }
-	.logo { width: 54px; height: 54px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px; color: #fff; }
+	.logo { width: 54px; height: 54px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px; color: #fff; text-transform: uppercase; }
 	.dots { display: inline-flex; gap: 4px; } .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
 	h1 { margin: 0; text-align: center; font-size: 18px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
 	.sub { margin: 6px 0 18px; text-align: center; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
 	.agent { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 4px; }
 	label.agent { cursor: pointer; } label.agent:has(input:checked) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
 	.agent input[type=radio] { margin: 0; accent-color: var(--blue); }
-	.av { flex: 0 0 36px; height: 36px; border-radius: 10px; background: var(--blue-bg); color: var(--blue); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+	.av { text-transform: uppercase; flex: 0 0 36px; height: 36px; border-radius: 10px; background: var(--blue-bg); color: var(--blue); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 	.agent .t { flex: 1; min-width: 0; } .agent b { display: block; color: var(--ink); overflow-wrap: anywhere; } .agent span.m { font-size: 12px; color: var(--soft); }
 	.facts { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 	.facts li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
@@ -142,7 +142,7 @@ if ( ! headers_sent() ) {
 <body>
 <main class="card">
 	<p class="site">
-		<span class="mark" aria-hidden="true"><?php echo esc_html( mb_strtoupper( mb_substr( $ai_agent_os_site, 0, 1 ) ) ); ?></span>
+		<span class="mark" aria-hidden="true"><?php echo esc_html( mb_substr( $ai_agent_os_site, 0, 1 ) ); ?></span>
 		<span>
 			<?php
 			echo esc_html( $ai_agent_os_site );
@@ -167,7 +167,7 @@ if ( ! headers_sent() ) {
 		<div class="pair" aria-hidden="true">
 			<span class="logo" style="background:<?php echo esc_attr( $ai_agent_os_app['color'] ); ?>"><?php echo esc_html( $ai_agent_os_app['letter'] ); ?></span>
 			<span class="dots"><i></i><i></i><i></i></span>
-			<span class="logo" style="background:var(--blue)"><?php echo esc_html( mb_strtoupper( mb_substr( $ai_agent_os_site, 0, 1 ) ) ); ?></span>
+			<span class="logo" style="background:var(--blue)"><?php echo esc_html( mb_substr( $ai_agent_os_site, 0, 1 ) ); ?></span>
 		</div>
 
 		<h1><?php echo esc_html( $ai_agent_os_title ); ?></h1>
@@ -224,13 +224,13 @@ if ( ! headers_sent() ) {
 							?>
 							<input type="radio" name="agent" value="<?php echo esc_attr( (string) (int) $ai_agent_os_card['id'] ); ?>" required>
 						<?php endif; ?>
-						<span class="av" aria-hidden="true"><?php echo esc_html( mb_strtoupper( mb_substr( (string) $ai_agent_os_card['name'], 0, 1 ) ) ); ?></span>
+						<span class="av" aria-hidden="true"><?php echo esc_html( mb_substr( (string) $ai_agent_os_card['name'], 0, 1 ) ); ?></span>
 						<span class="t">
 							<b><bdi><?php echo esc_html( (string) $ai_agent_os_card['name'] ); ?></bdi></b>
 							<span class="m">
 								<?php
-								/* translators: 1: who the agent acts for, e.g. "The public"; 2: number of tools. */
-								echo esc_html( sprintf( _n( 'Acts for %1$s · %2$s tool', 'Acts for %1$s · %2$s tools', $ai_agent_os_count, 'zorem-ai-agent-connector' ), mb_strtolower( (string) $ai_agent_os_card['acts_for'] ), number_format_i18n( $ai_agent_os_count ) ) );
+								/* translators: 1: the agent's type, e.g. "Regular agent"; 2: number of tools. */
+								echo esc_html( sprintf( _n( '%1$s · %2$s tool', '%1$s · %2$s tools', $ai_agent_os_count, 'zorem-ai-agent-connector' ), (string) $ai_agent_os_card['acts_for'], number_format_i18n( $ai_agent_os_count ) ) );
 								?>
 							</span>
 						</span>

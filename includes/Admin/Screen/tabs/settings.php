@@ -1,8 +1,7 @@
 <?php
 /**
  * The Settings tab: connections, the Activity Log (PRO, locked), and what
- * uninstalling removes. Same ZUI layout as AI Agent OS PRO's Settings tab,
- * without the shared connector link (this plugin has one agent).
+ * uninstalling removes. Laid out exactly as AI Agent OS PRO's Settings tab.
  *
  * The AI provider is not here: which model a site may call is decided through
  * the bridge's model access, by the plugins that call one.
@@ -19,15 +18,23 @@
  * The permission callback runs on that internal request too, so this is not a
  * way around the capability check.
  *
+ * ## Layout
+ *
+ * One form, one Save button, three ZUI cards: Connections (the endpoint switch
+ * in the card head, the apps it goes into),
+ * Activity Log, and a danger card for deleting data on uninstall. Every input
+ * keeps its setting key as its name, so the save round-trip is unchanged.
+ *
  * @package AiAgentOs
  */
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../partials/locked.php';
+
 require_once __DIR__ . '/../partials/services.php';
 require_once __DIR__ . '/../renderer.php';
 require_once __DIR__ . '/../section-map.php';
-require_once __DIR__ . '/../partials/locked.php';
 
 /**
  * Dispatch one of our own admin routes internally.
@@ -81,7 +88,6 @@ $ai_agent_os_toggle = static function ( string $id, string $label_id ) use ( $ai
 
 $ai_agent_os_mcp_on = ! empty( $ai_agent_os_settings['mcp_enabled'] );
 
-$ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMenu::MENU_SLUG . '&tab=agent' );
 
 // One section, so no sidebar. Diagnostics moved to the Status tab, beside the versions it explains.
 ?>
@@ -107,7 +113,7 @@ $ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMe
 							<span id="mcp_enabled-label"><?php esc_html_e( 'Connections', 'zorem-ai-agent-connector' ); ?></span>
 							<?php ai_agent_os_render_tooltip( array( 'tooltip' => __( 'This is the MCP endpoint every agent address uses. Turn it off to stop all AI apps at once.', 'zorem-ai-agent-connector' ) ) ); ?>
 						</h3>
-						<p class="zui-card__sub"><?php esc_html_e( 'Off blocks the agent address. The agent and its permissions are kept.', 'zorem-ai-agent-connector' ); ?></p>
+						<p class="zui-card__sub"><?php esc_html_e( 'Off blocks the agent’s addresses. The agent and its permissions are kept.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
 					<span class="zui-badge <?php echo esc_attr( $ai_agent_os_mcp_on ? 'zui-badge--success' : 'zui-badge--neutral' ); ?>"
 						data-aaos-mcp-badge
@@ -119,18 +125,8 @@ $ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMe
 					<?php $ai_agent_os_toggle( 'mcp_enabled', 'mcp_enabled-label' ); ?>
 				</div>
 
-				<p class="aaos-settings__label">
-					<?php
-					echo wp_kses(
-						sprintf(
-							/* translators: %s: link to the Agent tab. */
-							esc_html__( 'Where to add the agent’s address (copy it from the %s tab)', 'zorem-ai-agent-connector' ),
-							'<a href="' . esc_url( $ai_agent_os_agent_url ) . '">' . esc_html__( 'Agent', 'zorem-ai-agent-connector' ) . '</a>'
-						),
-						array( 'a' => array( 'href' => array() ) )
-					);
-					?>
-				</p>
+
+				<p class="aaos-settings__label"><?php esc_html_e( 'Where to add it', 'zorem-ai-agent-connector' ); ?></p>
 				<div class="aaos-settings__apps">
 					<div class="zui-list-row">
 						<div class="aaos-settings__app">
@@ -157,7 +153,7 @@ $ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMe
 				</div>
 			</div>
 
-			<?php // Activity Log: PRO, shown locked. Its controls have no name, so Save ignores them. ?>
+			<?php // Activity Log: PRO. Shown as in PRO, switched off; its controls have no name, so Save ignores them. ?>
 			<div class="zui-card aaos-settings__card aaos-locked-settings">
 				<div class="aaos-settings__head">
 					<div class="aaos-settings__titles">
@@ -166,7 +162,7 @@ $ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMe
 					</div>
 					<?php ai_agent_os_pro_badge(); ?>
 				</div>
-				<div class="zui-lock-section__preview">
+				<div class="aaos-locked-settings__rows">
 					<div class="zui-row zui-row--inline aaos-locked-row">
 						<div class="zui-row__head">
 							<span class="zui-row__label"><?php esc_html_e( 'Keep activity for', 'zorem-ai-agent-connector' ); ?></span>
@@ -195,7 +191,11 @@ $ai_agent_os_agent_url = admin_url( 'admin.php?page=' . \AiAgentOs\Admin\AdminMe
 					</div>
 				</div>
 				<p class="aaos-locked-settings__cta">
-					<a class="zui-btn zui-btn-secondary" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'settings' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?></a>
+					<button type="button" class="zui-btn zui-btn-primary" data-zui-modal-toggle="aaos-add-agent-pro"
+						data-aaos-upgrade-title="<?php esc_attr_e( 'Keep a full Activity Log with PRO', 'zorem-ai-agent-connector' ); ?>"
+						data-aaos-upgrade-sub="<?php esc_attr_e( 'Choose how long activity is kept, and open any entry to see what the AI asked for and what was sent back.', 'zorem-ai-agent-connector' ); ?>">
+						<?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?>
+					</button>
 				</p>
 			</div>
 

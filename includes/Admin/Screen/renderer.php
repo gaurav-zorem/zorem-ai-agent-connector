@@ -263,6 +263,30 @@ if ( ! function_exists( 'ai_agent_os_render_control' ) ) {
 				<?php
 				break;
 
+			case 'segmented':
+				// Two or three short choices as pills; admin.js moves `.is-active`.
+				?>
+				<div class="zui-segmented aaos-segmented-radio" role="radiogroup"
+					<?php
+					if ( '' !== $labelled_by ) {
+						printf( ' aria-labelledby="%s"', esc_attr( $labelled_by ) );
+					}
+					?>
+					>
+					<?php foreach ( (array) ( $field['options'] ?? array() ) as $option_value => $label ) : ?>
+						<label class="zui-segmented__item<?php echo esc_attr( (string) $value === (string) $option_value ? ' is-active' : '' ); ?>">
+							<input type="radio" class="screen-reader-text"
+								name="<?php echo esc_attr( $id ); ?>"
+								value="<?php echo esc_attr( (string) $option_value ); ?>"
+								<?php checked( (string) $value, (string) $option_value ); ?>
+								<?php disabled( $disabled, true ); ?>>
+							<?php echo esc_html( (string) $label ); ?>
+						</label>
+					<?php endforeach; ?>
+				</div>
+				<?php
+				break;
+
 			case 'radio':
 				?>
 				<div class="zui-radio-cards">

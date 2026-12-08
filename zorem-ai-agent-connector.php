@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Zorem AI Agent Connector
+ * Plugin Name:       Zorem Agents OS – Connect Claude & ChatGPT via MCP
  * Plugin URI:        https://wordpress.org/plugins/zorem-ai-agent-connector/
  * Description:       Connect Claude, ChatGPT and other AI apps to WordPress safely: an AI agent with its own identity and exact permissions, on top of the WordPress Abilities API and the official MCP Adapter.
- * Version:           1.5
+ * Version:           1.6
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * WC requires at least: 5.0
@@ -52,7 +52,7 @@ if ( defined( 'AI_AGENT_OS_FILE' ) ) {
 		'admin_notices',
 		static function (): void {
 			if ( current_user_can( 'activate_plugins' ) ) {
-				echo '<div class="notice notice-warning"><p>' . esc_html__( 'Another active plugin already provides everything in Zorem AI Agent Connector, so this copy is not running. You can deactivate it; your agent and settings are kept.', 'zorem-ai-agent-connector' ) . '</p></div>';
+				echo '<div class="notice notice-warning"><p>' . esc_html__( 'Another active plugin already provides everything in Zorem Agents OS, so this copy is not running. You can deactivate it; your agent and settings are kept.', 'zorem-ai-agent-connector' ) . '</p></div>';
 			}
 		}
 	);
@@ -61,9 +61,9 @@ if ( defined( 'AI_AGENT_OS_FILE' ) ) {
 }
 
 /** Display name. Not translated here: this file loads before text domains are. */
-define( 'AI_AGENT_OS_NAME', 'Zorem AI Agent Connector' );
+define( 'AI_AGENT_OS_NAME', 'Agents OS' );
 
-define( 'AI_AGENT_OS_VERSION', '1.5' );
+define( 'AI_AGENT_OS_VERSION', '1.6' );
 define( 'AI_AGENT_OS_FILE', __FILE__ );
 define( 'AI_AGENT_OS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_AGENT_OS_URL', plugin_dir_url( __FILE__ ) );

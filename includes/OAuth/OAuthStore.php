@@ -34,22 +34,26 @@ final class OAuthStore {
 	 * access tokens are short-lived (S11) and renewed with a rotating refresh
 	 * token (S10).
 	 */
-	public const CODE_TTL    = 120;
-	public const ACCESS_TTL  = HOUR_IN_SECONDS;
-	public const REFRESH_TTL = 30 * DAY_IN_SECONDS;
+	public const CODE_TTL   = 120;
+	public const ACCESS_TTL = HOUR_IN_SECONDS;
 
 	/**
-	 * Longest an approval lasts, however often it is refreshed.
+	 * How long an app may go unused before it must be approved again.
 	 *
-	 * Each refresh issues a new 30-day refresh token, so without a ceiling a
-	 * client that stays in use is connected for ever on one approval.
+	 * Each refresh issues a new refresh token with the full time, so an app in
+	 * use stays connected on one approval. There is deliberately no overall limit.
 	 */
-	public const MAX_GRANT_AGE = 90 * DAY_IN_SECONDS;
+	public const REFRESH_TTL = 30 * DAY_IN_SECONDS;
 
 	/**
 	 * Spent time given to a refresh token whose one replay has been used.
 	 */
 	public const GRACE_SPENT = '1970-01-01 00:00:01';
+
+	/**
+	 * Prefix of the options that remember a rotated pair for the reuse grace.
+	 */
+	public const PAIR_OPTION_PREFIX = 'ai_agent_os_rt_';
 
 	/**
 	 * Recognisable prefixes, so a leaked credential says what it is in a log.
@@ -364,6 +368,18 @@ final class OAuthStore {
 			update_option( self::CLIENTS_OPTION, $this->cap_clients( $clients ), false );
 		}
 
+		// Remembered pairs past their grace (remember_pair()); a handful at most.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No API lists options by prefix.
+		$pairs = $wpdb->get_results( $wpdb->prepare( 'SELECT option_name, option_value FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( self::PAIR_OPTION_PREFIX ) . '%' ), ARRAY_A );
+
+		foreach ( (array) $pairs as $pair ) {
+			$value = maybe_unserialize( (string) $pair['option_value'] );
+
+			if ( ! is_array( $value ) || (int) ( $value['expires'] ?? 0 ) < time() ) {
+				delete_option( (string) $pair['option_name'] );
+			}
+		}
+
 		// Registration counters from past hours (OAuthController::within_register_limit()).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- No API deletes options by prefix.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s AND option_name NOT LIKE %s', $wpdb->options, $wpdb->esc_like( 'ai_agent_os_dcr_' ) . '%', '%' . $wpdb->esc_like( '_' . gmdate( 'YmdH' ) ) ) );
@@ -374,49 +390,67 @@ final class OAuthStore {
 	 *
 	 * Encrypted with a key made from the refresh token that was spent, so the
 	 * stored copy opens only for someone who already holds that token, and
-	 * kept only for the reuse grace.
+	 * kept only for the reuse grace. Stored as an option rather than a
+	 * transient: a transient may vanish early from an object cache, and a retry
+	 * that finds nothing must not get a second, independent pair.
 	 *
 	 * @param string               $refresh_token The refresh token that was spent.
 	 * @param array<string, mixed> $pair          The response body issued for it.
 	 * @param int                  $ttl           Seconds to keep it.
 	 */
-	public function remember_pair( string $refresh_token, array $pair, int $ttl ): void {
+	public function remember_pair( string $refresh_token, array $pair, int $ttl ): bool {
 		if ( ! function_exists( 'openssl_encrypt' ) ) {
-			return;
+			return false;
 		}
 
 		try {
 			$iv = random_bytes( 12 );
 		} catch ( \Exception $e ) {
-			return;
+			return false;
 		}
 
 		$tag    = '';
 		$cipher = openssl_encrypt( (string) wp_json_encode( $pair ), 'aes-256-gcm', self::pair_key( $refresh_token ), OPENSSL_RAW_DATA, $iv, $tag );
 
 		if ( false === $cipher ) {
-			return;
+			return false;
 		}
 
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary ciphertext stored as text.
-		set_transient( self::pair_transient( $refresh_token ), base64_encode( $iv . $tag . $cipher ), $ttl );
+		$value = array(
+			'expires' => time() + $ttl,
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary ciphertext stored as text.
+			'pair'    => base64_encode( $iv . $tag . $cipher ),
+		);
+
+		return add_option( self::pair_option( $refresh_token ), $value, '', false );
 	}
 
 	/**
 	 * The pair a refresh issued for this token within the grace, or null.
 	 *
+	 * Read from the database itself, past any object cache, because the
+	 * request that saved it is usually another PHP process a moment earlier.
+	 *
 	 * @param string $refresh_token The refresh token presented again.
 	 * @return array<string, mixed>|null
 	 */
 	public function remembered_pair( string $refresh_token ): ?array {
-		$stored = get_transient( self::pair_transient( $refresh_token ) );
+		global $wpdb;
 
-		if ( ! is_string( $stored ) || ! function_exists( 'openssl_decrypt' ) ) {
+		if ( ! function_exists( 'openssl_decrypt' ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must see another request's write at once; the object cache would hide it.
+		$stored = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::pair_option( $refresh_token ) ) );
+		$stored = is_string( $stored ) ? maybe_unserialize( $stored ) : null;
+
+		if ( ! is_array( $stored ) || (int) ( $stored['expires'] ?? 0 ) < time() || ! is_string( $stored['pair'] ?? null ) ) {
 			return null;
 		}
 
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- See remember_pair().
-		$raw = base64_decode( $stored, true );
+		$raw = base64_decode( $stored['pair'], true );
 
 		if ( false === $raw || strlen( $raw ) < 29 ) {
 			return null;
@@ -429,12 +463,59 @@ final class OAuthStore {
 	}
 
 	/**
-	 * Transient name for a remembered pair: a hash, never the token.
+	 * Delete one credential by its plaintext value.
+	 *
+	 * Used to take back half of a pair when the other half could not be saved.
+	 *
+	 * @param string $secret Plaintext credential.
+	 * @param string $type   Its type.
+	 */
+	public function revoke( string $secret, string $type ): void {
+		global $wpdb;
+
+		if ( '' === $secret ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+		$wpdb->delete(
+			$this->table(),
+			array(
+				'token_hash' => $this->tokens->hash( $secret ),
+				'token_type' => $type,
+			),
+			array( '%s', '%s' )
+		);
+	}
+
+	/**
+	 * Make a spent credential usable again, after the rotation it was spent for failed.
+	 *
+	 * The refresh that spent it issued nothing, so the token is still the
+	 * client's only way back in; leaving it spent would disconnect the client
+	 * for a failure on this side.
+	 *
+	 * @param int $id Row id.
+	 */
+	public function unconsume( int $id ): void {
+		global $wpdb;
+
+		$table = $this->table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- Identifier is internal; values are bound.
+		$wpdb->query(
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- See above.
+			$wpdb->prepare( 'UPDATE %i SET consumed_at = NULL WHERE id = %d', $table, $id )
+		);
+	}
+
+	/**
+	 * Option name for a remembered pair: a hash, never the token.
 	 *
 	 * @param string $refresh_token Refresh token.
 	 */
-	private static function pair_transient( string $refresh_token ): string {
-		return 'ai_agent_os_rt_' . substr( hash_hmac( 'sha256', 'name|' . $refresh_token, wp_salt( 'auth' ) ), 0, 40 );
+	private static function pair_option( string $refresh_token ): string {
+		return self::PAIR_OPTION_PREFIX . substr( hash_hmac( 'sha256', 'name|' . $refresh_token, wp_salt( 'auth' ) ), 0, 40 );
 	}
 
 	/**

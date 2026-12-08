@@ -15,7 +15,7 @@
 	display: flex;
 	gap: 16px;
 	/* The page gutter now lives on .zui-tab-panel so layout-less tabs
-	   (License, Analytics) get the same inset. Layout adds none. */
+	   (e.g. Analytics) get the same inset. Layout adds none. */
 	padding: 0;
 	min-height: 0;
 	align-items: flex-start;

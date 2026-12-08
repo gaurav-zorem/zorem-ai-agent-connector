@@ -47,7 +47,7 @@
 }
 
 /* Plugin-themable: override --zui-brand-emblem-bg / --zui-brand-emblem-color
-   per consumer plugin to match its brand (e.g. CEV PRO = red, CBR PRO = orange).
+   per consumer plugin to match its brand.
    Defaults match the zorem.com plugin-cards blue tile (blue-100 + blue-600). */
 .zui-scope .zui-brand__emblem {
 	position: relative;

@@ -291,22 +291,33 @@ final class PiiRedactor {
 				$value   = is_array( $decoded ) ? $decoded : array();
 			}
 
+			/*
+			 * The field name decides first, whatever shape the value has. A
+			 * phone stored as a list (post meta comes back as `phone: ["…"]`)
+			 * or a postcode stored as a number is still a phone and a postcode.
+			 */
+			$sensitive = ( is_string( $key ) && $this->should_mask( $key, $fields, $in_address ) ) || ( $pair_masks && 'value' === $key );
+
 			if ( is_array( $value ) ) {
+				if ( $sensitive && self::is_list( $value ) ) {
+					// Values of a sensitive field: every one is masked, the list keeps its shape.
+					$data[ $key ] = $this->mask_all( $value );
+					continue;
+				}
+
+				// An object (an address, a customer) is walked field by field, so its ids and counts survive.
 				$data[ $key ] = $this->walk( $value, $fields, $in_address || ( is_string( $key ) && (bool) preg_match( '/billing|shipping|address|customer|contact|note/i', $key ) ) );
 				continue;
 			}
 
-			if ( ! is_string( $value ) || '' === $value ) {
-				// Only strings are replaced, so a schema's type still holds. Nothing to hide in an empty one.
+			if ( $sensitive ) {
+				$data[ $key ] = $this->mask_scalar( $value );
 				continue;
 			}
 
-			if ( ( is_string( $key ) && $this->should_mask( $key, $fields, $in_address ) ) || ( $pair_masks && 'value' === $key ) ) {
-				$data[ $key ] = $this->mask_for( $value );
-				continue;
+			if ( is_string( $value ) && '' !== $value ) {
+				$data[ $key ] = $this->redact_text( $value );
 			}
-
-			$data[ $key ] = $this->redact_text( $value );
 		}
 
 		return $data;
@@ -339,13 +350,63 @@ final class PiiRedactor {
 	}
 
 	/**
+	 * Whether an array is a plain list (0, 1, 2…), as opposed to an object.
+	 *
+	 * @param array<mixed, mixed> $value The array.
+	 */
+	private static function is_list( array $value ): bool {
+		return array() === $value || array_keys( $value ) === range( 0, count( $value ) - 1 );
+	}
+
+	/**
+	 * Every value inside a sensitive field masked, at any depth, shape kept.
+	 *
+	 * @param array<mixed, mixed> $value The field's values.
+	 * @return array<mixed, mixed>
+	 */
+	private function mask_all( array $value ): array {
+		foreach ( $value as $key => $item ) {
+			if ( is_object( $item ) ) {
+				$decoded = json_decode( (string) wp_json_encode( $item ), true );
+				$item    = is_array( $decoded ) ? $decoded : array();
+			}
+
+			$value[ $key ] = is_array( $item ) ? $this->mask_all( $item ) : $this->mask_scalar( $item );
+		}
+
+		return $value;
+	}
+
+	/**
+	 * One value of a sensitive field, masked in its own type.
+	 *
+	 * Text becomes the mask, a number becomes 0, so an output schema that
+	 * says "integer" still holds. Booleans and null carry nothing to hide, and
+	 * an empty string has nothing in it.
+	 *
+	 * @param mixed $value The value.
+	 * @return mixed
+	 */
+	private function mask_scalar( $value ) {
+		if ( ( is_string( $value ) && '' !== $value ) || is_int( $value ) || is_float( $value ) ) {
+			return $this->mask_for( $value );
+		}
+
+		return $value;
+	}
+
+	/**
 	 * Choose a mask that will still pass the ability's output schema.
 	 *
-	 * @param mixed $value The value being replaced.
+	 * @param mixed $value The value being replaced: a non-empty string or a number.
 	 * @return mixed
 	 */
 	private function mask_for( $value ) {
-		if ( is_string( $value ) && filter_var( $value, FILTER_VALIDATE_EMAIL ) ) {
+		if ( is_int( $value ) ) {
+			$mask = 0;
+		} elseif ( is_float( $value ) ) {
+			$mask = 0.0;
+		} elseif ( is_string( $value ) && filter_var( $value, FILTER_VALIDATE_EMAIL ) ) {
 			$mask = self::MASK_EMAIL;
 		} else {
 			$mask = self::MASK;

@@ -7,7 +7,7 @@
    transient `.zui-snackbar` toast is a complement, not a
    replacement — they pair together).
 
-   Use cases: license activation error reason that the user
+   Use cases: an error reason that the user
    needs to read leisurely, settings save failure with a
    recovery hint, post-action warning ("Sync started but
    tracking page is unreachable"), informational call-outs.
@@ -18,7 +18,7 @@
        <span class="zui-notice__icon">…</span>
        <div class="zui-notice__body">
          <strong class="zui-notice__title">Activation failed</strong>
-         <p class="zui-notice__text">Cannot activate License. …</p>
+         <p class="zui-notice__text">Something went wrong. …</p>
        </div>
        <button type="button" class="zui-notice__close"
                aria-label="Dismiss">×</button>

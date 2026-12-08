@@ -300,7 +300,7 @@ final class AuthorizationHeaderCheck {
 			'label'       => $labels[ $status ] ?? $labels[ self::STATUS_UNKNOWN ],
 			'status'      => $severity[ $status ] ?? 'recommended',
 			'badge'       => array(
-				'label' => __( 'Zorem AI Agent Connector', 'zorem-ai-agent-connector' ),
+				'label' => __( 'Zorem Agents OS', 'zorem-ai-agent-connector' ),
 				'color' => 'blue',
 			),
 			'description' => $description,

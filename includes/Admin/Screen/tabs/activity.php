@@ -20,25 +20,17 @@ $ai_agent_os_tiles = array(
 	array( 'blocked', 'lock', '3', __( 'Blocked', 'zorem-ai-agent-connector' ) ),
 );
 
-// Day, tone, icon, title, time, app, result, badge.
+// Day, tone, icon, title, time, app, badge.
 $ai_agent_os_samples = array(
-	array( __( 'Today', 'zorem-ai-agent-connector' ), 'changed', 'edit', __( '“Change the Summer sale post back to draft”', 'zorem-ai-agent-connector' ), '10:42', 'Claude', __( '1 change', 'zorem-ai-agent-connector' ), __( 'Changed', 'zorem-ai-agent-connector' ) ),
-	array( '', 'worked', 'check', __( '“Which pages mention shipping?”', 'zorem-ai-agent-connector' ), '10:35', 'ChatGPT', __( 'Looked at 12 items', 'zorem-ai-agent-connector' ), __( 'Looked only', 'zorem-ai-agent-connector' ) ),
-	array( '', 'problem', 'alert-circle', __( '“Delete last week’s test posts and reply to new comments”', 'zorem-ai-agent-connector' ), '10:28', 'Claude', __( '1 change · 1 step blocked', 'zorem-ai-agent-connector' ), __( 'Partly done', 'zorem-ai-agent-connector' ) ),
-	array( __( 'Yesterday', 'zorem-ai-agent-connector' ), 'blocked', 'lock', __( '3 failed connection attempts from Grok', 'zorem-ai-agent-connector' ), '18:02', '', '', __( 'Blocked', 'zorem-ai-agent-connector' ) ),
-	array( '', 'changed', 'edit', __( '“Reply to the comment on Welcome”', 'zorem-ai-agent-connector' ), '16:20', 'Claude', __( '1 change', 'zorem-ai-agent-connector' ), __( 'Changed', 'zorem-ai-agent-connector' ) ),
+	array( __( 'Today', 'zorem-ai-agent-connector' ), 'changed', 'edit', __( '“Change the Summer sale post back to draft”', 'zorem-ai-agent-connector' ), '10:42', 'Claude', __( 'Changed', 'zorem-ai-agent-connector' ) ),
+	array( '', 'worked', 'check', __( '“Which pages mention shipping?”', 'zorem-ai-agent-connector' ), '10:35', 'ChatGPT', __( 'Viewed', 'zorem-ai-agent-connector' ) ),
+	array( '', 'problem', 'alert-circle', __( '“Delete last week’s test posts and reply to new comments”', 'zorem-ai-agent-connector' ), '10:28', 'Claude', __( 'Partly done', 'zorem-ai-agent-connector' ) ),
+	array( __( 'Yesterday', 'zorem-ai-agent-connector' ), 'blocked', 'lock', __( 'Grok couldn’t connect (3 times)', 'zorem-ai-agent-connector' ), '18:02', '', __( 'Blocked', 'zorem-ai-agent-connector' ) ),
+	array( '', 'changed', 'edit', __( '“Reply to the comment on Welcome”', 'zorem-ai-agent-connector' ), '16:20', 'Claude', __( 'Changed', 'zorem-ai-agent-connector' ) ),
 );
 ?>
-<div class="aaos-locked-block">
-	<?php
-	ai_agent_os_locked_card(
-		array(
-			'title'   => __( 'Unlock the Activity Log', 'zorem-ai-agent-connector' ),
-			'desc'    => __( 'See every call your agents make and every one that was refused, with what was asked and what came back, filters, CSV export and how long entries are kept.', 'zorem-ai-agent-connector' ),
-			'content' => 'activity-log',
-		)
-	);
-	?>
+<?php // The upgrade banner above the tabs explains the Activity Log; this is only a preview of it. ?>
+<div class="aaos-locked-block aaos-locked-block--bare">
 	<div class="zui-lock-section__preview aaos-locked-preview aaos-alog" aria-hidden="true" inert>
 
 		<div class="aaos-alog__tiles">
@@ -80,10 +72,7 @@ $ai_agent_os_samples = array(
 								<span><?php echo esc_html( $ai_agent_os_sample[4] ); ?></span>
 							</span>
 						</span>
-						<?php if ( '' !== $ai_agent_os_sample[6] ) : ?>
-							<span class="aaos-alog__res"><?php echo esc_html( $ai_agent_os_sample[6] ); ?></span>
-						<?php endif; ?>
-						<span class="aaos-alog__pill aaos-alog__pill--<?php echo esc_attr( $ai_agent_os_sample[1] ); ?>"><?php echo esc_html( $ai_agent_os_sample[7] ); ?></span>
+						<span class="aaos-alog__pill aaos-alog__pill--<?php echo esc_attr( $ai_agent_os_sample[1] ); ?>"><?php echo esc_html( $ai_agent_os_sample[6] ); ?></span>
 						<span class="aaos-alog__chev"><?php \Zorem\UI\icon( 'chevron-down' ); ?></span>
 					</div>
 				</div>

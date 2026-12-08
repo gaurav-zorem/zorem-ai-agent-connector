@@ -63,18 +63,29 @@ final class AdminMenu {
 	 * Add the top-level menu.
 	 */
 	public function add_menu(): void {
+		// Shorter than the plugin's own name on purpose: the admin menu column is
+		// narrow, and the full name wraps onto three lines there. The page itself
+		// still says who it is.
+		$label = __( 'Agents OS', 'zorem-ai-agent-connector' );
+		$title = $label;
+
+		// A count while the agent's permission request waits for review.
+		if ( \AiAgentOs\Plugin::instance()->container()->get( \AiAgentOs\Governance\PermissionDrafts::class )->has() ) {
+			$title .= ' <span class="awaiting-mod"><span class="pending-count">1</span></span>';
+		}
+
 		$this->hook_suffix = (string) add_menu_page(
 			AI_AGENT_OS_NAME,
-			// Shorter than the plugin's own name on purpose: the admin menu column is
-			// narrow, and the full name wraps onto three lines there. The page itself
-			// still says who it is.
-			__( 'AI Agent Connector', 'zorem-ai-agent-connector' ),
+			$title,
 			Capabilities::MANAGE,
 			self::MENU_SLUG,
 			array( $this, 'render' ),
 			'dashicons-shield',
 			58
 		);
+
+		// The first submenu item copies the top-level title, count and all; named here without it, with no callback so the screen renders once.
+		add_submenu_page( self::MENU_SLUG, AI_AGENT_OS_NAME, $label, Capabilities::MANAGE, self::MENU_SLUG, '' );
 	}
 
 	/**
@@ -99,7 +110,7 @@ final class AdminMenu {
 		 * the same vendored copy, unmodified. Plus the lock card, PRO pill and
 		 * upsell panel of the locked AI Agent OS PRO previews.
 		 */
-		foreach ( array( 'table', 'badge', 'textarea', 'filter-bar', 'note', 'actions-menu', 'stat-card', 'lock-section', 'pro-feature', 'upsell', 'list-row' ) as $component ) {
+		foreach ( array( 'table', 'badge', 'textarea', 'filter-bar', 'note', 'actions-menu', 'stat-card', 'lock-section', 'pro-feature', 'upsell', 'list-row', 'numbered-steps', 'subgroup', 'plugin-notice' ) as $component ) {
 			wp_enqueue_style( 'zui-' . $component, $zui_url . 'css/components/' . $component . '.css', array( 'zui' ), $zui_version );
 		}
 
@@ -159,6 +170,7 @@ final class AdminMenu {
 				'skillLimit'       => __( 'An agent can have %d skills in this plugin.', 'zorem-ai-agent-connector' ),
 				'saving'           => __( 'Saving…', 'zorem-ai-agent-connector' ),
 				'saved'            => __( 'Saved', 'zorem-ai-agent-connector' ),
+				'draftPickOne'     => __( 'Tick at least one change to save.', 'zorem-ai-agent-connector' ),
 				'changesSaved'     => __( 'Your changes have been saved.', 'zorem-ai-agent-connector' ),
 				'copied'           => __( 'Copied', 'zorem-ai-agent-connector' ),
 

@@ -38,6 +38,7 @@ final class AgentManagementGuard {
 	public const ABILITIES = array(
 		ListAgents::NAME,
 		GetAgentPermissions::NAME,
+		RequestPermissionChanges::NAME,
 	);
 
 	/**

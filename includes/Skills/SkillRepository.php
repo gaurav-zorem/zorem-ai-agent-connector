@@ -17,7 +17,7 @@ use AiAgentOs\Agents\AgentRepository;
 /**
  * Stores skills in one option and each agent's skills in its meta.
  *
- * An option rather than a table: AI Agent OS PRO and Zorem AI Agent Connector
+ * An option rather than a table: AI Agent OS PRO and Zorem Agents OS
  * share their data and one recorded schema version, and a table added by one
  * plugin is at the mercy of the other's upgrade routine when a site switches
  * between them (the Activity Log lost its history that way). An option is
@@ -39,7 +39,7 @@ final class SkillRepository {
 	/**
 	 * Most skills this plugin keeps. 0: no limit.
 	 *
-	 * Zorem AI Agent Connector keeps one; AI Agent OS PRO has no limit. A site
+	 * Zorem Agents OS keeps one; AI Agent OS PRO has no limit. A site
 	 * that comes here from PRO keeps every skill it wrote: they can be edited
 	 * and deleted, no new one can be written while there are this many, and
 	 * the agent is sent only its first (see `SkillResolver::served()`).
@@ -63,31 +63,44 @@ final class SkillRepository {
 	}
 
 	/**
-	 * Every skill, oldest first.
+	 * Every skill this plugin shows, oldest first.
+	 *
+	 * Where this plugin keeps a limited number of skills, only the oldest that
+	 * many are shown. A site that ran AI Agent OS PRO may hold more: those
+	 * stay saved, untouched, so PRO shows them all again (and the one written
+	 * here with them) when it is reactivated.
 	 *
 	 * @return array<int, Skill> By id.
 	 */
 	public function all(): array {
 		$skills = array();
+		$stored = $this->stored();
 
-		foreach ( $this->stored() as $id => $data ) {
-			$skills[ (int) $id ] = new Skill( $data );
+		foreach ( $this->shown_ids( $stored ) as $id ) {
+			$skills[ $id ] = new Skill( $stored[ $id ] );
 		}
-
-		ksort( $skills );
 
 		return $skills;
 	}
 
 	/**
-	 * One skill.
+	 * How many saved skills this plugin does not show (written in AI Agent OS PRO).
+	 */
+	public function kept(): int {
+		$stored = $this->stored();
+
+		return count( $stored ) - count( $this->shown_ids( $stored ) );
+	}
+
+	/**
+	 * One skill, if this plugin shows it.
 	 *
 	 * @param int $id Skill id.
 	 */
 	public function find( int $id ): ?Skill {
 		$stored = $this->stored();
 
-		return isset( $stored[ $id ] ) ? new Skill( $stored[ $id ] ) : null;
+		return $this->is_shown( $id, $stored ) ? new Skill( $stored[ $id ] ) : null;
 	}
 
 	/**
@@ -156,7 +169,7 @@ final class SkillRepository {
 	public function update( int $id, array $data ) {
 		$stored = $this->stored();
 
-		if ( ! isset( $stored[ $id ] ) ) {
+		if ( ! $this->is_shown( $id, $stored ) ) {
 			return $this->not_found();
 		}
 
@@ -189,7 +202,7 @@ final class SkillRepository {
 	public function delete( int $id ) {
 		$stored = $this->stored();
 
-		if ( ! isset( $stored[ $id ] ) ) {
+		if ( ! $this->is_shown( $id, $stored ) ) {
 			return $this->not_found();
 		}
 
@@ -209,14 +222,32 @@ final class SkillRepository {
 	/**
 	 * The ids of the skills an agent has, in the order they were assigned.
 	 *
-	 * Ids of skills since deleted are left out.
+	 * Ids of skills since deleted, and of skills this plugin does not show,
+	 * are left out.
 	 *
 	 * @param Agent $agent The agent.
 	 * @return array<int, int>
 	 */
 	public function assigned_ids( Agent $agent ): array {
 		$stored = $this->stored();
-		$ids    = array();
+
+		return array_values(
+			array_filter(
+				$this->saved_assigned_ids( $agent, $stored ),
+				fn ( int $id ): bool => $this->is_shown( $id, $stored )
+			)
+		);
+	}
+
+	/**
+	 * Every saved skill id on an agent, shown here or not, in order.
+	 *
+	 * @param Agent                            $agent  The agent.
+	 * @param array<int, array<string, mixed>> $stored Skills by id.
+	 * @return array<int, int>
+	 */
+	private function saved_assigned_ids( Agent $agent, array $stored ): array {
+		$ids = array();
 
 		foreach ( (array) $agent->meta( self::META, array() ) as $id ) {
 			$id = (int) $id;
@@ -266,7 +297,7 @@ final class SkillRepository {
 		foreach ( $ids as $id ) {
 			$id = (int) $id;
 
-			if ( ! isset( $stored[ $id ] ) ) {
+			if ( ! $this->is_shown( $id, $stored ) ) {
 				return $this->not_found();
 			}
 
@@ -281,6 +312,20 @@ final class SkillRepository {
 		if ( 0 !== self::LIMIT && count( $ordered ) > self::LIMIT ) {
 			return $this->limit_error();
 		}
+
+		/*
+		 * Skills this plugin does not show stay on the agent where they were,
+		 * so AI Agent OS PRO finds its assignments as it left them.
+		 */
+		$kept = array();
+
+		foreach ( $this->saved_assigned_ids( $agent, $stored ) as $id ) {
+			if ( ! $this->is_shown( $id, $stored ) ) {
+				$kept[] = $id;
+			}
+		}
+
+		$ordered = array_values( array_merge( $kept, $ordered ) );
 
 		$this->agents->update_meta( array( self::META => $ordered ) );
 		$this->agents->flush_cache();
@@ -375,6 +420,29 @@ final class SkillRepository {
 	}
 
 	/**
+	 * The ids this plugin shows: every skill, or the oldest LIMIT of them.
+	 *
+	 * @param array<int, array<string, mixed>> $stored Skills by id.
+	 * @return array<int, int>
+	 */
+	private function shown_ids( array $stored ): array {
+		$ids = array_map( 'intval', array_keys( $stored ) );
+		sort( $ids );
+
+		return 0 === self::LIMIT ? $ids : array_slice( $ids, 0, self::LIMIT );
+	}
+
+	/**
+	 * Whether this plugin shows a skill.
+	 *
+	 * @param int                              $id     Skill id.
+	 * @param array<int, array<string, mixed>> $stored Skills by id.
+	 */
+	private function is_shown( int $id, array $stored ): bool {
+		return isset( $stored[ $id ] ) && in_array( $id, $this->shown_ids( $stored ), true );
+	}
+
+	/**
 	 * Write the skills.
 	 *
 	 * @param array<int, array<string, mixed>> $stored Skills by id.
@@ -398,7 +466,7 @@ final class SkillRepository {
 			'ai_agent_os_skill_limit',
 			sprintf(
 				/* translators: %d: most skills allowed. */
-				_n( 'Zorem AI Agent Connector keeps %d skill. Edit or delete it, or upgrade to AI Agent OS PRO for unlimited skills.', 'Zorem AI Agent Connector keeps %d skills. Edit or delete one, or upgrade to AI Agent OS PRO for unlimited skills.', self::LIMIT, 'zorem-ai-agent-connector' ),
+				_n( 'Zorem Agents OS keeps %d skill. Edit or delete it, or upgrade to Agent OS PRO for unlimited skills.', 'Zorem Agents OS keeps %d skills. Edit or delete one, or upgrade to Agent OS PRO for unlimited skills.', self::LIMIT, 'zorem-ai-agent-connector' ),
 				self::LIMIT
 			),
 			array( 'status' => 400 )

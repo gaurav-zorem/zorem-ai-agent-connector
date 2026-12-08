@@ -51,6 +51,10 @@ $ai_agent_os_exposure_data = $ai_agent_os_exposure->describe(
 );
 
 $ai_agent_os_sections = array(
+	'connect'     => array(
+		'label' => __( 'Connect', 'zorem-ai-agent-connector' ),
+		'icon'  => 'globe',
+	),
 	'permissions' => array(
 		'label' => __( 'Permissions', 'zorem-ai-agent-connector' ),
 		'icon'  => 'shield-check',
@@ -58,10 +62,6 @@ $ai_agent_os_sections = array(
 	'skills'      => array(
 		'label' => __( 'Skills', 'zorem-ai-agent-connector' ),
 		'icon'  => 'book-open',
-	),
-	'connect'     => array(
-		'label' => __( 'Connect', 'zorem-ai-agent-connector' ),
-		'icon'  => 'globe',
 	),
 	'access'      => array(
 		'label' => __( 'Access & safety', 'zorem-ai-agent-connector' ),
@@ -72,6 +72,12 @@ $ai_agent_os_sections = array(
 		'icon'  => 'alert-circle',
 	),
 );
+
+// Opens on Connect, or on Permissions while changes an agent asked for wait there.
+$ai_agent_os_drafts       = ai_agent_os_service( \AiAgentOs\Governance\PermissionDrafts::class );
+$ai_agent_os_open_section = $ai_agent_os_drafts->has() ? 'permissions' : 'connect';
+
+$ai_agent_os_sections[ $ai_agent_os_open_section ]['active'] = true;
 ?>
 <?php
 /*
@@ -87,86 +93,50 @@ $ai_agent_os_sections = array(
  * side, whether the credential a client is using is the current one — and it is
  * safe to show because only the first characters are stored in readable form.
  */
-$ai_agent_os_state_label = $ai_agent_os_agent->get_status();
+require_once __DIR__ . '/agent-status.php';
 
-if ( $ai_agent_os_agent->is_expired() && 'active' === $ai_agent_os_state_label ) {
-	$ai_agent_os_state_label = 'expired';
-}
-
-$ai_agent_os_states = array(
-	'active'    => __( 'Active', 'zorem-ai-agent-connector' ),
-	'revoked'   => __( 'Revoked', 'zorem-ai-agent-connector' ),
-	'suspended' => __( 'Suspended', 'zorem-ai-agent-connector' ),
-	'expired'   => __( 'Expired', 'zorem-ai-agent-connector' ),
+// Connected or not, as in AI Agent OS PRO. A token leaves no sign-in, so only signed-in apps count here.
+$ai_agent_os_head_signed = (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_agent->get_id() ] ?? array() );
+$ai_agent_os_status      = ai_agent_os_agent_status(
+	$ai_agent_os_agent,
+	array() !== $ai_agent_os_head_signed ? array( $ai_agent_os_agent->get_id() => true ) : array()
 );
 
 $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_os_agent->get_id() )['total'] ?? 0 );
 ?>
 <div class="zui-card aaos-agenthead">
 
-	<a class="aaos-agenthead__back" href="
 	<?php
-	echo esc_url(
-		add_query_arg(
-			array(
-				'page' => 'ai-agent-os',
-				'tab'  => 'agent',
-			),
-			admin_url( 'admin.php' )
-		)
+	$ai_agent_os_back_url = add_query_arg(
+		array(
+			'page' => 'ai-agent-os',
+			'tab'  => 'agent',
+		),
+		admin_url( 'admin.php' )
 	);
 	?>
-	">
-		&larr; <?php esc_html_e( 'All agents', 'zorem-ai-agent-connector' ); ?>
+	<a class="aaos-agenthead__back" href="<?php echo esc_url( $ai_agent_os_back_url ); ?>">
+		<?php \Zorem\UI\icon( 'arrow-left' ); ?>
+		<span><?php esc_html_e( 'All agents', 'zorem-ai-agent-connector' ); ?></span>
 	</a>
 
 	<div class="aaos-agenthead__title">
 		<h2 class="aaos-agenthead__name"><?php echo esc_html( $ai_agent_os_agent->get_name() ); ?></h2>
 
-		<span class="aaos-pill aaos-pill--<?php echo esc_attr( $ai_agent_os_state_label ); ?>">
-			<span class="aaos-pill__dot" aria-hidden="true"></span>
-			<?php echo esc_html( $ai_agent_os_states[ $ai_agent_os_state_label ] ?? $ai_agent_os_state_label ); ?>
-		</span>
+		<?php ai_agent_os_render_status( $ai_agent_os_status ); ?>
 
-		<?php
-		/*
-		 * The customer-data verdict stays in the header.
-		 *
-		 * It is not in the design, and it is kept anyway: it is H15's restored
-		 * column, and the detail screen is exactly where somebody is about to
-		 * change the grants that decide it. Losing it here to match a mock
-		 * would be the port dropping an affordance for tidiness, which §4
-		 * exists to prevent.
-		 */
-		?>
-		<span class="aaos-tag aaos-tag--<?php echo esc_attr( $ai_agent_os_exposure_data['status'] ); ?>"
-			title="<?php echo esc_attr( $ai_agent_os_exposure_data['detail'] ); ?>">
-			<?php
-			printf(
-				/* translators: %s: No access, Masked or Visible. */
-				esc_html__( 'Customer data: %s', 'zorem-ai-agent-connector' ),
-				esc_html( $ai_agent_os_exposure_data['label'] )
-			);
-			?>
-		</span>
+		<?php // No customer-data tag here, as in PRO: what the agent may see of customers is shown where it is set, under Access & safety. ?>
 	</div>
 
 	<p class="aaos-agenthead__meta">
 		<?php
 		printf(
-			/* translators: %s: who the agent acts for, e.g. "Store administrator". */
-			esc_html__( 'Acts for: %s', 'zorem-ai-agent-connector' ),
+			/* translators: %s: the agent's type, e.g. "Admin agent". */
+			esc_html__( 'Type: %s', 'zorem-ai-agent-connector' ),
 			esc_html( \AiAgentOs\Agents\Agent::acts_for_label( $ai_agent_os_agent->get_acts_for() ) )
 		);
 		?>
 		<span class="aaos-agenthead__sep">·</span>
-		<?php
-		/*
-		 * Marked so a save can update it. It used to be plain text, so granting
-		 * an ability and saving left the header saying "0 tools granted" until
-		 * a full reload — which reads as a save that did not take.
-		 */
-		?>
 		<span data-aaos-grant-count>
 			<?php
 			printf(
@@ -179,27 +149,16 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 			?>
 		</span>
 
-		<?php
-		// Every app signed in as the agent now ("no token issued" read like a problem for an agent connected by signing in).
-		require_once __DIR__ . '/app-label.php';
-
-		$ai_agent_os_head_apps = array();
-
-		foreach ( (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_agent->get_id() ] ?? array() ) as $ai_agent_os_head_app ) {
-			$ai_agent_os_head_apps[] = ai_agent_os_app_label( (string) $ai_agent_os_head_app['client_id'] );
-		}
-		?>
-		<?php if ( array() !== $ai_agent_os_head_apps ) : ?>
+		<?php if ( 'connected' === $ai_agent_os_status['key'] ) : ?>
 			<span class="aaos-agenthead__sep">·</span>
-			<?php
-			/* translators: %s: app names, e.g. "Claude, ChatGPT". */
-			printf( esc_html__( 'Connected: %s', 'zorem-ai-agent-connector' ), esc_html( implode( ', ', array_unique( $ai_agent_os_head_apps ) ) ) );
-			?>
+			<span class="aaos-agenthead__apps"><?php esc_html_e( 'Connected apps:', 'zorem-ai-agent-connector' ); ?> <?php ai_agent_os_render_app_chips( $ai_agent_os_head_signed ); ?></span>
 		<?php endif; ?>
+
+		<?php // The token only when there is one: most agents connect by signing in and never need it. ?>
 		<?php if ( $ai_agent_os_agent->get_token_prefix() ) : ?>
 			<span class="aaos-agenthead__sep">·</span>
 			<?php esc_html_e( 'token', 'zorem-ai-agent-connector' ); ?>
-			<code><?php echo esc_html( $ai_agent_os_agent->get_token_prefix() . '…' ); ?></code>
+			<code data-aaos-token-prefix><?php echo esc_html( $ai_agent_os_agent->get_token_prefix() . '…' ); ?></code>
 		<?php endif; ?>
 	</p>
 
@@ -214,7 +173,14 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 
 		<?php
 		// -------------------------------------------------------- Permissions.
-		ai_agent_os_section_open( 'permissions', true );
+		ai_agent_os_section_open( 'permissions', 'permissions' === $ai_agent_os_open_section );
+
+		// Changes the agent asked for over MCP, waiting for a person (PermissionDrafts).
+		$ai_agent_os_draft_rows    = $ai_agent_os_drafts->describe();
+		$ai_agent_os_draft_refused = $ai_agent_os_drafts->get()['refused'];
+		$ai_agent_os_draft_map     = array_column( $ai_agent_os_draft_rows, 'to', 'ability' );
+		require __DIR__ . '/permission-draft.php';
+
 		require __DIR__ . '/permission-matrix.php';
 		ai_agent_os_section_close();
 
@@ -224,7 +190,7 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 		ai_agent_os_section_close();
 
 		// ------------------------------------------------------------ Connect.
-		ai_agent_os_section_open( 'connect' );
+		ai_agent_os_section_open( 'connect', 'connect' === $ai_agent_os_open_section );
 		require __DIR__ . '/agent-connect.php';
 		ai_agent_os_section_close();
 

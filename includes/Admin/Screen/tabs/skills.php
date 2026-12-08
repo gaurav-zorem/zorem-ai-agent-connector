@@ -65,28 +65,24 @@ $ai_agent_os_sk_agents_url = add_query_arg(
 			</div>
 			<?php if ( $ai_agent_os_sk_can_edit ) : ?>
 				<div class="zui-section-header__actions">
-					<button type="button" class="zui-btn zui-btn-primary" data-aaos-skill-new <?php disabled( ! $ai_agent_os_sk_can_add ); ?>>
-						<?php \Zorem\UI\icon( 'plus' ); ?>
-						<span><?php esc_html_e( 'Write a skill', 'zorem-ai-agent-connector' ); ?></span>
-					</button>
+					<?php if ( $ai_agent_os_sk_can_add ) : ?>
+						<button type="button" class="zui-btn zui-btn-primary" data-aaos-skill-new>
+							<?php \Zorem\UI\icon( 'plus' ); ?>
+							<span><?php esc_html_e( 'Write a skill', 'zorem-ai-agent-connector' ); ?></span>
+						</button>
+					<?php else : ?>
+						<?php // The free skill is written: the same button opens the Free vs PRO popup. ?>
+						<button type="button" class="zui-btn zui-btn-primary" data-zui-modal-toggle="aaos-add-agent-pro"
+							data-aaos-upgrade-title="<?php esc_attr_e( 'Write more skills with PRO', 'zorem-ai-agent-connector' ); ?>"
+							data-aaos-upgrade-sub="<?php esc_attr_e( 'The free plugin includes one skill. With PRO, write as many as you need and give each agent its own.', 'zorem-ai-agent-connector' ); ?>">
+							<?php \Zorem\UI\icon( 'plus' ); ?>
+							<span><?php esc_html_e( 'Write a skill', 'zorem-ai-agent-connector' ); ?></span>
+						</button>
+					<?php endif; ?>
 				</div>
 			<?php endif; ?>
 		</div>
 
-		<?php if ( ! $ai_agent_os_sk_can_add && $ai_agent_os_sk_limit > 0 ) : ?>
-			<div class="zui-note zui-note--info aaos-skills__limit">
-				<?php
-				printf(
-					esc_html(
-						/* translators: %d: most skills allowed. */
-						_n( 'Zorem AI Agent Connector includes %d skill, and you have written it. Edit it to change what your agent is told, or get unlimited skills with AI Agent OS PRO.', 'Zorem AI Agent Connector includes %d skills, and you have written them. Edit one to change what your agent is told, or get unlimited skills with AI Agent OS PRO.', $ai_agent_os_sk_limit, 'zorem-ai-agent-connector' )
-					),
-					(int) $ai_agent_os_sk_limit
-				);
-				?>
-				<a href="<?php echo esc_url( ai_agent_os_upgrade_url( 'skills-limit' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?></a>
-			</div>
-		<?php endif; ?>
 
 		<div class="aaos-tablecard">
 			<?php if ( array() === $ai_agent_os_sk_items ) : ?>

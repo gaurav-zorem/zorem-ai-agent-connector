@@ -481,40 +481,10 @@ body:has(.zui-scope) #wpcontent {
 
 /* ---- Status pill, with its dot ---- */
 
-.zui-scope .aaos-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 10px;
-	border-radius: 999px;
-	border: 1px solid transparent;
-	font-size: 12px;
-	font-weight: 500;
-	white-space: nowrap;
-}
-
-.zui-scope .aaos-pill__dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: currentcolor;
-	flex: none;
-}
-
 /*
  * The design pulses the active dot. Honoured, and turned off for anyone who
  * asked not to be animated at.
  */
-.zui-scope .aaos-pill--active .aaos-pill__dot {
-	animation: aaos-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-	.zui-scope .aaos-pill--active .aaos-pill__dot {
-		animation: none;
-	}
-}
 
 @keyframes aaos-pulse {
 
@@ -542,46 +512,6 @@ body:has(.zui-scope) #wpcontent {
 }
 
 /* ---- The header card ---- */
-
-.zui-scope .aaos-agenthead {
-	padding: 20px 24px 22px;
-}
-
-.zui-scope .aaos-agenthead__title {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	flex-wrap: wrap;
-}
-
-.zui-scope .aaos-agenthead__name {
-	margin: 0;
-	font-size: 22px;
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	color: var(--zui-text);
-}
-
-.zui-scope .aaos-agenthead__meta {
-	margin: 8px 0 0;
-	font-size: 12px;
-	font-weight: 500;
-	color: var(--zui-text-muted);
-}
-
-.zui-scope .aaos-agenthead__meta code {
-	font-size: 11px;
-	color: var(--zui-text-soft);
-	background: var(--zui-bg);
-	border: 1px solid var(--zui-border);
-	border-radius: 4px;
-	padding: 1px 5px;
-}
-
-.zui-scope .aaos-agenthead__sep {
-	margin-inline: 5px;
-	color: var(--zui-border);
-}
 
 /* ---- Toolbar actions cluster ---- */
 
@@ -898,9 +828,6 @@ body:has(.zui-scope) #wpcontent {
  * the table below by other means; adding this there measured 32px, which is the
  * failure mode of fixing a symptom on both screens because they look alike.
  */
-.zui-scope .aaos-agenthead {
-	margin-block-end: 16px;
-}
 
 /*
  * The sidebar is as tall as its own items, not as tall as the panel beside it.
@@ -943,7 +870,8 @@ body:has(.zui-scope) #wpcontent {
  * The form takes the same display and the same gap, so wrapping content in one
  * stops changing how it stacks.
  */
-.zui-scope form.aaos-settings-form {
+.zui-scope form.aaos-settings-form,
+.zui-scope form.aaos-skills-form {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
@@ -1586,7 +1514,6 @@ body:has(.zui-scope) #wpcontent {
 	cursor: default;
 }
 
-
 /* --------------------------------------------------------------------------
    Locked previews of AI Agent OS PRO features (partials/locked.php).
    The lock card and the dimmed sample come from ZUI's lock-section,
@@ -1694,12 +1621,6 @@ body:has(.zui-scope) #wpcontent {
 .zui-scope .aaos-outcome--blocked { color: #dc2626; font-weight: 600; }
 
 /* "Add agent" and "Export all agents" in the agent header open the upgrade page (PRO). */
-.zui-scope .aaos-agenthead__actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-block-start: 14px;
-}
 
 .zui-scope .aaos-pro-action__badge {
 	margin-inline-start: 4px;
@@ -2128,407 +2049,15 @@ body:has(.zui-scope) #wpcontent {
    advanced token. One app's guide at a time; full guides live in the docs.
    -------------------------------------------------------------------------- */
 
-.zui-scope .aaos-cx-addr {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-
-.zui-scope .aaos-cx-addr__field {
-	flex: 1 1 320px;
-	min-width: 0;
-	max-width: none; /* ZUI caps inputs at 520px; the address uses the whole row. */
-	height: 44px;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 13px;
-	background: var( --zui-bg );
-}
-
-.zui-scope .aaos-cx-addr__copy {
-	height: 44px;
-	padding-inline: 20px;
-}
-
 /* ZUI gives some buttons flex: 1; here the address takes the room, buttons keep their size. */
-.zui-scope .aaos-cx .zui-btn {
-	flex: 0 0 auto;
-}
-
-.zui-scope .aaos-cx-more {
-	position: relative;
-}
-
-.zui-scope .aaos-cx-more__toggle,
-.zui-scope .aaos-cx .zui-btn.aaos-cx-more__toggle {
-	width: 32px;
-	height: 32px;
-	min-height: 0;
-	padding: 0;
-	justify-content: center;
-	border-color: transparent;
-	background: transparent;
-	box-shadow: none;
-	color: var( --zui-text-soft );
-}
-
-.zui-scope .aaos-cx-more__toggle:hover,
-.zui-scope .aaos-cx-more__toggle[aria-expanded='true'] {
-	background: var( --zui-bg );
-	color: var( --zui-text );
-}
-
-.zui-scope .aaos-cx-more__toggle svg {
-	width: 16px;
-	height: 16px;
-}
-
-.zui-scope .aaos-cx-more__menu {
-	position: absolute;
-	inset-inline-end: 0;
-	top: calc( 100% + 6px );
-	z-index: 20;
-	width: 280px;
-	padding: 6px;
-	background: var( --zui-surface );
-	border: 1px solid var( --zui-border );
-	border-radius: var( --zui-radius-md );
-	box-shadow: 0 10px 28px rgba( 15, 23, 42, 0.14 );
-}
-
-.zui-scope .aaos-cx-more__menu[hidden] {
-	display: none;
-}
-
-.zui-scope .aaos-cx-more__item {
-	width: 100%;
-	padding: 10px 12px;
-	border: 0;
-	border-radius: var( --zui-radius-sm );
-	background: none;
-	font: inherit;
-	font-size: 13px;
-	font-weight: var( --zui-fw-medium );
-	color: var( --zui-danger, #b32d2e );
-	text-align: start;
-	cursor: pointer;
-}
-
-.zui-scope .aaos-cx-more__item:hover {
-	background: var( --zui-danger-50, #fcf0f1 );
-}
-
-.zui-scope .aaos-cx-more__note {
-	margin: 0;
-	padding: 0 12px 10px;
-	font-size: 12px;
-	color: var( --zui-text-faint );
-}
 
 /* App picker. */
-.zui-scope .aaos-cx-tabs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-bottom: 20px;
-}
-
-.zui-scope .aaos-cx-tab {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 40px;
-	padding: 0 16px;
-	border: 1px solid var( --zui-border );
-	border-radius: 999px;
-	background: var( --zui-surface );
-	font: inherit;
-	font-size: 14px;
-	font-weight: var( --zui-fw-semibold );
-	color: var( --zui-text );
-	cursor: pointer;
-}
-
-.zui-scope .aaos-cx-tab:hover {
-	border-color: var( --zui-primary );
-}
-
-.zui-scope .aaos-cx-tab[aria-selected='true'] {
-	border: 2px solid var( --zui-primary );
-	padding: 0 15px;
-	background: var( --zui-primary-50, var( --zui-bg ) );
-	color: var( --zui-primary );
-}
-
-.zui-scope .aaos-cx-tab:focus-visible {
-	outline: 2px solid var( --zui-primary );
-	outline-offset: 2px;
-}
-
-.zui-scope .aaos-cx-tab__dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: #9ca3af;
-}
-
-.zui-scope .aaos-cx-tab--claude .aaos-cx-tab__dot { background: #d97757; }
-.zui-scope .aaos-cx-tab--chatgpt .aaos-cx-tab__dot { background: #10a37f; }
-.zui-scope .aaos-cx-tab--grok .aaos-cx-tab__dot { background: #111; }
-.zui-scope .aaos-cx-tab--codex .aaos-cx-tab__dot { background: #6b7280; }
-
-.zui-scope .aaos-cx-panel {
-	padding: 20px;
-	border: 1px solid var( --zui-divider, var( --zui-border ) );
-	border-radius: var( --zui-radius-md );
-	background: var( --zui-bg );
-}
-
-.zui-scope .aaos-cx-panel[hidden] {
-	display: none;
-}
-
-.zui-scope .aaos-cx-panel__head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 10px;
-}
-
-.zui-scope .aaos-cx-panel__title {
-	margin: 0;
-	font-size: 15px;
-	font-weight: var( --zui-fw-bold, 700 );
-}
-
-.zui-scope .aaos-cx-panel__sub {
-	font-size: 12px;
-	color: var( --zui-text-faint );
-}
-
-.zui-scope .aaos-cx-steps {
-	margin: 14px 0 0;
-	padding: 0;
-	list-style: none;
-	counter-reset: aaos-cx;
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-
-.zui-scope .aaos-cx-steps li {
-	counter-increment: aaos-cx;
-	display: flex;
-	gap: 12px;
-	align-items: flex-start;
-	margin: 0;
-	font-size: 14px;
-	line-height: 1.5;
-}
-
-.zui-scope .aaos-cx-steps li::before {
-	content: counter( aaos-cx );
-	flex: none;
-	width: 24px;
-	height: 24px;
-	border-radius: 50%;
-	background: var( --zui-text );
-	color: #fff;
-	font-size: 12px;
-	font-weight: 700;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.zui-scope .aaos-cx-cmd {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	margin-top: 14px;
-}
-
-.zui-scope .aaos-cx-cmd code {
-	flex: 1 1 320px;
-	min-width: 0;
-	padding: 12px 14px;
-	border-radius: var( --zui-radius-sm );
-	background: #1d2327;
-	color: #e5e7eb;
-	font-size: 12px;
-	overflow-x: auto;
-	white-space: nowrap;
-}
-
-.zui-scope .aaos-cx-panel__foot {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	margin-top: 18px;
-	padding-top: 14px;
-	border-top: 1px solid var( --zui-divider, var( --zui-border ) );
-}
-
-.zui-scope .aaos-cx-panel__note {
-	font-size: 13px;
-	color: var( --zui-text-soft );
-}
-
-.zui-scope .aaos-cx-panel__docs {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 14px;
-	font-weight: var( --zui-fw-semibold );
-	color: var( --zui-primary );
-	text-decoration: none;
-}
-
-.zui-scope .aaos-cx-panel__docs svg {
-	width: 14px;
-	height: 14px;
-}
 
 /* Connected apps. */
-.zui-scope .aaos-cx-apps {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	border: 1px solid var( --zui-divider, var( --zui-border ) );
-	border-radius: var( --zui-radius-md );
-}
-
-.zui-scope .aaos-cx-app {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 14px;
-	margin: 0;
-	padding: 14px 16px;
-}
-
-.zui-scope .aaos-cx-app + .aaos-cx-app {
-	border-top: 1px solid var( --zui-divider, var( --zui-border ) );
-}
-
-.zui-scope .aaos-cx-app__badge {
-	flex: none;
-	width: 36px;
-	height: 36px;
-	border-radius: 10px;
-	background: #6b7280;
-	color: #fff;
-	font-weight: 700;
-	font-size: 15px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.zui-scope .aaos-cx-app__badge--claude { background: #d97757; }
-.zui-scope .aaos-cx-app__badge--chatgpt { background: #10a37f; }
-.zui-scope .aaos-cx-app__badge--grok { background: #111; }
-
-.zui-scope .aaos-cx-app__text {
-	flex: 1 1 220px;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.zui-scope .aaos-cx-app__name {
-	font-size: 14px;
-	font-weight: var( --zui-fw-semibold );
-}
-
-.zui-scope .aaos-cx-app__meta {
-	font-size: 12px;
-	color: var( --zui-text-faint );
-}
-
-.zui-scope .aaos-cx-app__off {
-	color: var( --zui-danger, #b32d2e );
-}
-
-.zui-scope .aaos-cx-empty {
-	margin: 0;
-	font-size: 13px;
-	color: var( --zui-text-soft );
-}
 
 /* Advanced: a <details> card. */
-.zui-scope .aaos-cx-adv__summary {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 20px 24px;
-	cursor: pointer;
-	list-style: none;
-}
-
-.zui-scope .aaos-cx-adv__summary::-webkit-details-marker {
-	display: none;
-}
-
-.zui-scope .aaos-cx-adv__text {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.zui-scope .aaos-cx-adv__chev {
-	display: inline-flex;
-	color: var( --zui-text-soft );
-	transition: transform var( --zui-dur, 0.15s ) var( --zui-ease, ease );
-}
-
-.zui-scope .aaos-cx-adv[open] .aaos-cx-adv__chev {
-	transform: rotate( 180deg );
-}
-
-.zui-scope .aaos-cx-adv__summary:focus-visible {
-	outline: 2px solid var( --zui-primary );
-	outline-offset: -2px;
-}
-
-.zui-scope .aaos-cx-foot {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin: 4px 0 0;
-	font-size: 12px;
-	color: var( --zui-text-faint );
-}
-
-.zui-scope .aaos-cx-foot svg {
-	width: 14px;
-	height: 14px;
-	flex: none;
-}
 
 /* The token block on the Codex and Other tabs (agent-connect.php). */
-.zui-scope .aaos-cx-token {
-	margin-top: 16px;
-	border: 1px solid var( --zui-divider, var( --zui-border ) );
-	border-radius: var( --zui-radius-md );
-	background: var( --zui-surface );
-}
-
-.zui-scope .aaos-cx-token[hidden] {
-	display: none;
-}
-
-.zui-scope .aaos-cx-steps code {
-	padding: 1px 5px;
-	border-radius: 4px;
-	background: var( --zui-surface );
-	font-size: 12px;
-}
 
 /* --------------------------------------------------------------------------
    Agent → Access & safety (agent-access.php): every row the same two columns,
@@ -2620,44 +2149,6 @@ body:has(.zui-scope) #wpcontent {
 	font-size: 13px;
 	color: var(--zui-text-muted);
 	max-width: 78ch;
-}
-
-.zui-scope .aaos-appchips {
-	display: inline-flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	vertical-align: middle;
-}
-
-.zui-scope .aaos-appchip {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 2px 8px;
-	border: 1px solid var( --zui-border );
-	border-radius: 999px;
-	background: var( --zui-surface );
-	font-size: 12px;
-	font-weight: 500;
-	line-height: 18px;
-	color: var( --zui-text );
-	white-space: nowrap;
-}
-
-.zui-scope .aaos-appchip__dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: #9ca3af;
-}
-
-.zui-scope .aaos-appchip--claude .aaos-appchip__dot { background: #d97757; }
-.zui-scope .aaos-appchip--chatgpt .aaos-appchip__dot { background: #10a37f; }
-.zui-scope .aaos-appchip--grok .aaos-appchip__dot { background: #111; }
-.zui-scope .aaos-appchip--cursor .aaos-appchip__dot { background: #6366f1; }
-
-.zui-scope .aaos-appchips__none {
-	color: var( --zui-text-faint );
 }
 
 /* ---- Permissions: the simple form (as in AI Agent OS PRO) ---- */
@@ -2797,36 +2288,6 @@ body:has(.zui-scope) #wpcontent {
 }
 
 /* ---- Status pills and the back link (as in AI Agent OS PRO) ---- */
-.zui-scope .aaos-pill--connected {
-	background: #f0fdf4;
-	border-color: #bbf7d0;
-	color: #15803d;
-}
-
-.zui-scope .aaos-pill--idle .aaos-pill__dot {
-	background: #9ca3af;
-}
-
-.zui-scope .aaos-pill--revoked .aaos-pill__dot,
-.zui-scope .aaos-pill--expired .aaos-pill__dot {
-	background: #dc2626;
-}
-
-.zui-scope .aaos-agenthead__back {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	margin: 0 0 10px;
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--zui-primary-600, var(--zui-primary));
-	text-decoration: none;
-	box-shadow: none;
-}
-
-.zui-scope .aaos-agenthead__back:hover {
-	text-decoration: underline;
-}
 
 /* ---------------------------------------------------------------
  * Activity Log (1.0.2 redesign): 4 boxes, one filter bar, a feed by day.
@@ -3085,13 +2546,15 @@ body:has(.zui-scope) #wpcontent {
 	font-size: 14px;
 	font-weight: 600;
 	color: var(--zui-text-strong);
-	white-space: nowrap;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
 	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 }
 
 .zui-scope .aaos-alog__item.is-open .aaos-alog__rtitle {
-	white-space: normal;
+	-webkit-line-clamp: none;
 }
 
 .zui-scope .aaos-alog__meta {
@@ -3372,7 +2835,25 @@ body:has(.zui-scope) #wpcontent {
 
 .zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__search .aaos-locked-preview__fake {
 	width: 100%;
+	white-space: nowrap;
+	overflow: hidden;
 	max-width: none;
+}
+
+@media (max-width: 600px) {
+	.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar {
+		flex-wrap: wrap;
+	}
+
+	.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__search {
+		flex: 1 1 100%;
+	}
+
+	.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar > .aaos-locked-preview__fake {
+		flex: 1 1 0;
+		width: auto;
+		min-width: 0;
+	}
 }
 
 /* ---- Table footer and name link (as in AI Agent OS PRO) ---- */
@@ -3419,6 +2900,23 @@ body:has(.zui-scope) #wpcontent {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
+}
+
+/* A button that reads as a link: the skill's name opens its editor. */
+.zui-scope .aaos-linkbtn {
+	appearance: none;
+	background: none;
+	border: 0;
+	padding: 0;
+	font: inherit;
+	color: var(--zui-primary-600);
+	cursor: pointer;
+	text-align: start;
+}
+
+.zui-scope .aaos-linkbtn:hover,
+.zui-scope .aaos-linkbtn:focus-visible {
+	text-decoration: underline;
 }
 
 .zui-scope .aaos-skilltable .aaos-linkbtn {
@@ -3480,18 +2978,6 @@ body:has(.zui-scope) #wpcontent {
 	font-size: var( --zui-fs-xs );
 }
 
-.zui-scope .aaos-skillpick__row.is-held .zui-row__desc {
-	color: var( --zui-warning, #b45309 );
-}
-
-.zui-scope .aaos-skillpick__foot {
-	margin-block: 12px 0;
-}
-
-.zui-scope .aaos-skillpick__foot a {
-	margin-inline-start: 4px;
-}
-
 .zui-scope .aaos-skill-editor .aaos-field__label {
 	font-size: var( --zui-fs-sm );
 	font-weight: var( --zui-fw-semibold );
@@ -3539,23 +3025,6 @@ body:has(.zui-scope) #wpcontent {
 }
 
 /* The shared link sits under its switch's row, as one block. */
-.zui-scope .aaos-settings .zui-card .zui-row:has( + .aaos-shared-connect ) {
-	padding-block-end: 8px;
-	border-block-end: 0;
-}
-
-.zui-scope .zui-card .aaos-shared-connect {
-	padding: 0 24px 20px;
-	border-block-end: 1px solid var( --zui-divider );
-}
-
-.zui-scope .aaos-shared-connect .zui-subgroup {
-	margin: 0;
-}
-
-.zui-scope .aaos-shared-connect__steps {
-	margin: 12px 0 0;
-}
 
 .zui-scope .aaos-settings__label {
 	margin: 0;
@@ -3618,4 +3087,1238 @@ body:has(.zui-scope) #wpcontent {
 /* Locked Activity Log preview: the retention pills are not clickable. */
 .zui-scope .aaos-locked-settings .zui-segmented__item {
 	cursor: not-allowed;
+}
+
+/* Agent page: permission changes an agent requested, waiting for review. */
+.zui-scope .aaos-pdraft {
+	margin-bottom: 16px;
+	padding: 16px 18px;
+	border: 1px solid var( --zui-warning-border, #f5c26b );
+	border-left-width: 4px;
+	background: var( --zui-warning-soft, #fffaf0 );
+}
+
+.zui-scope .aaos-pdraft__title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+	color: var( --zui-text-strong, #111827 );
+}
+
+.zui-scope .aaos-pdraft__sub {
+	margin: 4px 0 0;
+	font-size: 13px;
+	color: var( --zui-text-muted, #566074 );
+}
+
+.zui-scope .aaos-pdraft__list {
+	margin: 14px 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.zui-scope .aaos-pdraft__item {
+	padding: 10px 12px;
+	border: 1px solid var( --zui-border, #e5e7eb );
+	border-radius: 8px;
+	background: var( --zui-surface, #fff );
+}
+
+.zui-scope .aaos-pdraft__item.is-conflict {
+	border-color: var( --zui-warning-border, #f5c26b );
+}
+
+.zui-scope .aaos-pdraft__label {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	cursor: pointer;
+}
+
+.zui-scope .aaos-pdraft__text {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+.zui-scope .aaos-pdraft__name {
+	font-size: 13px;
+	font-weight: 600;
+	color: var( --zui-text-strong, #111827 );
+}
+
+.zui-scope .aaos-pdraft__section {
+	font-size: 12px;
+	color: var( --zui-text-muted, #566074 );
+}
+
+.zui-scope .aaos-pdraft__change {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-pdraft__level {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var( --zui-neutral-soft, #f3f4f6 );
+	color: var( --zui-text, #1f2937 );
+}
+
+.zui-scope .aaos-pdraft__level--to.aaos-pdraft__level--write {
+	background: #fff1e6;
+	color: #9a3412;
+}
+
+.zui-scope .aaos-pdraft__level--to.aaos-pdraft__level--read {
+	background: #ecfdf3;
+	color: #166534;
+}
+
+.zui-scope .aaos-pdraft__note {
+	margin: 6px 0 0 26px;
+	font-size: 12px;
+	color: var( --zui-warning-text, #92400e );
+}
+
+.zui-scope .aaos-pdraft__refused {
+	margin-top: 12px;
+	font-size: 12px;
+	color: var( --zui-text-muted, #566074 );
+}
+
+.zui-scope .aaos-pdraft__refused-title {
+	margin: 0 0 4px;
+	font-weight: 600;
+}
+
+.zui-scope .aaos-pdraft__refused ul {
+	margin: 0;
+	padding-left: 18px;
+}
+
+.zui-scope .aaos-pdraft__actions {
+	display: flex;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.zui-scope .aaos-pdraft__actions .zui-btn {
+	flex: none;
+	width: auto;
+}
+
+.zui-scope .aaos-flag--requested {
+	background: #fff7e6;
+	color: #92400e;
+	border-color: #f5c26b;
+}
+
+.zui-scope .aaos-pdraft-badge {
+	margin-left: 6px;
+}
+
+/* aaos-cx: as in AI Agent OS PRO. */
+
+.zui-scope .aaos-cx-addr {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.zui-scope .aaos-cx-addr__field {
+	flex: 1 1 320px;
+	min-width: 0;
+	max-width: none; /* ZUI caps inputs at 520px; the address uses the whole row. */
+	height: 44px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 13px;
+	background: var( --zui-bg );
+}
+
+.zui-scope .aaos-cx-addr__copy {
+	height: 44px;
+	padding-inline: 20px;
+}
+
+.zui-scope .aaos-cx .zui-btn {
+	flex: 0 0 auto;
+}
+
+.zui-scope .aaos-cx-more {
+	position: relative;
+}
+
+.zui-scope .aaos-cx-more__toggle,
+.zui-scope .aaos-cx .zui-btn.aaos-cx-more__toggle {
+	width: 32px;
+	height: 32px;
+	min-height: 0;
+	padding: 0;
+	justify-content: center;
+	border-color: transparent;
+	background: transparent;
+	box-shadow: none;
+	color: var( --zui-text-soft );
+}
+
+.zui-scope .aaos-cx-more__toggle:hover,
+.zui-scope .aaos-cx-more__toggle[aria-expanded='true'] {
+	background: var( --zui-bg );
+	color: var( --zui-text );
+}
+
+.zui-scope .aaos-cx-more__toggle svg {
+	width: 16px;
+	height: 16px;
+}
+
+.zui-scope .aaos-cx-more__menu {
+	position: absolute;
+	inset-inline-end: 0;
+	top: calc( 100% + 6px );
+	z-index: 20;
+	width: 280px;
+	padding: 6px;
+	background: var( --zui-surface );
+	border: 1px solid var( --zui-border );
+	border-radius: var( --zui-radius-md );
+	box-shadow: 0 10px 28px rgba( 15, 23, 42, 0.14 );
+}
+
+.zui-scope .aaos-cx-more__menu[hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-cx-more__item {
+	width: 100%;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: var( --zui-radius-sm );
+	background: none;
+	font: inherit;
+	font-size: 13px;
+	font-weight: var( --zui-fw-medium );
+	color: var( --zui-danger, #b32d2e );
+	text-align: start;
+	cursor: pointer;
+}
+
+.zui-scope .aaos-cx-more__item:hover {
+	background: var( --zui-danger-50, #fcf0f1 );
+}
+
+.zui-scope .aaos-cx-more__note {
+	margin: 0;
+	padding: 0 12px 10px;
+	font-size: 12px;
+	color: var( --zui-text-faint );
+}
+
+.zui-scope .aaos-cx-body {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	gap: 20px;
+}
+
+.zui-scope .aaos-cx-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	background: var( --zui-divider );
+}
+
+.zui-scope .aaos-cx-tabs .zui-segmented__item {
+	flex: 1 1 auto;
+	color: var( --zui-neutral );
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-cx-tabs .zui-segmented__item.is-active {
+	color: var( --zui-primary-600 );
+}
+
+.zui-scope .aaos-cx .aaos-cx-addr__field {
+	flex-basis: 180px;
+}
+
+.zui-scope .aaos-cx-label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 8px;
+	margin: 0 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var( --zui-text-strong );
+}
+
+.zui-scope .aaos-cx-label span {
+	font-size: 12px;
+	font-weight: 400;
+	color: var( --zui-neutral );
+}
+
+.zui-scope .aaos-cx [hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-cx .zui-btn {
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-cx-note {
+	flex-wrap: wrap;
+	align-items: center;
+	margin-top: 8px;
+	padding: 12px 16px;
+	font-size: 13px;
+}
+
+.zui-scope .aaos-cx-note p {
+	flex: 1 1 240px;
+	font-size: 13px;
+}
+
+.zui-scope .aaos-cx-note__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.zui-scope .aaos-cx-panel {
+	padding-top: 20px;
+	border-top: 1px solid var( --zui-divider );
+}
+
+.zui-scope .aaos-cx-panel .zui-steps__item {
+	margin: 0;
+}
+
+.zui-scope .aaos-cx-panel code {
+	padding: 1px 5px;
+	border-radius: 4px;
+	background: var( --zui-divider );
+	font-size: 12px;
+}
+
+.zui-scope .aaos-cx-cmd {
+	margin-top: 14px;
+}
+
+.zui-scope .aaos-cx-panel__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid var( --zui-divider );
+	font-size: 12px;
+}
+
+.zui-scope .aaos-cx-panel__note {
+	color: var( --zui-neutral );
+}
+
+.zui-scope .aaos-cx-panel__docs {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	color: var( --zui-primary-600 );
+	text-decoration: none;
+}
+
+.zui-scope .aaos-cx-panel__docs svg {
+	width: 14px;
+	height: 14px;
+}
+
+.zui-scope .aaos-cx-apps {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var( --zui-divider, var( --zui-border ) );
+	border-radius: var( --zui-radius-md );
+}
+
+.zui-scope .aaos-cx-app {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px;
+	margin: 0;
+	padding: 14px 16px;
+}
+
+.zui-scope .aaos-cx-app + .aaos-cx-app {
+	border-top: 1px solid var( --zui-divider, var( --zui-border ) );
+}
+
+.zui-scope .aaos-cx-app__badge {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: #6b7280;
+	color: #fff;
+	font-weight: 700;
+	font-size: 15px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.zui-scope .aaos-cx-app__badge--claude { background: #d97757; }
+
+.zui-scope .aaos-cx-app__badge--chatgpt { background: #10a37f; }
+
+.zui-scope .aaos-cx-app__badge--grok { background: #111; }
+
+.zui-scope .aaos-cx-app__text {
+	flex: 1 1 220px;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.zui-scope .aaos-cx-app__name {
+	font-size: 14px;
+	font-weight: var( --zui-fw-semibold );
+}
+
+.zui-scope .aaos-cx-app__meta {
+	font-size: 12px;
+	color: var( --zui-text-faint );
+}
+
+.zui-scope .aaos-cx-app__off {
+	color: var( --zui-danger, #b32d2e );
+}
+
+.zui-scope .aaos-cx-empty {
+	margin: 0;
+	font-size: 13px;
+	color: var( --zui-text-soft );
+}
+
+.zui-scope .aaos-cx-adv__summary {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 20px 24px;
+	cursor: pointer;
+	list-style: none;
+}
+
+.zui-scope .aaos-cx-adv__summary::-webkit-details-marker {
+	display: none;
+}
+
+.zui-scope .aaos-cx-adv__text {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.zui-scope .aaos-cx-adv__chev {
+	display: inline-flex;
+	color: var( --zui-text-soft );
+	transition: transform var( --zui-dur, 0.15s ) var( --zui-ease, ease );
+}
+
+.zui-scope .aaos-cx-adv[open] .aaos-cx-adv__chev {
+	transform: rotate( 180deg );
+}
+
+.zui-scope .aaos-cx-adv__summary:focus-visible {
+	outline: 2px solid var( --zui-primary );
+	outline-offset: -2px;
+}
+
+.zui-scope .aaos-cx-foot {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0 0;
+	font-size: 12px;
+	color: var( --zui-text-faint );
+}
+
+.zui-scope .aaos-cx-foot svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+
+/* aaos-skillpick, aaos-nskill, aaos-nskills: as in AI Agent OS PRO. */
+
+.zui-scope .aaos-nskills__title {
+	margin: 20px 0 8px;
+	font-size: 13px;
+	color: var( --zui-text-soft );
+}
+
+.zui-scope .aaos-nskills__list {
+	display: grid;
+	grid-template-columns: repeat( auto-fill, minmax( min( 320px, 100% ), 1fr ) );
+	gap: 8px;
+	align-items: start;
+}
+
+.zui-scope .aaos-nskills__empty {
+	margin: 0;
+	color: var( --zui-text-soft );
+}
+
+.zui-scope .aaos-nskills__list .aaos-nskill.zui-list-row {
+	flex-wrap: wrap;
+	gap: 0 8px;
+	margin: 0;
+	padding: 0 8px 0 14px;
+}
+
+.zui-scope .aaos-nskills__list .aaos-nskill[hidden],
+.zui-scope .aaos-nskill [hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-nskills__list .aaos-nskill:has( .zui-checkbox__input:checked ) {
+	border-color: var( --zui-primary );
+	background: var( --zui-primary-soft, #f5f5ff );
+}
+
+.zui-scope .aaos-nskill__pick {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 0;
+	min-height: 44px;
+	gap: 10px;
+}
+
+.zui-scope .aaos-nskill__name {
+	font-size: 13px;
+	font-weight: 600;
+	color: var( --zui-text-strong );
+}
+
+.zui-scope .aaos-nskill__from {
+	display: block;
+	max-width: 110px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-transform: none;
+}
+
+.zui-scope .aaos-nskill__lock,
+.zui-scope .aaos-nskill.is-disabled .zui-checkbox__box {
+	display: none;
+}
+
+.zui-scope .aaos-nskill.is-disabled .aaos-nskill__lock {
+	display: inline-flex;
+	justify-content: center;
+	width: 18px;
+	color: var( --zui-text-soft );
+}
+
+.zui-scope .aaos-nskill__lock .zui-icon,
+.zui-scope .aaos-nskill__info .zui-icon {
+	width: 16px;
+	height: 16px;
+}
+
+.zui-scope .aaos-nskill.is-disabled .aaos-nskill__pick {
+	cursor: default;
+}
+
+.zui-scope .aaos-nskill__info {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var( --zui-text-soft );
+	cursor: pointer;
+}
+
+.zui-scope .aaos-nskill__info:hover,
+.zui-scope .aaos-nskill__info[aria-expanded="true"] {
+	color: var( --zui-primary );
+}
+
+.zui-scope .aaos-nskill__info:focus-visible {
+	outline: 2px solid var( --zui-primary );
+}
+
+.zui-scope .aaos-nskill__about {
+	flex: 0 0 100%;
+	padding: 0 8px 12px 28px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var( --zui-text-soft );
+}
+
+.zui-scope .aaos-nskill__turns-on {
+	display: none;
+}
+
+.zui-scope .aaos-nskill.is-disabled .aaos-nskill__turns-on {
+	display: block;
+	margin-top: 4px;
+}
+
+.zui-scope .aaos-skillpick__body {
+	padding: 20px 24px;
+}
+
+.zui-scope .aaos-skillpick__foot {
+	padding: 14px 24px;
+}
+
+/* aaos-agenthead, aaos-agentstate, aaos-pill, aaos-appchip, aaos-appchips: as in AI Agent OS PRO. */
+
+.zui-scope .aaos-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-pill__dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentcolor;
+	flex: none;
+}
+
+.zui-scope .aaos-agentstate.zui-tooltip {
+	margin-inline-start: 0;
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-agentstate:focus-visible .aaos-pill {
+	outline: 2px solid var(--zui-primary, #2563eb);
+	outline-offset: 2px;
+}
+
+.zui-scope .aaos-agentstate .zui-tooltip__bubble {
+	white-space: normal;
+	text-align: left;
+}
+
+.zui-scope .aaos-pill__app {
+	font-weight: 400;
+	opacity: 0.85;
+}
+
+.zui-scope .aaos-pill__app::before {
+	content: "\00B7";
+	margin: 0 5px 0 1px;
+}
+
+.zui-scope .aaos-pill__app {
+	max-width: 180px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.zui-scope .aaos-pill__more {
+	margin-inline-start: -2px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: rgba( 21, 128, 61, 0.12 );
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 16px;
+}
+
+.zui-scope .aaos-agentstate__apps {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.zui-scope .aaos-pill--connected {
+	background: #f0fdf4;
+	border-color: #bbf7d0;
+	color: #15803d;
+}
+
+.zui-scope .aaos-pill--idle .aaos-pill__dot,
+.zui-scope .aaos-pill--rejected .aaos-pill__dot {
+	background: #9ca3af;
+}
+
+.zui-scope .aaos-pill--revoked .aaos-pill__dot,
+.zui-scope .aaos-pill--expired .aaos-pill__dot,
+.zui-scope .aaos-pill--suspended .aaos-pill__dot {
+	background: #dc2626;
+}
+
+.zui-scope .aaos-pill--pending .aaos-pill__dot {
+	background: #d97706;
+}
+
+.zui-scope .aaos-pill--active .aaos-pill__dot {
+	animation: aaos-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.zui-scope .aaos-pill--active .aaos-pill__dot {
+		animation: none;
+	}
+}
+
+.zui-scope .aaos-agenthead {
+	padding: 20px 24px 22px;
+}
+
+.zui-scope .aaos-agenthead__back {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-block-end: 10px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--zui-primary-600);
+	text-decoration: none;
+	box-shadow: none;
+}
+
+.zui-scope .aaos-agenthead__back:hover {
+	text-decoration: underline;
+}
+
+.zui-scope .aaos-agenthead__back .zui-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.zui-scope .aaos-agenthead__title {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.zui-scope .aaos-agenthead__name {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	color: var(--zui-text);
+}
+
+.zui-scope .aaos-agenthead__meta {
+	margin: 8px 0 0;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--zui-text-muted);
+}
+
+.zui-scope .aaos-agenthead__meta code {
+	font-size: 11px;
+	color: var(--zui-text-soft);
+	background: var(--zui-bg);
+	border: 1px solid var(--zui-border);
+	border-radius: 4px;
+	padding: 1px 5px;
+}
+
+.zui-scope .aaos-agenthead__sep {
+	margin-inline: 5px;
+	color: var(--zui-border);
+}
+
+.zui-scope .aaos-agenthead {
+	margin-block-end: 16px;
+}
+
+.zui-scope .aaos-agenthead--flush {
+	padding: 0;
+	/*
+	 * The panel this sits in is a ZUI class with 24px of padding, and ZUI is
+	 * not ours to edit. Pulled back rather than overriding `.zui-tab-panel`,
+	 * which would change the spacing on every other tab too.
+	 */
+	margin-block-start: -16px;
+	margin-block-end: 12px;
+}
+
+.zui-scope .aaos-agenthead--flush .aaos-agenthead__back {
+	margin-block-end: 4px;
+}
+
+.zui-scope .aaos-agenthead--flush .aaos-agenthead__meta {
+	margin-block-start: 4px;
+}
+
+.zui-scope .aaos-pill--full-access {
+	background: #fef2f2;
+	border-color: #fecaca;
+	color: #b91c1c;
+	font-weight: 600;
+}
+
+.zui-scope .aaos-appchips {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	vertical-align: middle;
+}
+
+.zui-scope .aaos-appchip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 8px;
+	border: 1px solid var( --zui-border );
+	border-radius: 999px;
+	background: var( --zui-surface );
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 18px;
+	color: var( --zui-text );
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-appchip__dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #9ca3af;
+}
+
+.zui-scope .aaos-appchip--claude .aaos-appchip__dot { background: #d97757; }
+
+.zui-scope .aaos-appchip--chatgpt .aaos-appchip__dot { background: #10a37f; }
+
+.zui-scope .aaos-appchip--grok .aaos-appchip__dot { background: #111; }
+
+.zui-scope .aaos-appchip--cursor .aaos-appchip__dot { background: #6366f1; }
+
+.zui-scope .aaos-appchips__none {
+	color: var( --zui-text-faint );
+}
+
+.zui-scope .aaos-agenthead__apps {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* aaos-shared-connect: as in AI Agent OS PRO. */
+
+.zui-scope .aaos-settings .zui-card .zui-row:has( + .aaos-shared-connect ) {
+	padding-block-end: 8px;
+	border-block-end: 0;
+}
+
+.zui-scope .zui-card .aaos-shared-connect {
+	padding: 0 24px 20px;
+	border-block-end: 1px solid var( --zui-divider );
+}
+
+.zui-scope .aaos-shared-connect .zui-subgroup {
+	margin: 0;
+}
+
+.zui-scope .aaos-shared-connect__steps {
+	margin: 12px 0 0;
+}
+
+/* aaos-slideout: as in AI Agent OS PRO. */
+
+.zui-scope .aaos-slideout {
+	position: fixed;
+	inset: 0;
+	z-index: 100040;
+}
+
+.zui-scope .aaos-slideout[hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-slideout__panel {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	display: flex;
+	flex-direction: column;
+	width: 560px;
+	max-width: 100%;
+	background: var( --zui-surface );
+	box-shadow: -8px 0 24px rgba( 15, 23, 42, 0.12 );
+}
+
+.zui-scope .aaos-slideout__title {
+	overflow-wrap: anywhere;
+}
+
+.zui-scope .aaos-slideout__body {
+	min-height: 0;
+	overscroll-behavior: contain;
+}
+
+body:has( .aaos-slideout:not( [hidden] ) ) {
+	overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Agents list → "Add agent": the Free vs PRO popup and its discount code.
+   ZUI's modal, table and coupon chip; only the plugin's extras here. The
+   offer comes first and the table is compact, so it fits without scrolling.
+   -------------------------------------------------------------------------- */
+
+.zui-scope .aaos-upgrade .zui-modal__dialog {
+	max-width: 600px;
+}
+
+.zui-scope .aaos-upgrade .zui-modal__body {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	scrollbar-width: none; /* Still scrolls on short screens; only the bar is hidden. */
+}
+
+.zui-scope .aaos-upgrade .zui-modal__body::-webkit-scrollbar {
+	display: none;
+}
+
+/* The table keeps its full height, so the body scrolls rather than the table inside it. */
+.zui-scope .aaos-upgrade .zui-table-scroll {
+	flex: none;
+	overflow: visible;
+}
+
+.zui-scope .aaos-upgrade p {
+	margin: 0;
+}
+
+/* The offer, in the brand blue. */
+.zui-scope .aaos-upgrade__offer {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 14px 16px;
+	border: 1px dashed var( --zui-primary-200, #c7d2fe );
+	border-radius: 12px;
+	background: var( --zui-primary-50, #eef2ff );
+}
+
+.zui-scope .aaos-upgrade__offer-icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 10px;
+	background: var( --zui-primary, #4f46e5 );
+	color: #fff;
+}
+
+.zui-scope .aaos-upgrade__offer-icon .zui-icon {
+	width: 20px;
+	height: 20px;
+}
+
+.zui-scope .aaos-upgrade__offer-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.zui-scope .aaos-upgrade__offer-label {
+	color: var( --zui-primary, #4f46e5 );
+}
+
+.zui-scope .aaos-upgrade__offer-title {
+	color: var( --zui-text-strong, #0f172a );
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.zui-scope .aaos-upgrade__offer-note {
+	color: var( --zui-text-muted );
+	font-size: 12px;
+}
+
+/* ZUI's coupon chip, flat and blue instead of its yellow gradient. */
+.zui-scope .aaos-upgrade__code {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-color: var( --zui-primary, #4f46e5 );
+	background: #fff;
+	color: var( --zui-primary-700, #4338ca );
+	font-size: 15px;
+	line-height: 1.2;
+	cursor: copy;
+}
+
+.zui-scope .aaos-upgrade__code:hover,
+.zui-scope .aaos-upgrade__code:focus-visible {
+	border-style: solid;
+}
+
+.zui-scope .aaos-upgrade__code .zui-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.zui-scope .aaos-upgrade__copied {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var( --zui-success, #059669 );
+	font-weight: 600;
+}
+
+.zui-scope .aaos-upgrade__copied[hidden],
+.zui-scope .aaos-upgrade__offer-note [hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-upgrade__copied .zui-icon {
+	width: 14px;
+	height: 14px;
+}
+
+/* A compact table. */
+.zui-scope .zui-table.aaos-upgrade__table thead th,
+.zui-scope .zui-table.aaos-upgrade__table tbody td {
+	padding-block: 8px;
+	font-size: 13px;
+}
+
+.zui-scope .aaos-upgrade__table th:not( :first-child ),
+.zui-scope .aaos-upgrade__table td:not( :first-child ) {
+	width: 96px;
+	text-align: center;
+}
+
+.zui-scope .aaos-upgrade__table .is-pro,
+.zui-scope .aaos-upgrade__table tbody tr:hover td.is-pro {
+	background: var( --zui-primary-50 );
+	color: var( --zui-primary-700 );
+	font-weight: 700;
+}
+
+/* The PRO column stays one band of blue: no row hover. */
+.zui-scope .aaos-upgrade__table tbody tr:hover td:not( .is-pro ) {
+	background: transparent;
+}
+
+.zui-scope .aaos-upgrade__yes,
+.zui-scope .aaos-upgrade__no {
+	display: flex;
+	justify-content: center;
+}
+
+.zui-scope .aaos-upgrade__yes {
+	color: var( --zui-success, #059669 );
+}
+
+.zui-scope .aaos-upgrade__no {
+	color: var( --zui-text-faint, #9aa3b2 );
+}
+
+.zui-scope .aaos-upgrade__yes .zui-icon,
+.zui-scope .aaos-upgrade__no .zui-icon {
+	width: 16px;
+	height: 16px;
+}
+
+.zui-scope .aaos-upgrade__actions {
+	margin-inline-start: auto;
+}
+
+.zui-scope .aaos-upgrade .zui-btn {
+	flex: none;
+	white-space: nowrap;
+}
+
+/* ==========================================================================
+   "Upgrade to PRO" banner under the tabs (partials/upgrade-banner.php)
+   ZUI's .zui-pnotice with a brand-blue 20% tile (holding the code) on the left,
+   then the title, the features and the button. Full width, lined up with the
+   cards: 24px above and at both sides, the panel's own 24px padding beneath.
+   Not dismissible.
+   ========================================================================== */
+
+.zui-scope .zui-pnotice.aaos-promo {
+	align-items: stretch;
+	gap: 0;
+	width: auto;
+	max-width: none;
+	margin: 24px 24px 0;
+	padding: 0;
+	overflow: hidden;
+	border-inline-start-width: 1px;
+}
+
+.zui-scope .aaos-promo__tile {
+	display: flex;
+	flex: 0 0 150px;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	padding: 16px 12px;
+	background: var(--zui-primary-600);
+	color: #fff;
+	text-align: center;
+}
+
+.zui-scope .aaos-promo__eyebrow {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	opacity: 0.85;
+}
+
+.zui-scope .aaos-promo__big {
+	font-size: 30px;
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+.zui-scope .aaos-promo__big small {
+	font-size: 15px;
+}
+
+.zui-scope .aaos-promo__sub {
+	font-size: 11px;
+	font-weight: 600;
+	opacity: 0.9;
+}
+
+.zui-scope .aaos-promo__code {
+	display: inline-flex;
+	align-items: center;
+	margin-top: 8px;
+	padding: 5px 8px;
+	border: 1px dashed rgba(255, 255, 255, 0.55);
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.15);
+	color: #fff;
+	font: 600 12px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.zui-scope .aaos-promo__code:hover,
+.zui-scope .aaos-promo__code:focus-visible {
+	background: rgba(255, 255, 255, 0.25);
+}
+
+.zui-scope .aaos-promo__code > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.zui-scope .aaos-promo__code > span[hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-promo__code .zui-icon {
+	width: 13px;
+	height: 13px;
+}
+
+.zui-scope .aaos-promo__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+	min-width: 0;
+	padding: 16px 22px;
+}
+
+/* The Activity Log preview has no lock card above it any more (the banner explains it), so the panel's own 24px padding is the only gap. */
+.zui-scope .aaos-locked-block.aaos-locked-block--bare {
+	margin-top: 0;
+}
+
+.zui-scope .aaos-promo__body[hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-promo__title {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--zui-text-strong, #0f172a);
+}
+
+.zui-scope .aaos-promo__features {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 22px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.zui-scope .aaos-promo__features li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 13px;
+	color: var(--zui-text, #334155);
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-promo__icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 7px;
+	background: var(--zui-primary-50);
+	color: var(--zui-primary-600);
+}
+
+.zui-scope .aaos-promo__icon .zui-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.zui-scope .aaos-promo__btn {
+	flex: none;
+	margin-top: 4px;
+	white-space: nowrap;
+	text-decoration: none;
 }

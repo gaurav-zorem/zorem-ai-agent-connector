@@ -117,7 +117,7 @@ $ai_agent_os_compare = array(
 $ai_agent_os_outcomes = array(
 	array(
 		'side'    => 'before',
-		'eyebrow' => __( 'Zorem AI Agent Connector', 'zorem-ai-agent-connector' ),
+		'eyebrow' => __( 'Zorem Agents OS', 'zorem-ai-agent-connector' ),
 		'title'   => __( 'One agent for every app', 'zorem-ai-agent-connector' ),
 		'icon'    => 'info',
 		'items'   => array(
@@ -129,7 +129,7 @@ $ai_agent_os_outcomes = array(
 	),
 	array(
 		'side'    => 'after',
-		'eyebrow' => __( 'AI Agent OS PRO', 'zorem-ai-agent-connector' ),
+		'eyebrow' => __( 'Agent OS PRO', 'zorem-ai-agent-connector' ),
 		'title'   => __( 'Every agent, every tool, on record', 'zorem-ai-agent-connector' ),
 		'icon'    => 'check-circle',
 		'items'   => array(
@@ -152,7 +152,7 @@ $ai_agent_os_outcomes = array(
 		<div class="aaos-gp-hero__inner">
 			<span class="aaos-gp-hero__eyebrow">
 				<?php \Zorem\UI\icon( 'sparkles' ); ?>
-				<span><?php esc_html_e( 'Upgrade to AI Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+				<span><?php esc_html_e( 'Upgrade to Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
 			</span>
 			<h1 class="aaos-gp-hero__title"><?php esc_html_e( 'Run AI agents across your whole site.', 'zorem-ai-agent-connector' ); ?></h1>
 			<p class="aaos-gp-hero__lead">
@@ -162,7 +162,7 @@ $ai_agent_os_outcomes = array(
 			<div class="aaos-gp-hero__actions">
 				<a class="aaos-gp-btn aaos-gp-btn--primary" href="<?php echo esc_url( $ai_agent_os_upgrade ); ?>" target="_blank" rel="noopener noreferrer">
 					<?php \Zorem\UI\icon( 'zap' ); ?>
-					<span><?php esc_html_e( 'Get AI Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+					<span><?php esc_html_e( 'Get Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
 				</a>
 			</div>
 
@@ -197,7 +197,7 @@ $ai_agent_os_outcomes = array(
 	<?php // 3) Six PRO features. ?>
 	<div class="aaos-gp-section">
 		<div class="aaos-gp-section__head">
-			<span class="aaos-gp-section__eyebrow"><?php esc_html_e( 'Why AI Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+			<span class="aaos-gp-section__eyebrow"><?php esc_html_e( 'Why Agent OS PRO', 'zorem-ai-agent-connector' ); ?></span>
 			<h2 class="aaos-gp-section__title"><?php esc_html_e( 'Six things your agents can do with PRO', 'zorem-ai-agent-connector' ); ?></h2>
 			<p class="aaos-gp-section__sub"><?php esc_html_e( 'Built for sites where AI does real work every day: more agents, more tools, and a record of everything they did.', 'zorem-ai-agent-connector' ); ?></p>
 		</div>
@@ -220,7 +220,7 @@ $ai_agent_os_outcomes = array(
 	<div class="aaos-gp-section">
 		<div class="aaos-gp-section__head">
 			<span class="aaos-gp-section__eyebrow"><?php esc_html_e( 'Compare', 'zorem-ai-agent-connector' ); ?></span>
-			<h2 class="aaos-gp-section__title"><?php esc_html_e( 'Zorem AI Agent Connector and AI Agent OS PRO', 'zorem-ai-agent-connector' ); ?></h2>
+			<h2 class="aaos-gp-section__title"><?php esc_html_e( 'Zorem Agents OS and Agent OS PRO', 'zorem-ai-agent-connector' ); ?></h2>
 		</div>
 
 		<div class="aaos-gp-compare">
@@ -284,7 +284,7 @@ $ai_agent_os_outcomes = array(
 		<div class="aaos-gp-cta__content">
 			<span class="aaos-gp-cta__eyebrow"><?php \Zorem\UI\icon( 'zap' ); ?><?php esc_html_e( 'Ready when you are', 'zorem-ai-agent-connector' ); ?></span>
 			<h2 class="aaos-gp-cta__title"><?php esc_html_e( 'Unlock every agent feature for your site today', 'zorem-ai-agent-connector' ); ?></h2>
-			<p class="aaos-gp-cta__sub"><?php esc_html_e( 'Install AI Agent OS PRO. Your Admin Assistant, its token, MCP address and permissions are already there.', 'zorem-ai-agent-connector' ); ?></p>
+			<p class="aaos-gp-cta__sub"><?php esc_html_e( 'Install Agent OS PRO. Your Admin Assistant, its token, MCP address and permissions are already there.', 'zorem-ai-agent-connector' ); ?></p>
 		</div>
 		<div class="aaos-gp-cta__action">
 			<a class="aaos-gp-btn aaos-gp-btn--primary aaos-gp-btn--xl" href="<?php echo esc_url( $ai_agent_os_upgrade ); ?>" target="_blank" rel="noopener noreferrer">

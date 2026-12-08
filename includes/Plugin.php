@@ -305,6 +305,7 @@ final class Plugin {
 		$c->set( GovernedAbilities::class, static fn (): GovernedAbilities => new GovernedAbilities() );
 		$c->set( Core\SafetyChecks::class, static fn ( Container $c ): Core\SafetyChecks => new Core\SafetyChecks( $c->get( GovernedAbilities::class ) ) );
 		$c->set( GrantAuthority::class, static fn ( Container $c ): GrantAuthority => new GrantAuthority( $c->get( CapMapLoader::class ), $c->get( AbilityInventory::class ) ) );
+		$c->set( \AiAgentOs\Governance\PermissionDrafts::class, static fn ( Container $c ): \AiAgentOs\Governance\PermissionDrafts => new \AiAgentOs\Governance\PermissionDrafts( $c->get( AgentRepository::class ), $c->get( PermissionRepository::class ), $c->get( AbilityInventory::class ), $c->get( GrantAuthority::class ) ) );
 		$c->set( AbilityInventory::class, static fn ( Container $c ): AbilityInventory => new AbilityInventory( $c->get( RiskClassifier::class ), $c->get( CapMapLoader::class ) ) );
 		$c->set( CapabilityBridge::class, static fn ( Container $c ): CapabilityBridge => new CapabilityBridge( $c->get( CapMapLoader::class ) ) );
 		$c->set( PermissionRepository::class, static fn (): PermissionRepository => new PermissionRepository() );

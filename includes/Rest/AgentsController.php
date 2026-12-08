@@ -153,6 +153,34 @@ final class AgentsController extends AbstractAdminController {
 			)
 		);
 
+		/*
+		 * Permission changes the agent asked for over MCP (PermissionDrafts):
+		 * a person saves the ones they tick, or discards them.
+		 */
+		register_rest_route(
+			$this->namespace(),
+			'/agent/permission-draft',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'save_permission_draft' ),
+					'permission_callback' => $permission,
+					'args'                => array(
+						'abilities' => array(
+							'type'     => 'array',
+							'items'    => array( 'type' => 'string' ),
+							'required' => true,
+						),
+					),
+				),
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'discard_permission_draft' ),
+					'permission_callback' => $permission,
+				),
+			)
+		);
+
 		register_rest_route(
 			$this->namespace(),
 			'/agent/revoke-all-permissions',
@@ -162,6 +190,62 @@ final class AgentsController extends AbstractAdminController {
 				'permission_callback' => $permission,
 			)
 		);
+	}
+
+	/**
+	 * Save the ticked changes of the agent's permission draft.
+	 *
+	 * Each change is checked again against the person saving; one they may
+	 * not give stays in the draft for an administrator.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function save_permission_draft( \WP_REST_Request $request ) {
+		$agent = $this->find_agent( $request );
+
+		if ( is_wp_error( $agent ) ) {
+			return $agent;
+		}
+
+		/**
+		 * Permission drafts.
+		 *
+		 * @var \AiAgentOs\Governance\PermissionDrafts $drafts
+		 */
+		$drafts = $this->service( \AiAgentOs\Governance\PermissionDrafts::class );
+		$result = $drafts->save( array_map( 'sanitize_text_field', (array) $request->get_param( 'abilities' ) ), get_current_user_id() );
+
+		return rest_ensure_response(
+			array(
+				'applied' => $result['applied'],
+				'skipped' => $result['skipped'],
+				'waiting' => $drafts->describe(),
+			)
+		);
+	}
+
+	/**
+	 * Discard the agent's permission draft.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function discard_permission_draft( \WP_REST_Request $request ) {
+		$agent = $this->find_agent( $request );
+
+		if ( is_wp_error( $agent ) ) {
+			return $agent;
+		}
+
+		/**
+		 * Permission drafts.
+		 *
+		 * @var \AiAgentOs\Governance\PermissionDrafts $drafts
+		 */
+		$drafts = $this->service( \AiAgentOs\Governance\PermissionDrafts::class );
+
+		return rest_ensure_response( array( 'discarded' => $drafts->discard() ) );
 	}
 
 	/**
