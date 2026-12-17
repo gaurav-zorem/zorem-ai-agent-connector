@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ZoremAgentBrain\V1\Ai\Providers\OpenAi\Contracts;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+use WordPress\AiClient\Providers\Http\Contracts\RequestAuthenticationInterface;
+
+/**
+ * Identifies request authentication that uses an alternate OpenAI API profile.
+ *
+ * Coupling the profile to its authentication object prevents the provider from
+ * inferring an API dialect from a concrete authentication implementation.
+ *
+ * @since 1.3.0
+ */
+interface OpenAiApiProfileAwareAuthenticationInterface extends RequestAuthenticationInterface
+{
+    /**
+     * Gets the API profile associated with this request authentication.
+     *
+     * @since 1.3.0
+     *
+     * @return OpenAiApiProfileInterface The associated API profile.
+     */
+    public function getOpenAiApiProfile(): OpenAiApiProfileInterface;
+}

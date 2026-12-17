@@ -92,7 +92,7 @@ final class Diagnostics {
 			return;
 		}
 
-		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Agent OS: conflicting providers', 'zorem-ai-agent-connector' ) . '</strong></p><ul>';
+		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Agents OS: conflicting providers', 'zorem-ai-agent-connector' ) . '</strong></p><ul>';
 
 		foreach ( $conflicts as $contract => $owners ) {
 			$message = sprintf(

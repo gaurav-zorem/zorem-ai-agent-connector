@@ -26,7 +26,7 @@ if ( ! function_exists( 'ai_agent_os_upgrade_url' ) ) {
 				'utm_campaign' => 'upgrade-to-pro',
 				'utm_content'  => sanitize_key( $content ),
 			),
-			'https://www.zorem.com/product/ai-agent-os/'
+			'https://www.zorem.com/product/agents-os/'
 		);
 	}
 }
@@ -41,6 +41,24 @@ if ( ! function_exists( 'ai_agent_os_pro_badge' ) ) {
 			<span class="zui-pro-feature__badge"><?php esc_html_e( 'PRO', 'zorem-ai-agent-connector' ); ?></span>
 			<span class="zui-pro-feature__lock" aria-hidden="true"><?php \Zorem\UI\icon( 'lock' ); ?></span>
 		</span>
+		<?php
+	}
+}
+
+if ( ! function_exists( 'ai_agent_os_pro_note' ) ) {
+	/**
+	 * One short line beside a button: the PRO badge and what PRO adds, linking to the product page.
+	 *
+	 * @param string $label   What PRO adds, in a few words.
+	 * @param string $content Where it sits, for the link.
+	 */
+	function ai_agent_os_pro_note( string $label, string $content ): void {
+		?>
+		<a class="aaos-pro-note" href="<?php echo esc_url( ai_agent_os_upgrade_url( $content ) ); ?>" target="_blank" rel="noopener noreferrer">
+			<span class="zui-pro-feature__badge"><?php esc_html_e( 'PRO', 'zorem-ai-agent-connector' ); ?></span>
+			<span><?php echo esc_html( $label ); ?></span>
+			<span aria-hidden="true">&rarr;</span>
+		</a>
 		<?php
 	}
 }

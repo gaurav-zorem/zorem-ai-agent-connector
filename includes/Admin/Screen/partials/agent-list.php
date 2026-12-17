@@ -84,11 +84,14 @@ $ai_agent_os_detail_url = add_query_arg(
 						<?php esc_html_e( 'The AI agent that can connect to this store — its permissions, connected apps and access.', 'zorem-ai-agent-connector' ); ?>
 					</p>
 				</div>
-				<?php // More agents are AI Agent OS PRO: the button opens the Free vs PRO popup. ?>
-				<button type="button" class="aaos-btn aaos-btn--primary aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
-					title="<?php esc_attr_e( 'More agents are in Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
-					<span><?php esc_html_e( 'Add agent', 'zorem-ai-agent-connector' ); ?></span>
-				</button>
+				<div class="aaos-pagehead__pro">
+					<?php ai_agent_os_pro_note( __( 'Unlimited agents and skills', 'zorem-ai-agent-connector' ), 'add-agent-note' ); ?>
+					<?php // More agents are Agents OS PRO: the button opens the Free vs PRO popup. ?>
+					<button type="button" class="aaos-btn aaos-btn--primary aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
+						title="<?php esc_attr_e( 'More agents are in Agents OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+						<span><?php esc_html_e( 'Add agent', 'zorem-ai-agent-connector' ); ?></span>
+					</button>
+				</div>
 			</div>
 
 			<div class="aaos-tablecard" data-aaos-agent-list>
@@ -98,7 +101,7 @@ $ai_agent_os_detail_url = add_query_arg(
 						<?php esc_html_e( 'Click the agent’s name to set its permissions and connect an app.', 'zorem-ai-agent-connector' ); ?>
 					</p>
 					<button type="button" class="aaos-btn aaos-btn--ghost aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
-						title="<?php esc_attr_e( 'Exporting agents is in Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+						title="<?php esc_attr_e( 'Exporting agents is in Agents OS PRO.', 'zorem-ai-agent-connector' ); ?>">
 						<?php \Zorem\UI\icon( 'download' ); ?>
 						<span><?php esc_html_e( 'Export all agents', 'zorem-ai-agent-connector' ); ?></span>
 						<span class="zui-pro-feature__badge aaos-pro-action__badge"><?php esc_html_e( 'PRO', 'zorem-ai-agent-connector' ); ?></span>
@@ -110,7 +113,7 @@ $ai_agent_os_detail_url = add_query_arg(
 						<thead>
 							<tr>
 								<th><?php esc_html_e( 'Name', 'zorem-ai-agent-connector' ); ?></th>
-								<th><?php esc_html_e( 'Acts for', 'zorem-ai-agent-connector' ); ?></th>
+								<th><?php esc_html_e( 'Type', 'zorem-ai-agent-connector' ); ?></th>
 								<th><?php esc_html_e( 'Status', 'zorem-ai-agent-connector' ); ?></th>
 								<th><?php esc_html_e( 'Connected apps', 'zorem-ai-agent-connector' ); ?></th>
 								<th><?php esc_html_e( 'Tools granted', 'zorem-ai-agent-connector' ); ?></th>

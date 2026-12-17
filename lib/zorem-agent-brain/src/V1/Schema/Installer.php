@@ -188,6 +188,11 @@ final class Installer {
 
 		self::ensure_fulltext_index();
 
+		// A new site reads every published post until the merchant switches it off; the posts it has are read by WpContentSource::maybe_reconcile().
+		if ( '' === $installed ) {
+			add_option( \ZoremAgentBrain\V1\Sources\WpContentSource::OPTION_ALL_POSTS, 1, '', false );
+		}
+
 		// 1.0.2: uploaded and GitHub documents move out of `manual` into their own section.
 		if ( '' !== $installed && version_compare( $installed, '1.0.2', '<' ) ) {
 			$knowledge = self::table( self::TABLE_KNOWLEDGE );

@@ -82,6 +82,11 @@ final class WpContentSource {
 	public const OPTION_ALL_POSTS = 'zorem_agent_brain_all_posts';
 
 	/**
+	 * Option holding the custom post types the merchant may also pick from.
+	 */
+	public const OPTION_POST_TYPES = 'zorem_agent_brain_post_types';
+
+	/**
 	 * How many posts the standing rule will read.
 	 *
 	 * A bound, and a stated one. A shop with four thousand posts would
@@ -118,9 +123,10 @@ final class WpContentSource {
 	/**
 	 * Post types a merchant may select from.
 	 *
-	 * Pages and posts. Not products — those are read live by the catalogue
-	 * abilities, and a product description duplicated into knowledge would go
-	 * stale the moment somebody edited it.
+	 * Pages and posts, and the custom post types switched on (set_post_types()).
+	 * Not products — those are read live by the catalogue abilities, and a
+	 * product description duplicated into knowledge would go stale the moment
+	 * somebody edited it.
 	 *
 	 * @return array<int, string>
 	 */
@@ -130,7 +136,72 @@ final class WpContentSource {
 		 *
 		 * @param array<int, string> $types Post type names.
 		 */
-		return (array) apply_filters( 'zorem_agent_brain_policy_post_types', array( 'page', 'post' ) );
+		return (array) apply_filters( 'zorem_agent_brain_policy_post_types', array_merge( array( 'page', 'post' ), self::post_types() ) );
+	}
+
+	/**
+	 * The custom post types that can be switched on, name => label.
+	 *
+	 * Public ones only: what is read can be quoted to a shopper.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function available_post_types(): array {
+		$types = wp_list_pluck(
+			get_post_types(
+				array(
+					'public'   => true,
+					'_builtin' => false,
+				),
+				'objects'
+			),
+			'label',
+			'name'
+		);
+
+		unset( $types['product'] );
+
+		return array_map( 'strval', $types );
+	}
+
+	/**
+	 * The custom post types switched on, while they exist.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function post_types(): array {
+		return array_values( array_intersect( array_map( 'strval', (array) get_option( self::OPTION_POST_TYPES, array() ) ), array_keys( self::available_post_types() ) ) );
+	}
+
+	/**
+	 * Choose the custom post types to pick from.
+	 *
+	 * Switching one on reads nothing by itself. Switching one off removes what
+	 * was read from it.
+	 *
+	 * @param array<int, string> $types Post type names.
+	 * @return array<string, mixed> What happened.
+	 */
+	public function set_post_types( array $types ): array {
+		$before = array_map( 'strval', (array) get_option( self::OPTION_POST_TYPES, array() ) );
+		$types  = array_values( array_intersect( array_keys( self::available_post_types() ), array_map( 'strval', $types ) ) );
+		$off    = array_diff( $before, $types );
+
+		update_option( self::OPTION_POST_TYPES, $types, false );
+
+		// One a developer's filter still allows is kept.
+		$off     = array_diff( $off, self::selectable_types() );
+		$removed = array_values( array_filter( $this->selected(), static fn ( int $id ): bool => in_array( get_post_type( $id ), $off, true ) ) );
+
+		if ( array() !== $removed ) {
+			update_option( self::OPTION, array_values( array_diff( $this->selected(), $removed ) ), false );
+			array_map( array( $this, 'forget' ), $removed );
+		}
+
+		return array(
+			'post_types' => $types,
+			'removed'    => $removed,
+		);
 	}
 
 	/**
@@ -250,7 +321,7 @@ final class WpContentSource {
 		}
 
 		if ( ! in_array( $post->post_type, self::selectable_types(), true ) ) {
-			return __( 'Only pages and posts can be used as store policy.', 'zorem-ai-agent-connector' );
+			return __( 'Only pages and posts, and the custom post types you switch on, can be used.', 'zorem-ai-agent-connector' );
 		}
 
 		if ( 'publish' !== $post->post_status ) {
@@ -482,7 +553,8 @@ final class WpContentSource {
 			}
 
 			++$page;
-		} while ( count( (array) $result['items'] ) === self::PURGE_BATCH );
+			$batch_size = count( (array) $result['items'] );
+		} while ( self::PURGE_BATCH === $batch_size );
 
 		$removed = 0;
 
@@ -496,20 +568,24 @@ final class WpContentSource {
 	}
 
 	/**
-	 * Once per site, clear what an earlier opt-out left behind.
+	 * Once per site, make the "every post" rule true.
 	 *
-	 * Only while the rule is off; with it on, every entry is wanted.
+	 * On, as on a new site, the posts already published are read. Off, what an
+	 * earlier opt-out left behind is cleared.
 	 */
 	public function maybe_reconcile(): void {
 		if ( get_option( self::OPTION_RECONCILED ) || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		if ( ! $this->all_posts() ) {
+		// First, so a slow read is never started twice.
+		update_option( self::OPTION_RECONCILED, 1, false );
+
+		if ( $this->all_posts() ) {
+			$this->set_all_posts( true );
+		} else {
 			$this->purge_unselected();
 		}
-
-		update_option( self::OPTION_RECONCILED, 1, false );
 	}
 
 	/**

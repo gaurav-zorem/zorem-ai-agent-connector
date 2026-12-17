@@ -309,7 +309,7 @@ final class AgentsController extends AbstractAdminController {
 			if ( $request->has_param( $site_field ) && ! current_user_can( 'manage_options' ) ) {
 				return $this->error(
 					'ai_agent_os_forbidden',
-					__( 'Only a site administrator can change the destructive switch, personal-data masking, or who the agent acts for.', 'zorem-ai-agent-connector' ),
+					__( 'Only a site administrator can change the destructive switch, personal-data masking, or the agent’s type.', 'zorem-ai-agent-connector' ),
 					rest_authorization_required_code()
 				);
 			}

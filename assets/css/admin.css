@@ -1804,7 +1804,7 @@ body:has(.zui-scope) #wpcontent {
 }
 .zui-scope .aaos-gp-section__sub { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--zui-text-muted); }
 
-/* Six cards: always full rows — 3 × 2, then 2 × 3, then one column. */
+/* Six or nine cards: full rows of three, then two, then one column. */
 .zui-scope .aaos-gp-powers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1100px) {
 	.zui-scope .aaos-gp-powers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1824,6 +1824,8 @@ body:has(.zui-scope) #wpcontent {
 	transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .zui-scope .aaos-gp-power:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -22px rgba(15, 23, 42, 0.18); border-color: #c4b5fd; }
+/* The icon, and the "New" label opposite it. */
+.zui-scope .aaos-gp-power__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .zui-scope .aaos-gp-power__icon {
 	width: 44px;
 	height: 44px;
@@ -2024,8 +2026,19 @@ body:has(.zui-scope) #wpcontent {
 	color: var(--zui-text-muted);
 }
 .zui-scope .aaos-gp-compare__row--head .is-pro small { color: #059669; }
-.zui-scope .aaos-gp-compare__cell { display: flex; justify-content: center; }
-.zui-scope .aaos-gp-compare .is-pro { background: #f8fdf9; }
+.zui-scope .aaos-gp-compare__cell { display: flex; align-items: center; justify-content: center; }
+.zui-scope .aaos-gp-compare__feature .zui-badge { margin-inline: 0 4px; }
+.zui-scope .aaos-gp-compare__group {
+	margin: 0;
+	padding: 10px 20px;
+	border-block-end: 1px solid var(--zui-divider, #f0f1f3);
+	background: var(--zui-primary-50);
+	color: var(--zui-primary-600);
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.5;
+}
+.zui-scope .aaos-gp-compare .is-pro { align-self: stretch; background: #f8fdf9; }
 .zui-scope .aaos-gp-compare__yes,
 .zui-scope .aaos-gp-compare__no {
 	width: 24px;
@@ -2042,6 +2055,8 @@ body:has(.zui-scope) #wpcontent {
 @media (max-width: 720px) {
 	.zui-scope .aaos-gp-compare__row { grid-template-columns: 1fr 70px 70px; }
 	.zui-scope .aaos-gp-compare__row > span { padding: 12px 10px; }
+	.zui-scope .aaos-gp-compare__group { padding-inline: 10px; }
+	.zui-scope .aaos-gp-compare__row--head small { display: none; } /* No room for "Recommended". */
 }
 
 /* --------------------------------------------------------------------------
@@ -2149,6 +2164,40 @@ body:has(.zui-scope) #wpcontent {
 	font-size: 13px;
 	color: var(--zui-text-muted);
 	max-width: 78ch;
+}
+
+/* What PRO adds, beside "Add agent" and "Write a skill". */
+.zui-scope .aaos-pagehead__pro {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.zui-scope .aaos-pagehead__pro .aaos-btn,
+.zui-scope .aaos-pagehead__pro .zui-btn {
+	flex: none;
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-pro-note {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--zui-text);
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-pro-note:hover {
+	color: var(--zui-primary);
+}
+
+@media (max-width: 782px) {
+	.zui-scope .aaos-pagehead__pro {
+		flex-wrap: wrap;
+	}
 }
 
 /* ---- Permissions: the simple form (as in AI Agent OS PRO) ---- */
@@ -3214,6 +3263,20 @@ body:has(.zui-scope) #wpcontent {
 	width: auto;
 }
 
+/* A note under one permission, such as "Not available to AI apps". */
+.zui-scope .aaos-rownote {
+	margin: 8px 0 0;
+	padding: 8px 10px;
+	border-radius: 6px;
+	font-size: 12px;
+	line-height: 1.45;
+}
+
+.zui-scope .aaos-rownote--check {
+	background: #fffbeb;
+	color: #92400e;
+}
+
 .zui-scope .aaos-flag--requested {
 	background: #fff7e6;
 	color: #92400e;
@@ -3725,7 +3788,18 @@ body:has(.zui-scope) #wpcontent {
 
 .zui-scope .aaos-agentstate .zui-tooltip__bubble {
 	white-space: normal;
-	text-align: left;
+	text-align: start;
+	inset-inline: 0 auto;
+	transform: none;
+}
+
+/*
+ * The pill sits at the left edge of its card, so a centred bubble ran under the
+ * WordPress menu. It starts at the pill's edge instead, the arrow near its start.
+ */
+.zui-scope .aaos-agentstate .zui-tooltip__arrow {
+	inset-inline: 24px auto;
+	transform: translateY(-40%) rotate(45deg);
 }
 
 .zui-scope .aaos-pill__app {
@@ -4164,161 +4238,18 @@ body:has( .aaos-slideout:not( [hidden] ) ) {
 	white-space: nowrap;
 }
 
-/* ==========================================================================
-   "Upgrade to PRO" banner under the tabs (partials/upgrade-banner.php)
-   ZUI's .zui-pnotice with a brand-blue 20% tile (holding the code) on the left,
-   then the title, the features and the button. Full width, lined up with the
-   cards: 24px above and at both sides, the panel's own 24px padding beneath.
-   Not dismissible.
-   ========================================================================== */
-
-.zui-scope .zui-pnotice.aaos-promo {
-	align-items: stretch;
-	gap: 0;
-	width: auto;
-	max-width: none;
-	margin: 24px 24px 0;
-	padding: 0;
-	overflow: hidden;
-	border-inline-start-width: 1px;
-}
-
-.zui-scope .aaos-promo__tile {
-	display: flex;
-	flex: 0 0 150px;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 2px;
-	padding: 16px 12px;
-	background: var(--zui-primary-600);
-	color: #fff;
-	text-align: center;
-}
-
-.zui-scope .aaos-promo__eyebrow {
-	font-size: 10px;
-	font-weight: 700;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	opacity: 0.85;
-}
-
-.zui-scope .aaos-promo__big {
-	font-size: 30px;
-	font-weight: 700;
-	line-height: 1.1;
-}
-
-.zui-scope .aaos-promo__big small {
-	font-size: 15px;
-}
-
-.zui-scope .aaos-promo__sub {
-	font-size: 11px;
-	font-weight: 600;
-	opacity: 0.9;
-}
-
-.zui-scope .aaos-promo__code {
-	display: inline-flex;
-	align-items: center;
-	margin-top: 8px;
-	padding: 5px 8px;
-	border: 1px dashed rgba(255, 255, 255, 0.55);
-	border-radius: 6px;
-	background: rgba(255, 255, 255, 0.15);
-	color: #fff;
-	font: 600 12px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
-	letter-spacing: 0.06em;
-	white-space: nowrap;
-	cursor: pointer;
-}
-
-.zui-scope .aaos-promo__code:hover,
-.zui-scope .aaos-promo__code:focus-visible {
-	background: rgba(255, 255, 255, 0.25);
-}
-
-.zui-scope .aaos-promo__code > span {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.zui-scope .aaos-promo__code > span[hidden] {
-	display: none;
-}
-
-.zui-scope .aaos-promo__code .zui-icon {
-	width: 13px;
-	height: 13px;
-}
-
-.zui-scope .aaos-promo__body {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 10px;
-	min-width: 0;
-	padding: 16px 22px;
-}
-
-/* The Activity Log preview has no lock card above it any more (the banner explains it), so the panel's own 24px padding is the only gap. */
+/* The Activity Log preview: the panel's own 24px padding is the only gap above it. */
 .zui-scope .aaos-locked-block.aaos-locked-block--bare {
 	margin-top: 0;
 }
 
-.zui-scope .aaos-promo__body[hidden] {
-	display: none;
+/* Banner from zorem.com under the tabs: same edges and gaps as the cards below it. */
+#wpbody .aaos-app .zorem-notice--inside {
+	margin: 24px 24px 0;
 }
 
-.zui-scope .aaos-promo__title {
-	font-size: 15px;
-	font-weight: 600;
-	color: var(--zui-text-strong, #0f172a);
-}
-
-.zui-scope .aaos-promo__features {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px 22px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.zui-scope .aaos-promo__features li {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin: 0;
-	font-size: 13px;
-	color: var(--zui-text, #334155);
-	white-space: nowrap;
-}
-
-.zui-scope .aaos-promo__icon {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 26px;
-	height: 26px;
-	border-radius: 7px;
-	background: var(--zui-primary-50);
-	color: var(--zui-primary-600);
-}
-
-.zui-scope .aaos-promo__icon .zui-icon {
-	width: 14px;
-	height: 14px;
-}
-
-.zui-scope .aaos-promo__btn {
-	flex: none;
-	margin-top: 4px;
-	white-space: nowrap;
-	text-decoration: none;
+@media ( max-width: 782px ) {
+	#wpbody .aaos-app .zorem-notice--inside {
+		margin: 16px 16px 0;
+	}
 }

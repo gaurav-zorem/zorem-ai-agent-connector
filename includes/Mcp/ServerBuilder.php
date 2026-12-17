@@ -82,6 +82,24 @@ final class ServerBuilder {
 	private SkillResolver $skills;
 
 	/**
+	 * The tool names the server built for this request listed, or null before one was built.
+	 *
+	 * Read by ToolListChanges to tell a connected app when its list changed.
+	 *
+	 * @var array<int, string>|null
+	 */
+	private static ?array $built_tools = null;
+
+	/**
+	 * The tool names this request's server lists, or null when none was built.
+	 *
+	 * @return array<int, string>|null
+	 */
+	public static function built_tools(): ?array {
+		return self::$built_tools;
+	}
+
+	/**
 	 * Constructor.
 	 *
 	 * @param PermissionResolver  $resolver        The permission authority.
@@ -146,6 +164,8 @@ final class ServerBuilder {
 			// The stored code only: building a server answers a request and must not write an address.
 			$stored = $agent instanceof Agent ? (string) $agent->meta( AgentAddress::META, '' ) : '';
 			$own    = AgentAddress::is_code( $stored ) && hash_equals( $stored, $code );
+
+			self::$built_tools = $own ? $tools : array();
 
 			$adapter->create_server(
 				Routes::SERVER_ID . '-agent',

@@ -193,35 +193,44 @@ final class Screen {
 
 		/*
 		 * Published pages for the policy pickers and the checklist, bounded at
-		 * 200 and listed whole: the point of the screen is one view of
-		 * everything, and search filters the rows in the browser. Only what the
-		 * routes would accept is offered — published, no password.
+		 * 200 of each type and listed whole: the point of the screen is one view
+		 * of everything, and search filters the rows in the browser. Only what
+		 * the routes would accept is offered — published, no password. Each type
+		 * has its own bound, so a large custom post type cannot push the pages
+		 * out of the policy pickers.
 		 */
-		$query = new \WP_Query(
-			array(
-				'post_type'      => WpContentSource::selectable_types(),
-				'post_status'    => 'publish',
-				'posts_per_page' => self::PAGE_LIST_LIMIT + 1,
-				'orderby'        => 'title',
-				'order'          => 'ASC',
-				'has_password'   => false,
-				'fields'         => 'ids',
-				'no_found_rows'  => true,
-			)
-		);
-
-		$ids       = array_map( 'intval', $query->posts );
-		$truncated = count( $ids ) > self::PAGE_LIST_LIMIT;
-		$ids       = array_slice( $ids, 0, self::PAGE_LIST_LIMIT );
+		$truncated = false;
 		$available = array();
 
-		foreach ( $ids as $id ) {
-			$available[] = array(
-				'id'    => $id,
-				'title' => html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ),
-				'type'  => (string) get_post_type( $id ),
+		foreach ( WpContentSource::selectable_types() as $type ) {
+			$query = new \WP_Query(
+				array(
+					'post_type'      => $type,
+					'post_status'    => 'publish',
+					'posts_per_page' => self::PAGE_LIST_LIMIT + 1,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+					'has_password'   => false,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
 			);
+
+			$ids       = array_map( 'intval', $query->posts );
+			$truncated = $truncated || count( $ids ) > self::PAGE_LIST_LIMIT;
+			$object    = get_post_type_object( $type );
+
+			foreach ( array_slice( $ids, 0, self::PAGE_LIST_LIMIT ) as $id ) {
+				$available[] = array(
+					'id'    => $id,
+					'title' => html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ),
+					'type'  => $type,
+					'label' => null === $object || $object->_builtin ? $type : (string) $object->labels->singular_name,
+				);
+			}
 		}
+
+		usort( $available, static fn ( array $a, array $b ): int => strnatcasecmp( $a['title'], $b['title'] ) );
 
 		return array(
 			'status'  => ( new KnowledgeController() )->status()->get_data(),
@@ -234,6 +243,8 @@ final class Screen {
 				'available'  => $available,
 				'truncated'  => $truncated,
 				'selected'   => $pages->selected(),
+				'types'      => WpContentSource::available_post_types(),
+				'types_on'   => WpContentSource::post_types(),
 				'all_posts'  => $pages->all_posts(),
 				'post_count' => $pages->published_post_count(),
 				'post_bound' => WpContentSource::MAX_ALL_POSTS,

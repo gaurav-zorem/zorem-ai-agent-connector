@@ -39,6 +39,13 @@ final class AbilityInventory {
 	private CapMapLoader $cap_maps;
 
 	/**
+	 * Which abilities the gate wrapped; null when nothing records it.
+	 *
+	 * @var GovernedAbilities|null
+	 */
+	private ?GovernedAbilities $governed;
+
+	/**
 	 * Per-request cache of the descriptor list.
 	 *
 	 * @var array<string, array<string, mixed>>|null
@@ -48,10 +55,12 @@ final class AbilityInventory {
 	/**
 	 * Constructor.
 	 *
-	 * @param RiskClassifier $risk     Risk classifier.
-	 * @param CapMapLoader   $cap_maps Ability to capability mapping.
+	 * @param RiskClassifier         $risk     Risk classifier.
+	 * @param CapMapLoader           $cap_maps Ability to capability mapping.
+	 * @param GovernedAbilities|null $governed Which abilities the gate wrapped.
 	 */
-	public function __construct( RiskClassifier $risk, CapMapLoader $cap_maps ) {
+	public function __construct( RiskClassifier $risk, CapMapLoader $cap_maps, ?GovernedAbilities $governed = null ) {
+		$this->governed = $governed;
 		$this->risk     = $risk;
 		$this->cap_maps = $cap_maps;
 	}
@@ -238,6 +247,9 @@ final class AbilityInventory {
 				 */
 				'caps_unknown'  => null === $known,
 				'has_input'     => array() !== $ability->get_input_schema(),
+
+				// Never sent to the agent whatever its grant: PermissionResolver refuses an ability the gate did not wrap.
+				'unavailable'   => null !== $this->governed && ! $this->governed->is_governed( (string) $name ),
 			);
 		}
 

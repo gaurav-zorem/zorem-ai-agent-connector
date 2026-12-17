@@ -234,7 +234,7 @@ final class CoreAbilities {
 			),
 			'ai-agent-os-agents'   => array(
 				'label'       => __( 'Agents', 'zorem-ai-agent-connector' ),
-				'description' => __( 'See the site\'s agent and its permissions. Only agents that act for the store administrator.', 'zorem-ai-agent-connector' ),
+				'description' => __( 'See the site\'s agent and its permissions. Only admin agents.', 'zorem-ai-agent-connector' ),
 			),
 		);
 	}

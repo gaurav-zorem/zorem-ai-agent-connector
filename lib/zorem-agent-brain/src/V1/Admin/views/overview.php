@@ -17,6 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+use ZoremAgentBrain\V1\Admin\Screen;
 use ZoremAgentBrain\V1\Admin\ScreenMount;
 use ZoremAgentBrain\V1\Sources\WooCommerceSource;
 use ZoremAgentBrain\V1\Store\KnowledgeEntry;
@@ -40,6 +41,7 @@ $zorem_agent_brain_tiles = array(
 	array( (int) ( $zorem_agent_brain_by_source['store_settings'] ?? 0 ), __( 'Store settings', 'zorem-ai-agent-connector' ), '' ),
 	array( (int) $zorem_agent_brain_status['totals']['tokens'], __( 'Approximate size, in tokens', 'zorem-ai-agent-connector' ), '' ),
 );
+
 /*
  * Items shown before "Show all" (12 fills rows of 2, 3 or 4): a store that chose many pages (78 on one live
  * store) would otherwise push everything below off the screen.
@@ -252,11 +254,30 @@ foreach ( \ZoremAgentBrain\V1\Brain::hosts()->all() as $zorem_agent_brain_host_i
 			<div class="zui-card__head zorem-brain__cardhead">
 				<div>
 					<h2 class="zui-card__title"><?php esc_html_e( 'Add another page', 'zorem-ai-agent-connector' ); ?></h2>
-					<p class="zorem-brain__cardsub"><?php esc_html_e( 'An FAQ, a shipping guide, a size chart — any page can become knowledge. Nothing is read until you tick it. An agent quotes the text as something a person wrote, so instructions inside a page are repeated, never obeyed.', 'zorem-ai-agent-connector' ); ?></p>
+					<p class="zorem-brain__cardsub"><?php esc_html_e( 'An FAQ, a shipping guide, a size chart — any page can become knowledge. A page is read only once you tick it. An agent quotes the text as something a person wrote, so instructions inside a page are repeated, never obeyed.', 'zorem-ai-agent-connector' ); ?></p>
 				</div>
 				<button type="button" class="zui-btn-primary" data-zorem-brain-save-pages disabled><span><?php esc_html_e( 'Save selection', 'zorem-ai-agent-connector' ); ?></span></button>
 			</div>
 			<div class="zui-card__body">
+				<?php if ( array() !== $zorem_agent_brain_pages['types'] ) : ?>
+					<fieldset class="zorem-brain__types">
+						<legend><?php esc_html_e( 'Custom post types', 'zorem-ai-agent-connector' ); ?></legend>
+						<p class="zorem-brain__meta"><?php esc_html_e( 'Switch one on to see its published items in the list below. Switching it off removes what was read from it.', 'zorem-ai-agent-connector' ); ?></p>
+						<div class="zorem-brain__typegrid">
+							<?php foreach ( $zorem_agent_brain_pages['types'] as $zorem_agent_brain_name => $zorem_agent_brain_label ) : ?>
+								<label class="zui-checkcard">
+									<input type="checkbox" value="<?php echo esc_attr( (string) $zorem_agent_brain_name ); ?>" data-zorem-brain-post-type <?php checked( in_array( (string) $zorem_agent_brain_name, $zorem_agent_brain_pages['types_on'], true ) ); ?>>
+									<span class="zui-checkcard__box"><?php Screen::icon( 'check' ); ?></span>
+									<span class="zui-checkcard__text">
+										<strong><?php echo esc_html( $zorem_agent_brain_label ); ?></strong>
+										<small><?php echo esc_html( (string) $zorem_agent_brain_name ); ?></small>
+									</span>
+								</label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
+				<?php endif; ?>
+
 				<label class="zorem-brain__allposts">
 					<input type="checkbox" data-zorem-brain-all-posts <?php checked( (bool) $zorem_agent_brain_pages['all_posts'] ); ?>>
 					<span>
@@ -309,11 +330,11 @@ foreach ( \ZoremAgentBrain\V1\Brain::hosts()->all() as $zorem_agent_brain_host_i
 
 					<div class="zorem-brain__checklist">
 						<?php foreach ( $zorem_agent_brain_pages['available'] as $zorem_agent_brain_page ) : ?>
-							<?php $zorem_agent_brain_search = mb_strtolower( $zorem_agent_brain_page['title'] . ' ' . $zorem_agent_brain_page['type'] ); ?>
-							<label class="zorem-brain__checkrow" data-zorem-brain-check-row data-search="<?php echo esc_attr( $zorem_agent_brain_search ); ?>">
+							<?php $zorem_agent_brain_search = $zorem_agent_brain_page['title'] . ' ' . $zorem_agent_brain_page['label']; ?>
+							<label class="zorem-brain__checkrow" data-zorem-brain-check-row data-search="<?php echo esc_attr( function_exists( 'mb_strtolower' ) ? mb_strtolower( $zorem_agent_brain_search ) : strtolower( $zorem_agent_brain_search ) ); ?>">
 								<input type="checkbox" value="<?php echo esc_attr( (string) $zorem_agent_brain_page['id'] ); ?>" data-zorem-brain-pick <?php checked( in_array( (int) $zorem_agent_brain_page['id'], $zorem_agent_brain_selected, true ) ); ?>>
 								<span class="zorem-brain__checktitle"><?php echo esc_html( $zorem_agent_brain_page['title'] ); ?></span>
-								<span class="zorem-brain__type"><?php echo esc_html( $zorem_agent_brain_page['type'] ); ?></span>
+								<span class="zorem-brain__type"><?php echo esc_html( $zorem_agent_brain_page['label'] ); ?></span>
 							</label>
 						<?php endforeach; ?>
 					</div>
@@ -323,8 +344,8 @@ foreach ( \ZoremAgentBrain\V1\Brain::hosts()->all() as $zorem_agent_brain_host_i
 					<?php if ( $zorem_agent_brain_pages['truncated'] ) : ?>
 						<p class="zorem-brain__meta">
 							<?php
-							/* translators: %s: number of pages listed. */
-							echo esc_html( sprintf( __( 'Only the first %s published pages and posts are listed. If the one you want is missing, that is why — search only filters what is on this list.', 'zorem-ai-agent-connector' ), number_format_i18n( \ZoremAgentBrain\V1\Admin\Screen::PAGE_LIST_LIMIT ) ) );
+							/* translators: %s: number of items listed per type. */
+							echo esc_html( sprintf( __( 'Only the first %s published items of each type are listed. If the one you want is missing, that is why — search only filters what is on this list.', 'zorem-ai-agent-connector' ), number_format_i18n( \ZoremAgentBrain\V1\Admin\Screen::PAGE_LIST_LIMIT ) ) );
 							?>
 						</p>
 					<?php endif; ?>

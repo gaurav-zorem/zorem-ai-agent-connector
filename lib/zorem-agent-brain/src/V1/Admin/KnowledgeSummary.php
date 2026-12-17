@@ -201,7 +201,7 @@ final class KnowledgeSummary {
 			$knows = implode( ', ', $words );
 
 			if ( '' !== $knows ) {
-				$knows = mb_strtoupper( mb_substr( $knows, 0, 1 ) ) . mb_substr( $knows, 1 );
+				$knows = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( mb_substr( $knows, 0, 1 ) ) . mb_substr( $knows, 1 ) : ucfirst( $knows );
 			}
 
 			$summary['plugins'][ $slug ]['knows'] = $knows;

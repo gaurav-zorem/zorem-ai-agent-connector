@@ -36,7 +36,7 @@ final class ListAgents {
 	public static function definition(): array {
 		return array(
 			'label'               => __( 'See all agents', 'zorem-ai-agent-connector' ),
-			'description'         => __( 'Lists the AI agents on this site with their ID, status, whether each acts for the store administrator, and how many permissions it has. This plugin runs one agent. Only for agents that act for the store administrator.', 'zorem-ai-agent-connector' ),
+			'description'         => __( 'Lists the AI agents on this site with their ID, status, whether each is an admin agent, and how many permissions it has. This plugin runs one agent. Only for admin agents.', 'zorem-ai-agent-connector' ),
 			'category'            => 'ai-agent-os-agents',
 			'input_schema'        => Schema::input( array() ),
 			'output_schema'       => array(

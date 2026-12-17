@@ -101,13 +101,8 @@ if ( ! isset( $ai_agent_os_tabs[ $ai_agent_os_active_tab ] ) ) {
 	<?php require __DIR__ . '/header.php'; ?>
 
 	<?php
-	// The Black Friday banner, full width above every tab; shows only while the offer runs.
-	\AiAgentOs\Admin\SeasonalOffer::banner();
-
-	// The "Upgrade to PRO" banner, in the same place, whenever that offer is not running.
-	if ( ! \AiAgentOs\Admin\SeasonalOffer::is_running() ) {
-		require __DIR__ . '/partials/upgrade-banner.php';
-	}
+	// A banner from zorem.com, under the tabs. Prints nothing when there is none.
+	do_action( 'zorem_notices_banner', 'agents-os-free', $ai_agent_os_active_tab ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The shared library's own hook.
 
 	// The Free vs PRO popup that the PRO-only buttons open, on whichever tab they sit.
 	require_once __DIR__ . '/partials/upgrade-popup.php';

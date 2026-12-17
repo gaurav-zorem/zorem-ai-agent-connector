@@ -175,6 +175,9 @@ final class AbilityGate {
 
 		// Last on the registry's start-up, once every ability registered then is built.
 		add_action( 'wp_abilities_api_init', array( $this, 'adopt_deferred' ), PHP_INT_MAX );
+
+		// First, so a rule another plugin adds on this filter still has the last word.
+		add_filter( 'wp_ability_permission_result', array( $this, 'check_declared_capabilities' ), PHP_INT_MIN, 4 );
 	}
 
 	/**
@@ -245,6 +248,96 @@ final class AbilityGate {
 	}
 
 	/**
+	 * The capabilities an ability declares in place of, or beside, a permission callback.
+	 *
+	 * WordPress 7.2 lets an ability list `required_capabilities` and leave its
+	 * permission callback out, and core's own `core/get-site-info`,
+	 * `core/get-environment-info` and `core/settings-get` do. Anything
+	 * WordPress itself would reject (an empty or malformed list) is no
+	 * declaration, so such an ability stays refused.
+	 *
+	 * @param array<string, mixed> $args Ability registration arguments.
+	 * @return array<int, string>
+	 */
+	private static function declared_capabilities( array $args ): array {
+		$declared = $args['required_capabilities'] ?? null;
+
+		// WordPress older than 7.2 ignores the argument, and refuses an ability with no callback.
+		if ( ! is_array( $declared ) || ! method_exists( \WP_Ability::class, 'get_required_capabilities' ) ) {
+			return array();
+		}
+
+		foreach ( $declared as $capability ) {
+			if ( ! is_string( $capability ) || '' === trim( $capability ) ) {
+				return array();
+			}
+		}
+
+		return array_values( $declared );
+	}
+
+	/**
+	 * Build a permission callback that checks declared capabilities, then the ability's own callback.
+	 *
+	 * @param array<int, string> $declared Capabilities the ability declares.
+	 * @param callable|null      $original The ability's own permission callback, if it has one.
+	 */
+	private static function capability_check( array $declared, ?callable $original ): callable {
+		return static function ( $input = null ) use ( $declared, $original ) {
+			foreach ( $declared as $capability ) {
+				if ( ! current_user_can( $capability ) ) { // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- The capability the ability declares.
+					return false;
+				}
+			}
+
+			return null === $original ? true : $original( $input );
+		};
+	}
+
+	/**
+	 * Run the gate's permission check when WordPress stopped at a declared capability.
+	 *
+	 * WordPress checks `required_capabilities` before it calls the permission
+	 * callback. The agent's own account holds none of them, so the check failed
+	 * before this gate's wrapper, which is what decides and lends capabilities
+	 * for the one call, was ever reached. When a declared capability is missing, it
+	 * is run here instead.
+	 *
+	 * Only for an agent's call. The wrapper makes the whole decision: the grant,
+	 * the risk rules, and the declared capabilities, each lent only if it may be.
+	 *
+	 * @param mixed  $permission The result so far.
+	 * @param string $name       Ability name.
+	 * @param mixed  $input      The call's input.
+	 * @param mixed  $ability    The ability.
+	 * @return mixed
+	 */
+	public function check_declared_capabilities( $permission, $name = '', $input = null, $ability = null ) {
+		$name = (string) $name;
+
+		if ( false !== $permission || ! AgentContext::get() instanceof Agent || ! $ability instanceof \WP_Ability ) {
+			return $permission;
+		}
+
+		if ( ! method_exists( $ability, 'get_required_capabilities' ) || array() === $ability->get_required_capabilities() ) {
+			return $permission;
+		}
+
+		if ( ! isset( $this->permission_wrappers[ $name ] ) || ! $this->governed->is_governed( $name ) ) {
+			return $permission;
+		}
+
+		foreach ( $ability->get_required_capabilities() as $capability ) {
+			if ( ! current_user_can( $capability ) ) { // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- The capability the ability declares.
+				return call_user_func( $this->permission_wrappers[ $name ], $input );
+			}
+		}
+
+		// Every capability is held, so the wrapper did run, and the refusal is its own.
+		return $permission;
+	}
+
+	/**
 	 * Wrap an ability's callbacks at registration time.
 	 *
 	 * @param array<string, mixed> $args Ability registration arguments.
@@ -252,6 +345,14 @@ final class AbilityGate {
 	 * @return array<string, mixed>
 	 */
 	public function wrap( array $args, string $name ): array {
+		$declared = self::declared_capabilities( $args );
+		$original = $args['permission_callback'] ?? null;
+
+		// A callback that is set but not callable is left for WordPress to reject.
+		if ( array() !== $declared && ( null === $original || is_callable( $original ) ) ) {
+			$args['permission_callback'] = self::capability_check( $declared, $original );
+		}
+
 		if ( isset( $args['permission_callback'] ) && is_callable( $args['permission_callback'] ) ) {
 			$args['permission_callback']        = $this->wrap_permission( $args['permission_callback'], $name );
 			$this->permission_wrappers[ $name ] = $args['permission_callback'];

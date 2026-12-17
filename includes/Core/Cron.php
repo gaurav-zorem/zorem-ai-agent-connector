@@ -86,7 +86,7 @@ final class Cron {
 	 * Remove the scheduled events, retired ones included. Called on deactivation.
 	 */
 	public static function unschedule(): void {
-		foreach ( array_merge( self::events(), self::RETIRED_EVENTS ) as $event ) {
+		foreach ( array_merge( self::events(), self::RETIRED_EVENTS, array( \AiAgentOs\Tracking\UsageTracking::EVENT ) ) as $event ) {
 			wp_unschedule_hook( $event );
 		}
 	}

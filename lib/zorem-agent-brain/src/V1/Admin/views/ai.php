@@ -32,9 +32,9 @@ foreach ( array_keys( $zorem_agent_brain['providers'] ) as $zorem_agent_brain_pi
 }
 
 $zorem_agent_brain_uses = array(
-	// Support chat was merged into the shopping assistant, which now answers order questions too.
-	array( 'cart', __( 'Shopping assistant', 'zorem-ai-agent-connector' ), __( 'Writes answers to shoppers on your store, about products, delivery, returns and their own orders, instead of only quoting your pages.', 'zorem-ai-agent-connector' ) ),
-	array( 'admin-users', __( 'Store assistant', 'zorem-ai-agent-connector' ), __( 'Answers your staff in wp-admin, from what the Brain knows.', 'zorem-ai-agent-connector' ) ),
+	// Support chat was merged into the visitor assistant, which on a store answers order questions too.
+	array( 'format-chat', __( 'Visitor assistant', 'zorem-ai-agent-connector' ), __( 'Writes answers to visitors on your site, instead of only quoting your pages. On a store it also answers about products and their own orders.', 'zorem-ai-agent-connector' ) ),
+	array( 'admin-users', __( 'Admin assistant', 'zorem-ai-agent-connector' ), __( 'Answers your staff in wp-admin, from what the Brain knows.', 'zorem-ai-agent-connector' ) ),
 );
 ?>
 <section class="zui-section zorem-brain__ai">
@@ -78,20 +78,21 @@ $zorem_agent_brain_uses = array(
 	<?php if ( $zorem_agent_brain_ready && ModelLease::CONSENT_STALE === $zorem_agent_brain['assistants']->state() ) : ?>
 		<div class="zui-note zui-note--warning">
 			<span class="dashicons dashicons-warning"></span>
-			<p><?php esc_html_e( 'You agreed to this key being used for AI drafts. It would now also answer questions from shoppers and staff, which is a different thing to agree to — so the assistants stay off until you confirm the acknowledgement below.', 'zorem-ai-agent-connector' ); ?></p>
+			<p><?php esc_html_e( 'You agreed to this key being used for AI drafts. It would now also answer questions from visitors and staff, which is a different thing to agree to — so the assistants stay off until you confirm the acknowledgement below.', 'zorem-ai-agent-connector' ); ?></p>
 		</div>
 	<?php endif; ?>
 
 	<div class="zorem-brain__aicols">
 
-		<?php /* ---- Connect a provider: three ways, the safest first. ---- */ ?>
-		<div class="zui-card zorem-brain__card">
-			<div class="zui-card__head zorem-brain__cardhead">
+		<?php /* ---- Connect a provider: three ways, the safest first. Folded once a provider is connected. ---- */ ?>
+		<details class="zui-card zorem-brain__card zorem-brain__connect" <?php echo $zorem_agent_brain_ready ? '' : 'open'; ?>>
+			<summary class="zui-card__head zorem-brain__cardhead">
 				<div>
-					<h2 class="zui-card__title"><?php esc_html_e( 'Connect a provider', 'zorem-ai-agent-connector' ); ?></h2>
-					<p class="zorem-brain__cardsub"><?php esc_html_e( 'Choose one of three ways. WordPress also needs the provider’s plugin installed — for example the AI provider plugin for Anthropic.', 'zorem-ai-agent-connector' ); ?></p>
+					<h2 class="zui-card__title"><?php echo $zorem_agent_brain_ready ? esc_html__( 'Change provider or key', 'zorem-ai-agent-connector' ) : esc_html__( 'Connect a provider', 'zorem-ai-agent-connector' ); ?></h2>
+					<p class="zorem-brain__cardsub"><?php esc_html_e( 'Three ways to add a key. The provider’s WordPress plugin is also needed.', 'zorem-ai-agent-connector' ); ?></p>
 				</div>
-			</div>
+				<?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?>
+			</summary>
 			<div class="zui-card__body">
 				<ol class="zorem-brain__ways">
 					<li class="zorem-brain__way">
@@ -137,7 +138,7 @@ $zorem_agent_brain_uses = array(
 						<details class="zorem-brain__fineprint">
 							<summary><?php esc_html_e( 'Read this first: how a stored key is protected', 'zorem-ai-agent-connector' ); ?></summary>
 							<p><?php esc_html_e( "A key stored here is encrypted with a key derived from this site's security keys. That protects it in a stray backup or a database copy. It is not a vault: anything running as WordPress on this site can decrypt it, and so can anyone who has both the database and wp-config.php. If your security keys are changed, the stored key stops working and you will need to enter it again.", 'zorem-ai-agent-connector' ); ?></p>
-							<p><?php esc_html_e( 'When you turn the assistants on, this key answers questions from shoppers and staff. Their messages are sent to your provider, and you pay for that usage.', 'zorem-ai-agent-connector' ); ?></p>
+							<p><?php esc_html_e( 'When you turn the assistants on, this key answers questions from visitors and staff. Their messages are sent to your provider, and you pay for that usage.', 'zorem-ai-agent-connector' ); ?></p>
 						</details>
 
 						<div class="zorem-brain__steps">
@@ -157,7 +158,7 @@ $zorem_agent_brain_uses = array(
 										<form data-zorem-brain-form data-route="provider/consent" data-reload="1" class="zorem-brain__ackform">
 											<label class="zorem-brain__check">
 												<input type="checkbox" name="acknowledge" value="1" required>
-												<span><?php esc_html_e( 'I understand that a key stored in the database is encrypted but not a vault, and that, when the assistants are on, it pays for questions from shoppers and staff.', 'zorem-ai-agent-connector' ); ?></span>
+												<span><?php esc_html_e( 'I understand that a key stored in the database is encrypted but not a vault, and that, when the assistants are on, it pays for questions from visitors and staff.', 'zorem-ai-agent-connector' ); ?></span>
 											</label>
 											<button type="submit" class="zui-btn-secondary"><?php esc_html_e( 'Record acknowledgement', 'zorem-ai-agent-connector' ); ?></button>
 										</form>
@@ -193,7 +194,7 @@ $zorem_agent_brain_uses = array(
 					</li>
 				</ol>
 			</div>
-		</div>
+		</details>
 
 		<div class="zorem-brain__aiside">
 
@@ -203,7 +204,7 @@ $zorem_agent_brain_uses = array(
 				<div class="zui-card__head zorem-brain__cardhead">
 					<div>
 						<h2 class="zui-card__title"><?php esc_html_e( 'Model', 'zorem-ai-agent-connector' ); ?></h2>
-						<p class="zorem-brain__cardsub"><?php esc_html_e( 'Which of your provider\'s models writes the replies. If answers fail with "quota exceeded", pick a model your key has quota for, such as a "Flash" or "Lite" one on a free Google key.', 'zorem-ai-agent-connector' ); ?></p>
+						<p class="zorem-brain__cardsub"><?php esc_html_e( 'Which model writes the replies. On "quota exceeded", pick a "Flash" or "Lite" one.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
 				</div>
 				<div class="zui-card__body">
@@ -223,7 +224,7 @@ $zorem_agent_brain_uses = array(
 								</select>
 								<span class="zui-select-chevron"><?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?></span>
 							</div>
-							<button type="submit" class="zui-btn-primary"><span><?php esc_html_e( 'Save model', 'zorem-ai-agent-connector' ); ?></span></button>
+							<button type="submit" class="zui-btn-primary"><span><?php esc_html_e( 'Save', 'zorem-ai-agent-connector' ); ?></span></button>
 						</form>
 						<p class="zorem-brain__meta">
 							<?php
@@ -245,7 +246,7 @@ $zorem_agent_brain_uses = array(
 				<div class="zui-card__head zorem-brain__cardhead">
 					<div>
 						<h2 class="zui-card__title"><?php esc_html_e( 'What the key is used for', 'zorem-ai-agent-connector' ); ?></h2>
-						<p class="zorem-brain__cardsub"><?php esc_html_e( 'Messages go to your provider, and you pay them for that usage. Agents that connect over MCP — Claude, ChatGPT — bring their own AI and never use this key.', 'zorem-ai-agent-connector' ); ?></p>
+						<p class="zorem-brain__cardsub"><?php esc_html_e( 'You pay your provider for these. Agents connecting over MCP never use this key.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
 				</div>
 				<div class="zui-card__body">

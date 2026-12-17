@@ -42,7 +42,7 @@ final class GetAgentPermissions {
 	public static function definition(): array {
 		return array(
 			'label'               => __( 'See an agent’s permissions', 'zorem-ai-agent-connector' ),
-			'description'         => __( 'Shows what one agent may do: each tool with its level, "view_only" (it may read) or "full" (it may also change things). Tools that are off are left out unless include_off is true. Only for agents that act for the store administrator.', 'zorem-ai-agent-connector' ),
+			'description'         => __( 'Shows what one agent may do: each tool with its level, "view_only" (it may read) or "full" (it may also change things). Tools that are off are left out unless include_off is true. Only for admin agents.', 'zorem-ai-agent-connector' ),
 			'category'            => 'ai-agent-os-agents',
 			'input_schema'        => Schema::input(
 				array(

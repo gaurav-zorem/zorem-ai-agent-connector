@@ -496,19 +496,6 @@
 			}
 		} );
 
-		// The upgrade banner talks about the open tab's feature where it has a version for it, about PRO in general elsewhere.
-		$( document ).on( 'zui:tab', function ( event ) {
-			const tab = event.originalEvent && event.originalEvent.detail ? event.originalEvent.detail.tab : null;
-			const shown = tab && $( '[data-aaos-promo="' + tab + '"]' ).length ? tab : 'general';
-
-			$( '[data-aaos-promo]' ).each( function () {
-				this.hidden = this.getAttribute( 'data-aaos-promo' ) !== shown;
-			} );
-
-			// The Go PRO tab is the upgrade page itself, so the banner steps aside there.
-			$( '.aaos-promo' ).prop( 'hidden', 'go-pro' === tab );
-		} );
-
 		$( document ).on( 'zui:tab', function ( event ) {
 			const tab =
 				event.originalEvent && event.originalEvent.detail

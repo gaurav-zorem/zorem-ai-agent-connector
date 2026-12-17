@@ -119,22 +119,38 @@ final class Activator {
 	}
 
 	/**
+	 * Load the bundled shared libraries (Agent Runtime Bridge, Website Brain).
+	 *
+	 * Each normally loads on `plugins_loaded` priority 1, but WordPress
+	 * includes a plugin's file *after* that action when it activates or
+	 * deactivates it. With no other Agent OS plugin active the libraries are
+	 * then announced but never loaded, and the first bridge class used (the
+	 * `AgentRef` constants behind `Agent::ACTS_FOR_*`) fataled activation
+	 * after the tables were already created. Safe to call more than once.
+	 */
+	public static function load_libraries(): void {
+		if ( function_exists( 'zorem_agent_bridge_load' ) ) {
+			zorem_agent_bridge_load();
+		}
+
+		if ( function_exists( 'zorem_agent_brain_load' ) ) {
+			zorem_agent_brain_load();
+		}
+	}
+
+	/**
 	 * Set up the current site.
 	 */
 	public static function activate_site(): void {
+		self::load_libraries();
+
 		Capabilities::grant();
 		Installer::install();
 
 		/*
-		 * The shared Website Brain store. Activation runs after plugins_loaded,
-		 * often with no other Agent OS plugin active, so the kit may not be
-		 * loaded yet: load the best bundled copy now. Creating the store here,
-		 * not on first use, means a second plugin activated later always finds it.
+		 * The shared Website Brain store. Creating it here, not on first use,
+		 * means a second plugin activated later always finds it.
 		 */
-		if ( function_exists( 'zorem_agent_brain_load' ) ) {
-			zorem_agent_brain_load();
-		}
-
 		if ( class_exists( \ZoremAgentBrain\V1\Brain::class ) && ! Coexistence::legacy_is_active() ) {
 			\ZoremAgentBrain\V1\Brain::activate_host( 'ai-agent-os', AI_AGENT_OS_VERSION, AI_AGENT_OS_BASENAME );
 		}

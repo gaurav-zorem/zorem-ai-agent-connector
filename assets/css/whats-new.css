@@ -1,0 +1,39 @@
+/*
+ * "What is new" admin notice (includes/Admin/WhatsNewNotice.php).
+ *
+ * Built on ZUI's plugin-notice (`.zui-pnotice`), which renders outside
+ * `.zui-scope`. These rules add only full width and the list.
+ */
+
+/*
+ * Full width, lined up with WordPress's own notices. `clear` drops it below the
+ * floated "Screen Options / Help" tabs, which otherwise squeeze it beside them.
+ */
+.zui-pnotice.aaos-whatsnew {
+	clear: both;
+	width: auto;
+	max-width: none;
+	margin: 16px 20px 4px 2px;
+}
+
+.zui-pnotice.aaos-whatsnew .aaos-whatsnew__list {
+	margin: 6px 0 0;
+	padding: 0 0 0 18px;
+	list-style: disc;
+	color: #475569;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.zui-pnotice.aaos-whatsnew .aaos-whatsnew__list li {
+	margin: 0;
+}
+
+.zui-pnotice.aaos-whatsnew .aaos-whatsnew__pro {
+	margin: 8px 0 0;
+}
+
+.zui-pnotice.aaos-whatsnew .zui-pnotice__btn {
+	flex: none;
+	white-space: nowrap;
+}

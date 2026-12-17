@@ -29,8 +29,8 @@ $ai_agent_os_samples = array(
 	array( '', 'changed', 'edit', __( '“Reply to the comment on Welcome”', 'zorem-ai-agent-connector' ), '16:20', 'Claude', __( 'Changed', 'zorem-ai-agent-connector' ) ),
 );
 ?>
-<?php // The upgrade banner above the tabs explains the Activity Log; this is only a preview of it. ?>
 <div class="aaos-locked-block aaos-locked-block--bare">
+	<?php ai_agent_os_pro_note( __( 'Sample of PRO’s Activity Log', 'zorem-ai-agent-connector' ), 'activity-note' ); ?>
 	<div class="zui-lock-section__preview aaos-locked-preview aaos-alog" aria-hidden="true" inert>
 
 		<div class="aaos-alog__tiles">

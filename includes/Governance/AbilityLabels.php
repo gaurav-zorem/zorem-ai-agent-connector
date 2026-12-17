@@ -91,4 +91,86 @@ final class AbilityLabels {
 	public static function category( string $slug, string $fallback ): string {
 		return self::categories()[ $slug ] ?? $fallback;
 	}
+
+	/**
+	 * Longest description the Permissions screen shows, in characters.
+	 */
+	private const DESCRIPTION_LENGTH = 100;
+
+	/**
+	 * Ability name => short description, for abilities whose own is written as
+	 * instructions for the AI (Elementor's run to several pages).
+	 *
+	 * @return array<string, string>
+	 */
+	private static function descriptions(): array {
+		return array(
+			'elementor/agent-ready-scan'            => __( 'Checks how ready the site is for AI agents.', 'zorem-ai-agent-connector' ),
+			'elementor/build-composition'           => __( 'Builds new sections and layouts on a page.', 'zorem-ai-agent-connector' ),
+			'elementor/clear-cache'                 => __( 'Clears Elementor’s cached files.', 'zorem-ai-agent-connector' ),
+			'elementor/create-page'                 => __( 'Creates a new draft page or post for Elementor.', 'zorem-ai-agent-connector' ),
+			'elementor/create-preview-link'         => __( 'Creates a temporary link to preview a page before it is published.', 'zorem-ai-agent-connector' ),
+			'elementor/enable-agent-ready'          => __( 'Turns on Elementor’s Agent Ready feature.', 'zorem-ai-agent-connector' ),
+			'elementor/find-icons'                  => __( 'Finds icons to use on a page.', 'zorem-ai-agent-connector' ),
+			'elementor/get-default-styles'          => __( 'Shows the site’s default styles, such as headings and links.', 'zorem-ai-agent-connector' ),
+			'elementor/get-license-status'          => __( 'Shows the Elementor Pro license and plan.', 'zorem-ai-agent-connector' ),
+			'elementor/get-page-structure'          => __( 'Shows the elements on a page.', 'zorem-ai-agent-connector' ),
+			'elementor/get-system-info'             => __( 'Shows Elementor’s system report.', 'zorem-ai-agent-connector' ),
+			'elementor/get-widget-schema'           => __( 'Shows the settings a widget has.', 'zorem-ai-agent-connector' ),
+			'elementor/get-widget-schemas'          => __( 'Shows the settings widgets have.', 'zorem-ai-agent-connector' ),
+			'elementor/list-assets'                 => __( 'Lists images in the media library.', 'zorem-ai-agent-connector' ),
+			'elementor/list-components'             => __( 'Lists the site’s reusable components.', 'zorem-ai-agent-connector' ),
+			'elementor/list-experiments'            => __( 'Lists Elementor’s experiments and features.', 'zorem-ai-agent-connector' ),
+			'elementor/list-posts'                  => __( 'Lists posts, pages and products.', 'zorem-ai-agent-connector' ),
+			'elementor/list-resources'              => __( 'Lists Elementor’s reference material for AI apps.', 'zorem-ai-agent-connector' ),
+			'elementor/list-widget-schemas'         => __( 'Lists the widgets an AI app can use.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-classes'              => __( 'Adds, changes or deletes shared styles.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-component'            => __( 'Creates and changes reusable components.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-default-styles'       => __( 'Changes the site’s default styles, such as headings and links.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-elements'             => __( 'Edits the elements already on a page.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-experiments'          => __( 'Turns Elementor’s experiments and features on or off.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-form-submissions'     => __( 'Manages entries sent through Elementor forms.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-global-variable'      => __( 'Adds, changes or deletes shared colors, fonts and sizes.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-revisions'            => __( 'Undoes changes AI apps made to a page.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-site-parts'           => __( 'Manages site parts, such as the header and footer.', 'zorem-ai-agent-connector' ),
+			'elementor/manage-woocommerce-settings' => __( 'Shows or sets the store’s pages, such as cart and checkout.', 'zorem-ai-agent-connector' ),
+			'elementor/publish-document'            => __( 'Publishes a page so visitors can see it.', 'zorem-ai-agent-connector' ),
+			'elementor/read-resource'               => __( 'Opens Elementor’s reference material for AI apps.', 'zorem-ai-agent-connector' ),
+			'elementor/reorder-classes'             => __( 'Changes which shared style wins when two conflict.', 'zorem-ai-agent-connector' ),
+			'elementor/request-media-upload'        => __( 'Lets an AI app upload images to the media library.', 'zorem-ai-agent-connector' ),
+			'elementor/update-page-settings'        => __( 'Changes a page’s settings, such as its layout and title.', 'zorem-ai-agent-connector' ),
+			'elementor/upload-media'                => __( 'Adds images to the media library from web links.', 'zorem-ai-agent-connector' ),
+		);
+	}
+
+	/**
+	 * The short description to show people for an ability.
+	 *
+	 * From this list, or the first sentence of the registered description
+	 * without its headings and asides. The AI still gets the full text.
+	 *
+	 * @param string $name     Ability name.
+	 * @param string $fallback The registered description.
+	 */
+	public static function description( string $name, string $fallback ): string {
+		$known = self::descriptions()[ $name ] ?? null;
+
+		if ( null !== $known ) {
+			return $known;
+		}
+
+		$text = (string) preg_replace( '/^\s*#.*$/m', '', wp_strip_all_tags( $fallback ) );
+		$text = (string) preg_replace( '/\s*\([^()]*\)/', '', str_replace( '`', '', $text ) );
+		$text = trim( (string) preg_replace( '/\s+/', ' ', $text ) );
+		$text = (string) ( preg_split( '/(?<=[.!?])\s+(?=\p{Lu})/u', $text, 2 )[0] ?? '' );
+
+		if ( mb_strlen( $text ) <= self::DESCRIPTION_LENGTH ) {
+			return $text;
+		}
+
+		// Cut between words, never inside one.
+		$cut = mb_substr( $text, 0, self::DESCRIPTION_LENGTH );
+
+		return rtrim( (string) preg_replace( '/\s+\S*$/u', '', $cut ), ' ,;:–—' ) . '…';
+	}
 }

@@ -84,7 +84,7 @@ $ai_agent_os_tally = __( '%1$d of %2$d on', 'zorem-ai-agent-connector' );
 			// Profiles are AI Agent OS PRO: a locked control, linking to the upgrade.
 			?>
 			<a class="aaos-apply-profile aaos-locked-control" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'profiles' ) ); ?>" target="_blank" rel="noopener noreferrer"
-				title="<?php esc_attr_e( 'Ready-made profiles (Store Admin Agent, Support Agent and more) are in Agent OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+				title="<?php esc_attr_e( 'Ready-made profiles (Store Admin Agent, Support Agent and more) are in Agents OS PRO.', 'zorem-ai-agent-connector' ); ?>">
 				<span class="zui-select aaos-locked-control__select"><?php esc_html_e( 'Add a profile’s permissions…', 'zorem-ai-agent-connector' ); ?></span>
 				<?php ai_agent_os_pro_badge(); ?>
 			</a>
@@ -288,7 +288,13 @@ $ai_agent_os_tally = __( '%1$d of %2$d on', 'zorem-ai-agent-connector' );
 
 
 								<?php if ( ! empty( $ai_agent_os_ability['description'] ) ) : ?>
-									<p class="aaos-mtable__desc"><?php echo esc_html( (string) $ai_agent_os_ability['description'] ); ?></p>
+									<p class="aaos-mtable__desc"><?php echo esc_html( \AiAgentOs\Governance\AbilityLabels::description( $ai_agent_os_name, (string) $ai_agent_os_ability['description'] ) ); ?></p>
+								<?php endif; ?>
+
+								<?php if ( ! empty( $ai_agent_os_ability['unavailable'] ) ) : ?>
+									<p class="aaos-rownote aaos-rownote--check">
+										<?php esc_html_e( 'Not available to AI apps, even when it is on: the plugin that adds this tool registered it in a way that cannot be checked safely.', 'zorem-ai-agent-connector' ); ?>
+									</p>
 								<?php endif; ?>
 							</td>
 

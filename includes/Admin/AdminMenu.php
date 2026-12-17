@@ -57,6 +57,7 @@ final class AdminMenu {
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_select_menu' ) );
 	}
 
 	/**
@@ -86,6 +87,24 @@ final class AdminMenu {
 
 		// The first submenu item copies the top-level title, count and all; named here without it, with no callback so the screen renders once.
 		add_submenu_page( self::MENU_SLUG, AI_AGENT_OS_NAME, $label, Capabilities::MANAGE, self::MENU_SLUG, '' );
+	}
+
+	/**
+	 * On this screen and the Website Brain's page: every zui-select opens a
+	 * ZUI-styled list instead of the browser's own (assets/js/select-menu.js).
+	 *
+	 * @param string $hook_suffix Current admin page.
+	 */
+	public function enqueue_select_menu( string $hook_suffix ): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only tells which screen this is.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+
+		if ( $hook_suffix !== $this->hook_suffix && 'zorem-agent-brain' !== $page ) {
+			return;
+		}
+
+		wp_enqueue_style( 'ai-agent-os-select-menu', AI_AGENT_OS_URL . 'assets/css/select-menu.css', array( 'zui' ), $this->asset_version( 'assets/css/select-menu.css' ) );
+		wp_enqueue_script( 'ai-agent-os-select-menu', AI_AGENT_OS_URL . 'assets/js/select-menu.js', array(), $this->asset_version( 'assets/js/select-menu.js' ), true );
 	}
 
 	/**
@@ -182,6 +201,7 @@ final class AdminMenu {
 				'permissionsSaved' => __( 'Saved. This agent may now use %d abilities.', 'zorem-ai-agent-connector' ),
 				'permissionSaved'  => __( 'Saved. This agent may now use 1 ability.', 'zorem-ai-agent-connector' ),
 				'permissionsNone'  => __( 'Saved. This agent may not use any abilities.', 'zorem-ai-agent-connector' ),
+				'permissionsApps'  => __( 'Connected apps are told the next time they use this site. If an app still shows the old list, refresh its connector or start a new chat.', 'zorem-ai-agent-connector' ),
 				/* translators: 1: granted count, 2: total abilities in the section. */
 				'grantedOf'        => __( '%1$d of %2$d granted', 'zorem-ai-agent-connector' ),
 				/* translators: %s: number of granted abilities. */

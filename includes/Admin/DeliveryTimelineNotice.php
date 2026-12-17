@@ -107,7 +107,8 @@ final class DeliveryTimelineNotice {
 			return false;
 		}
 
-		return '' !== self::action();
+		// One notice of ours at a time: what is new goes first.
+		return ! WhatsNewNotice::due() && '' !== self::action();
 	}
 
 	/**

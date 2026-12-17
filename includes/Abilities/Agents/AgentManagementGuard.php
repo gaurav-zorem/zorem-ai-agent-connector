@@ -62,7 +62,7 @@ final class AgentManagementGuard {
 			? null
 			: new \WP_Error(
 				'ai_agent_os_agents_admin_only',
-				__( 'Only an agent that acts for the store administrator may see the agents.', 'zorem-ai-agent-connector' ),
+				__( 'Only an admin agent may see the agents.', 'zorem-ai-agent-connector' ),
 				array( 'status' => 403 )
 			);
 	}

@@ -162,7 +162,7 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 		<?php endif; ?>
 	</p>
 
-	<?php // "Add agent" and "Export all agents" (AI Agent OS PRO) are on the agents list, as in PRO. ?>
+	<?php // "Add agent" and "Export all agents" (Agents OS PRO) are on the agents list, as in PRO. ?>
 </div>
 
 <div class="zui-layout" data-aaos-agent>

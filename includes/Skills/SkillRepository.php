@@ -466,7 +466,7 @@ final class SkillRepository {
 			'ai_agent_os_skill_limit',
 			sprintf(
 				/* translators: %d: most skills allowed. */
-				_n( 'Zorem Agents OS keeps %d skill. Edit or delete it, or upgrade to Agent OS PRO for unlimited skills.', 'Zorem Agents OS keeps %d skills. Edit or delete one, or upgrade to Agent OS PRO for unlimited skills.', self::LIMIT, 'zorem-ai-agent-connector' ),
+				_n( 'Zorem Agents OS keeps %d skill. Edit or delete it, or upgrade to Agents OS PRO for unlimited skills.', 'Zorem Agents OS keeps %d skills. Edit or delete one, or upgrade to Agents OS PRO for unlimited skills.', self::LIMIT, 'zorem-ai-agent-connector' ),
 				self::LIMIT
 			),
 			array( 'status' => 400 )

@@ -782,6 +782,7 @@ final class KnowledgeRepository {
 		 * legacy version rebuilt the whole meta array from this query's
 		 * results, which is the lost-update shape merge_meta() exists to avoid.
 		 */
+
 		/*
 		 * Superseded entries too: they belong to the plugin like the rest, and
 		 * leaving them out made plugin_stale_summary() count entries this pass

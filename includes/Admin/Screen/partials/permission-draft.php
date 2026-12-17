@@ -32,20 +32,20 @@ $ai_agent_os_level_words = array(
 $ai_agent_os_requesters = array_values( array_unique( array_filter( array_map( static fn ( array $r ): string => (string) $r['requested_by'], $ai_agent_os_draft_rows ) ) ) );
 $ai_agent_os_latest     = max( array_map( static fn ( array $r ): int => (int) $r['requested_at'], $ai_agent_os_draft_rows ) );
 $ai_agent_os_count      = count( $ai_agent_os_draft_rows );
+
+// One title per number of changes left, so the script can update it as they are saved.
+$ai_agent_os_titles = array_map(
+	static fn ( int $n ): string => sprintf(
+		/* translators: %d: number of permission changes. */
+		_n( '%d permission change is waiting for your review', '%d permission changes are waiting for your review', $n, 'zorem-ai-agent-connector' ),
+		$n
+	),
+	range( 1, $ai_agent_os_count )
+);
 ?>
-<div class="zui-card aaos-pdraft" data-aaos-pdraft data-aaos-agent-id="<?php echo esc_attr( (string) $ai_agent_os_agent->get_id() ); ?>">
+<div class="zui-card aaos-pdraft" data-aaos-pdraft data-aaos-pdraft-titles="<?php echo esc_attr( (string) wp_json_encode( $ai_agent_os_titles ) ); ?>" data-aaos-agent-id="<?php echo esc_attr( (string) $ai_agent_os_agent->get_id() ); ?>">
 	<div class="aaos-pdraft__head">
-		<p class="aaos-pdraft__title">
-			<?php
-			echo esc_html(
-				sprintf(
-					/* translators: %d: number of permission changes. */
-					_n( '%d permission change is waiting for your review', '%d permission changes are waiting for your review', $ai_agent_os_count, 'zorem-ai-agent-connector' ),
-					$ai_agent_os_count
-				)
-			);
-			?>
-		</p>
+		<p class="aaos-pdraft__title"><?php echo esc_html( end( $ai_agent_os_titles ) ); ?></p>
 		<p class="aaos-pdraft__sub">
 			<?php
 			echo esc_html(

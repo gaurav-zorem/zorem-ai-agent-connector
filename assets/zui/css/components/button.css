@@ -116,7 +116,7 @@
 	cursor: not-allowed;
 }
 
-/* ---- Danger (destructive — Turn off 2FA) ---- */
+/* ---- Danger (destructive — Turn off 2FA / Deactivate License) ---- */
 
 .zui-scope .zui-btn-danger {
 	display: inline-flex;

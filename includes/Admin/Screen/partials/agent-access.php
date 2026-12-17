@@ -16,6 +16,9 @@ $ai_agent_os_expires = (string) ( $ai_agent_os_agent->get_expires_at() ?? '' );
 if ( '' !== $ai_agent_os_expires ) {
 	$ai_agent_os_expires = substr( $ai_agent_os_expires, 0, 10 );
 }
+
+// A regular agent is stored as public or partner, which work the same: it keeps the one it has.
+$ai_agent_os_regular = \AiAgentOs\Agents\Agent::ACTS_FOR_ADMIN === $ai_agent_os_agent->get_acts_for() ? \AiAgentOs\Agents\Agent::ACTS_FOR_PUBLIC : $ai_agent_os_agent->get_acts_for();
 ?>
 <?php
 // A regular agent is stored as public or partner, which work the same: it keeps the one it has.

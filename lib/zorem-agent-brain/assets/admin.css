@@ -366,6 +366,37 @@
 }
 
 /* Add another page. */
+.zui-scope .zorem-brain__types {
+	min-width: 0;
+	margin: 0 0 16px;
+	padding: 0;
+	border: 0;
+}
+
+.zui-scope .zorem-brain__types legend {
+	padding: 0;
+	font-weight: 600;
+}
+
+.zui-scope .zorem-brain__types .zorem-brain__meta {
+	margin: 2px 0 10px;
+}
+
+.zui-scope .zorem-brain__typegrid {
+	display: grid;
+	grid-template-columns: repeat( auto-fill, minmax( 200px, 1fr ) );
+	gap: 10px;
+}
+
+.zui-scope .zorem-brain__typegrid .zui-checkcard {
+	position: relative;
+}
+
+.zui-scope .zorem-brain__typegrid input:focus-visible + .zui-checkcard__box {
+	outline: 2px solid var(--zui-primary);
+	outline-offset: 2px;
+}
+
 .zui-scope .zorem-brain__allposts {
 	display: flex;
 	gap: 10px;
@@ -1074,6 +1105,37 @@
 	cursor: not-allowed;
 }
 
+/* Connect a provider: a card that folds once a provider is connected. */
+.zui-scope .zorem-brain__connect > summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	cursor: pointer;
+	list-style: none;
+	padding-block-end: 24px;
+}
+
+.zui-scope .zorem-brain__connect > summary::-webkit-details-marker {
+	display: none;
+}
+
+.zui-scope .zorem-brain__connect > summary .zui-icon {
+	flex: 0 0 auto;
+	width: 18px;
+	height: 18px;
+	color: var(--zui-text-muted, #64748b);
+	transition: transform 150ms ease-out;
+}
+
+.zui-scope .zorem-brain__connect[open] > summary {
+	padding-block-end: 0;
+}
+
+.zui-scope .zorem-brain__connect[open] > summary .zui-icon {
+	transform: rotate( 180deg );
+}
+
 /* Model card: the dropdown takes the room, Save sits beside it. */
 .zui-scope .zorem-brain__modelform {
 	display: flex;
@@ -1086,6 +1148,11 @@
 .zui-scope .zorem-brain__modelform .zui-select-wrap {
 	flex: 1 1 200px;
 	max-width: none;
+}
+
+.zui-scope .zorem-brain__modelform .zui-btn-primary {
+	flex: 0 0 auto;
+	white-space: nowrap;
 }
 
 /* In your own words, as a card of its own (1.3.3): a grid of short previews, the rest behind "Show all". */

@@ -64,7 +64,8 @@ $ai_agent_os_sk_agents_url = add_query_arg(
 				</div>
 			</div>
 			<?php if ( $ai_agent_os_sk_can_edit ) : ?>
-				<div class="zui-section-header__actions">
+				<div class="zui-section-header__actions aaos-pagehead__pro">
+					<?php ai_agent_os_pro_note( __( 'Unlimited skills', 'zorem-ai-agent-connector' ), 'write-skill-note' ); ?>
 					<?php if ( $ai_agent_os_sk_can_add ) : ?>
 						<button type="button" class="zui-btn zui-btn-primary" data-aaos-skill-new>
 							<?php \Zorem\UI\icon( 'plus' ); ?>

@@ -161,6 +161,8 @@ final class Plugin {
 		$this->container->get( Mcp\BatchRefusal::class )->register();
 		// Tool schemas in tools/list sent as valid JSON Schema ({} rather than []), which ChatGPT requires.
 		$this->container->get( Mcp\ToolSchemaNormalizer::class )->register();
+		// A session whose tools changed is told so (listChanged), with its next reply.
+		$this->container->get( Mcp\ToolListChanges::class )->register();
 		// The agent's MCP address, given to it when it is set up.
 		$this->container->get( Mcp\AgentAddress::class )->register();
 		$this->container->get( McpBootstrap::class )->register();
@@ -170,6 +172,9 @@ final class Plugin {
 		$this->container->get( OAuth\DiscoveryServer::class )->register();
 		$this->container->get( OAuth\OAuthController::class )->register();
 		$this->container->get( Cron::class )->register();
+
+		// Asks once for permission to share basic site details with Zorem; sends nothing without it.
+		( new Tracking\UsageTracking( $this->container->get( Settings::class ), $this->container->get( AgentRepository::class ) ) )->register();
 
 		// The legacy plugin's public functions, now that it is known not to be active.
 		LegacyApi::load();
@@ -198,11 +203,11 @@ final class Plugin {
 			// The Website Brain screens: under this menu, or once under AI Agent OS's when both run (D-10).
 			\ZoremAgentBrain\V1\Brain::screens()->mount( 'ai-agent-os', AdminMenu::MENU_SLUG, AI_AGENT_OS_PATH . 'assets/zui/', AI_AGENT_OS_URL . 'assets/zui/' );
 
-			// The Black Friday offer: hooks itself only between its start and end dates.
-			$this->container->get( Admin\SeasonalOffer::class )->register();
-
 			// Zorem Delivery Timeline (free on WordPress.org): a notice on every admin screen but this plugin's own.
 			( new Admin\DeliveryTimelineNotice() )->register();
+
+			// What is new in this version, and what PRO adds: once per version and user.
+			( new Admin\WhatsNewNotice() )->register();
 		}
 
 		/**
@@ -306,7 +311,7 @@ final class Plugin {
 		$c->set( Core\SafetyChecks::class, static fn ( Container $c ): Core\SafetyChecks => new Core\SafetyChecks( $c->get( GovernedAbilities::class ) ) );
 		$c->set( GrantAuthority::class, static fn ( Container $c ): GrantAuthority => new GrantAuthority( $c->get( CapMapLoader::class ), $c->get( AbilityInventory::class ) ) );
 		$c->set( \AiAgentOs\Governance\PermissionDrafts::class, static fn ( Container $c ): \AiAgentOs\Governance\PermissionDrafts => new \AiAgentOs\Governance\PermissionDrafts( $c->get( AgentRepository::class ), $c->get( PermissionRepository::class ), $c->get( AbilityInventory::class ), $c->get( GrantAuthority::class ) ) );
-		$c->set( AbilityInventory::class, static fn ( Container $c ): AbilityInventory => new AbilityInventory( $c->get( RiskClassifier::class ), $c->get( CapMapLoader::class ) ) );
+		$c->set( AbilityInventory::class, static fn ( Container $c ): AbilityInventory => new AbilityInventory( $c->get( RiskClassifier::class ), $c->get( CapMapLoader::class ), $c->get( GovernedAbilities::class ) ) );
 		$c->set( CapabilityBridge::class, static fn ( Container $c ): CapabilityBridge => new CapabilityBridge( $c->get( CapMapLoader::class ) ) );
 		$c->set( PermissionRepository::class, static fn (): PermissionRepository => new PermissionRepository() );
 		$c->set( \AiAgentOs\Agents\SiteAgent::class, static fn ( Container $c ): \AiAgentOs\Agents\SiteAgent => new \AiAgentOs\Agents\SiteAgent( $c->get( AgentRepository::class ), $c->get( ShadowUserManager::class ), $c->get( AbilityInventory::class ), $c->get( PermissionRepository::class ) ) );
@@ -350,6 +355,7 @@ final class Plugin {
 		$c->set( Mcp\AuthorizationHeaderCheck::class, static fn ( Container $c ): Mcp\AuthorizationHeaderCheck => new Mcp\AuthorizationHeaderCheck( $c->get( BearerTokenResolver::class ) ) );
 		$c->set( Mcp\SessionNotFound::class, static fn (): Mcp\SessionNotFound => new Mcp\SessionNotFound() );
 		$c->set( Mcp\ToolSchemaNormalizer::class, static fn (): Mcp\ToolSchemaNormalizer => new Mcp\ToolSchemaNormalizer() );
+		$c->set( Mcp\ToolListChanges::class, static fn (): Mcp\ToolListChanges => new Mcp\ToolListChanges() );
 		$c->set( Mcp\BatchRefusal::class, static fn ( Container $c ): Mcp\BatchRefusal => new Mcp\BatchRefusal( $c->get( ActivityRecorder::class ) ) );
 		$c->set( ServerBuilder::class, static fn ( Container $c ): ServerBuilder => new ServerBuilder( $c->get( PermissionResolver::class ), $c->get( TransportPermission::class ), $c->get( BrainResources::class ), $c->get( Mcp\AgentAddress::class ), $c->get( Mcp\SkillResources::class ), $c->get( SkillResolver::class ) ) );
 		$c->set( McpBootstrap::class, static fn ( Container $c ): McpBootstrap => new McpBootstrap( $c->get( Requirements::class ), $c->get( Settings::class ), $c->get( ServerBuilder::class ) ) );
@@ -369,6 +375,5 @@ final class Plugin {
 			AdminMenu::class,
 			static fn ( Container $c ): AdminMenu => new AdminMenu( $c->get( Requirements::class ) )
 		);
-		$c->set( Admin\SeasonalOffer::class, static fn (): Admin\SeasonalOffer => new Admin\SeasonalOffer() );
 	}
 }

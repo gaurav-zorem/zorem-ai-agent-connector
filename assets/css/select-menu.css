@@ -1,0 +1,56 @@
+/*
+ * ZUI-styled option list for `select.zui-select` (assets/js/select-menu.js).
+ *
+ * Built on ZUI's dropdown parts (`.zui-ms__dropdown`, `.zui-ms__option`); these
+ * rules only place the list on the page and match the select's text size.
+ * The same file ships in AI Shopping Assistant, AI Agent OS PRO
+ * and AI Agent OS.
+ */
+
+/* Only a holder for the ZUI tokens: no page background, no height. */
+.zui-scope.zorem-select-menu {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 0;
+	height: 0;
+	min-height: 0;
+	background: none;
+	overflow: visible;
+}
+
+.zui-scope.zorem-select-menu .zorem-select-menu__list {
+	position: fixed;
+	right: auto;
+	margin: 0;
+	max-height: 280px;
+	box-sizing: border-box;
+	z-index: 100000; /* above the admin bar */
+}
+
+.zui-scope.zorem-select-menu .zorem-select-menu__option {
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.zui-scope.zorem-select-menu .zorem-select-menu__option.is-active {
+	background: var(--zui-primary-50, #f0f4ff);
+}
+
+.zui-scope.zorem-select-menu .zorem-select-menu__option.is-selected.is-active {
+	background: var(--zui-primary-100, #e0e7ff);
+}
+
+.zui-scope.zorem-select-menu .zorem-select-menu__option.is-disabled {
+	color: var(--zui-text-muted, #94a3b8);
+	cursor: not-allowed;
+}
+
+.zui-scope.zorem-select-menu .zorem-select-menu__group {
+	padding: 10px 16px 4px;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--zui-text-muted, #94a3b8);
+}

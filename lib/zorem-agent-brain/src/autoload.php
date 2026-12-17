@@ -22,6 +22,26 @@ spl_autoload_register(
 
 		if ( is_readable( $path ) ) {
 			require_once $path;
+
+			return;
+		}
+
+		/*
+		 * A plugin may ship the kit without the bundled AI providers
+		 * (src/V1/Ai/Providers) when it never calls a provider itself. If that
+		 * copy wins version selection, another plugin's copy still supplies
+		 * them, so its assistants keep working.
+		 */
+		if ( 0 === strpos( $relative, 'V1/Ai/Providers/' ) && function_exists( 'zorem_agent_brain_copies' ) ) {
+			foreach ( array_keys( zorem_agent_brain_copies() ) as $dir ) {
+				$other = rtrim( (string) $dir, '/' ) . '/src/' . $relative . '.php';
+
+				if ( is_readable( $other ) ) {
+					require_once $other;
+
+					return;
+				}
+			}
 		}
 	}
 );

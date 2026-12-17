@@ -39,14 +39,19 @@ final class SourcesController extends Controller {
 			\WP_REST_Server::CREATABLE,
 			array( $this, 'select_pages' ),
 			array(
-				'post_ids'  => array(
+				'post_ids'   => array(
 					'type'     => 'array',
 					'items'    => array( 'type' => 'integer' ),
 					'maxItems' => 500,
 					'default'  => array(),
 				),
-				'all_posts' => array(
+				'all_posts'  => array(
 					'type' => 'boolean',
+				),
+				'post_types' => array(
+					'type'     => 'array',
+					'items'    => array( 'type' => 'string' ),
+					'maxItems' => 100,
 				),
 			)
 		);
@@ -159,13 +164,17 @@ final class SourcesController extends Controller {
 	}
 
 	/**
-	 * Replace the selected pages, or turn "every post" on or off.
+	 * Replace the selected pages, choose the custom post types, or turn "every post" on or off.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
 	 */
 	public function select_pages( \WP_REST_Request $request ) {
 		$pages = Brain::get( WpContentSource::class );
+
+		if ( null !== $request['post_types'] ) {
+			return rest_ensure_response( $pages->set_post_types( (array) $request['post_types'] ) );
+		}
 
 		if ( null !== $request['all_posts'] ) {
 			return rest_ensure_response( $pages->set_all_posts( (bool) $request['all_posts'] ) );

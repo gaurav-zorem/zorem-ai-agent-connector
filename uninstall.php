@@ -21,6 +21,20 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 require_once __DIR__ . '/zorem-ai-agent-connector.php';
 
+/*
+ * Messages from zorem.com: this plugin leaves, and the last Zorem plugin to go
+ * removes what the library stored. Before the checks below, because none of it is
+ * shared with Agents OS PRO.
+ */
+require_once __DIR__ . '/includes/zorem-notices/loader.php';
+
+\AiAgentOs\Core\Activator::on_each_site(
+	is_multisite(),
+	static function (): void {
+		\Zorem_Notices::uninstall( 'agents-os-free' ); // Same slug as in register().
+	}
+);
+
 /**
  * Filters whether this plugin's data survives its uninstall.
  *
@@ -111,13 +125,15 @@ function ai_agent_os_uninstall_site(): void {
 	/*
 	 * Options and transients by prefix rather than from a list: a list is a second
 	 * place every new option has to be remembered. Everything this plugin stores is
-	 * under `ai_agent_os_`, a prefix it alone uses.
+	 * under `ai_agent_os_`, a prefix it alone uses, except the answer to the usage
+	 * tracking popup, whose prefix the shared library takes from the plugin's slug.
 	 */
 	foreach (
 		array(
 			'ai_agent_os_',
 			'_transient_ai_agent_os_',
 			'_transient_timeout_ai_agent_os_',
+			\AiAgentOs\Tracking\UsageTracking::OPTION_PREFIX,
 		) as $ai_agent_os_prefix
 	) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall context; no API deletes options by prefix.

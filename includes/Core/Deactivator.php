@@ -28,6 +28,9 @@ final class Deactivator {
 	 * @param bool $network_wide Whether deactivated across a network.
 	 */
 	public static function deactivate( bool $network_wide = false ): void {
+		// Loaded after plugins_loaded here too; without this the Brain cleanup below was skipped.
+		Activator::load_libraries();
+
 		Activator::on_each_site( $network_wide, array( Cron::class, 'unschedule' ) );
 
 		// User meta is shared by every site of a network, so once is enough.

@@ -19,6 +19,68 @@
 	   Permission changes the agent asked for (drafts).
 	   ------------------------------------------------------------------ */
 
+	/**
+	 * Show saved requests in place: no reload, and other unsaved edits stay.
+	 *
+	 * Each saved permission takes its new level in the table below and leaves
+	 * the review card; the card goes when nothing is left to review.
+	 *
+	 * @param {jQuery} $panel  The review card.
+	 * @param {Object} applied Ability name => level, as stored.
+	 */
+	function settleDraft( $panel, applied ) {
+		const stored = JSON.parse( matrixBaseline || '{}' );
+
+		Object.keys( applied ).forEach( function ( name ) {
+			const $row = $matrix().find( '[data-aaos-ability="' + name + '"]' );
+			let $level = $row.find(
+				'[data-aaos-level="' + applied[ name ] + '"]'
+			);
+
+			// Write on a view-only ability (no Write control) is View.
+			if ( ! $level.length ) {
+				$level = $row.find( '[data-aaos-level="read"]' );
+			}
+
+			if ( $level.length ) {
+				$row.find( '.aaos-seg__item' ).removeClass( 'is-active' );
+				$level.addClass( 'is-active' );
+				stored[ name ] = $level.attr( 'data-aaos-level' );
+			}
+
+			$row.find( '.aaos-flag--requested' ).remove();
+			$panel
+				.find( '[data-aaos-pdraft-change][value="' + name + '"]' )
+				.closest( '.aaos-pdraft__item' )
+				.remove();
+		} );
+
+		if ( matrixBaseline !== null ) {
+			matrixBaseline = JSON.stringify( stored );
+			updateGrantCounts( stored );
+			refreshMatrix();
+		}
+
+		const left = $panel.find( '.aaos-pdraft__item' ).length;
+
+		if ( left ) {
+			const titles = JSON.parse(
+				$panel.attr( 'data-aaos-pdraft-titles' ) || '[]'
+			);
+
+			$panel.find( '.aaos-pdraft__title' ).text( titles[ left - 1 ] );
+			$panel.find( 'button' ).prop( 'disabled', false );
+		} else {
+			$panel.remove();
+		}
+
+		// Refreshing the page later stays on Permissions.
+		const url = new window.URL( window.location.href );
+
+		url.searchParams.set( 'section', 'permissions' );
+		window.history.replaceState( { zorem: true }, '', url.href );
+	}
+
 	$( document ).on( 'click', '[data-aaos-pdraft-save]', function () {
 		const $panel = $( this ).closest( '[data-aaos-pdraft]' );
 		const abilities = $panel
@@ -43,11 +105,17 @@
 			.then( function ( data ) {
 				const skipped = Object.values( ( data && data.skipped ) || {} );
 
+				settleDraft( $panel, ( data && data.applied ) || {} );
+
 				if ( skipped.length ) {
 					fail( skipped.join( ' ' ) );
+				} else {
+					api.say(
+						( settings.i18n || {} ).changesSaved ||
+							'Your changes have been saved.',
+						'success'
+					);
 				}
-
-				window.location.reload();
 			} )
 			.fail( function ( error ) {
 				$panel.find( 'button' ).prop( 'disabled', false );
@@ -62,7 +130,9 @@
 
 		api.del( '/agent/permission-draft' )
 			.then( function () {
-				window.location.reload();
+				$matrix().find( '.aaos-flag--requested' ).remove();
+				$panel.find( '.aaos-pdraft__item' ).remove();
+				settleDraft( $panel, {} );
 			} )
 			.fail( function ( error ) {
 				$panel.find( 'button' ).prop( 'disabled', false );
@@ -892,6 +962,11 @@
 					message = (
 						settings.i18n.permissionsSaved || '%d'
 					).replace( '%d', String( granted ) );
+				}
+
+				// The site follows the change at once; an app keeps its own copy of the list.
+				if ( settings.i18n.permissionsApps ) {
+					message += ' ' + settings.i18n.permissionsApps;
 				}
 
 				api.say( message, 'success' );

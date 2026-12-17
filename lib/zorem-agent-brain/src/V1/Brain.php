@@ -107,6 +107,9 @@ final class Brain {
 	 */
 	public static function boot(): void {
 		add_action( 'admin_init', array( self::class, 'maybe_upgrade' ), 5 );
+
+		// A key works without a provider plugin: the kit carries the providers.
+		Ai\BundledProviders::boot();
 	}
 
 	/**
@@ -336,7 +339,7 @@ final class Brain {
 	public static function refusal(): \WP_Error {
 		return new \WP_Error(
 			'zorem_agent_brain_not_allowed',
-			__( 'The Website Brain answers only an AI agent connected through AI Agent OS (or another plugin that hosts the Brain), or a signed-in site administrator. This connection is signed in as a WordPress user who is not an administrator.', 'zorem-ai-agent-connector' ),
+			__( 'The Website Brain answers only an AI agent connected through Agents OS (or another plugin that hosts the Brain), or a signed-in site administrator. This connection is signed in as a WordPress user who is not an administrator.', 'zorem-ai-agent-connector' ),
 			array( 'status' => 403 )
 		);
 	}
@@ -523,7 +526,7 @@ final class Brain {
 		$recorded = self::hosts()->all()[ $slug ] ?? array();
 
 		// Recorded again when the version or the plugin's file changes (AI Agent OS became ai-agent-os-pro/ai-agent-os-pro.php).
-		if ( $version === ( $recorded['version'] ?? null ) && $basename === ( $recorded['basename'] ?? null ) ) {
+		if ( ( $recorded['version'] ?? null ) === $version && ( $recorded['basename'] ?? null ) === $basename ) {
 			return;
 		}
 
