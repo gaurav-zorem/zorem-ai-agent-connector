@@ -11,6 +11,7 @@ namespace AiAgentOs\OAuth;
 
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Agents\AgentRepository;
+use AiAgentOs\Core\Capabilities;
 use AiAgentOs\Core\Settings;
 use AiAgentOs\Governance\AbilityInventory;
 use AiAgentOs\Governance\GrantAuthority;
@@ -258,7 +259,13 @@ final class ConsentScreen {
 	}
 
 	/**
-	 * Validate the request, and connect a trusted app at once.
+	 * Validate the request.
+	 *
+	 * Opening this page never connects anything, not even an app the
+	 * administrator trusted: a code is issued only from handle(), after a
+	 * click that posts the consent nonce. Otherwise any site could send a
+	 * signed-in administrator here and have the code issued for a
+	 * connection the attacker started (login CSRF).
 	 */
 	private function validate(): void {
 		/*
@@ -272,10 +279,6 @@ final class ConsentScreen {
 		$ai_agent_os_query = map_deep( wp_unslash( $_GET ), 'sanitize_text_field' );
 
 		$this->current = AuthorizationRequest::from_params( self::request_params( (array) $ai_agent_os_query ), $this->clients );
-
-		if ( $this->current instanceof AuthorizationRequest ) {
-			$this->maybe_connect_trusted( $this->current );
-		}
 	}
 
 	/**
@@ -295,30 +298,28 @@ final class ConsentScreen {
 	}
 
 	/**
-	 * Connect at once an app the administrator said not to ask about again.
+	 * The agent, when the app signing in is one the administrator said not to ask about again; otherwise null.
 	 *
-	 * Only while the agent can still only look (no changes, no deletes,
-	 * customer details hidden): the moment its permissions grow, the question
-	 * is asked again. The code still goes only to the app's own address.
+	 * "Don't ask again" never connects without a click (A-02): it only
+	 * shortens the question to one Approve click, which still posts the
+	 * consent nonce to handle(). Only while the agent can still only look (no
+	 * changes, no deletes, customer details hidden): the moment its
+	 * permissions grow, the full question is asked again.
 	 *
 	 * @param AuthorizationRequest $request Validated request.
 	 */
-	private function maybe_connect_trusted( AuthorizationRequest $request ): void {
+	private function trusted_agent( AuthorizationRequest $request ): ?Agent {
 		$agent = $this->agents->get();
 
 		if ( ! $agent instanceof Agent || ! $agent->is_active() || ! $this->address_is_current( $request ) ) {
-			return;
+			return null;
 		}
 
 		if ( ! $this->is_trusted( $agent, (string) $request->client()['client_id'] ) || ! $this->only_looks( $agent ) || ! $this->may_hand_out( $agent ) ) {
-			return;
+			return null;
 		}
 
-		$code = $this->approve( $request, $agent );
-
-		if ( ! is_wp_error( $code ) ) {
-			$this->redirect( $request->redirect_with( array( 'code' => (string) $code ) ) );
-		}
+		return $agent;
 	}
 
 	/**
@@ -377,6 +378,7 @@ final class ConsentScreen {
 		$ai_agent_os_refusal = null;
 		$ai_agent_os_request = null;
 		$ai_agent_os_agent   = null;
+		$ai_agent_os_trusted = false;
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.CSRF.NonceVerification -- Display only: picks which fixed message to show.
 		$ai_agent_os_form_error = isset( $_GET[ self::ERROR_ARG ] ) && self::ERROR_INACTIVE === sanitize_key( wp_unslash( $_GET[ self::ERROR_ARG ] ) );
@@ -392,8 +394,13 @@ final class ConsentScreen {
 		} elseif ( $this->current instanceof AuthorizationRequest && ! $this->address_is_current( $this->current ) ) {
 			// Signing in at an MCP address that has been replaced.
 			$ai_agent_os_refusal = __( 'The client is signing in at an MCP address that is no longer this site’s — it may have been replaced. Copy the current address from the agent’s Connection panel and add it to the client again.', 'zorem-ai-agent-connector' );
+		} elseif ( $this->current instanceof AuthorizationRequest && $this->agents->get() instanceof Agent && ! Capabilities::may_take_credentials( $this->agents->get() ) ) {
+			// The agent acts for the administrator, sees customer details or may delete: staff who are not administrators may not connect to it.
+			$ai_agent_os_refusal = __( 'Only a site administrator can connect a client to this agent. Ask an administrator to sign in and start the connection again — nothing has been changed.', 'zorem-ai-agent-connector' );
 		} elseif ( $this->current instanceof AuthorizationRequest ) {
 			$ai_agent_os_request = $this->current;
+			// A trusted app on an agent that can only look: the template may shorten the question to one Approve click.
+			$ai_agent_os_trusted = $this->trusted_agent( $this->current ) instanceof Agent;
 
 			// Null while the agent is revoked or expired: there is nothing to approve.
 			$ai_agent_os_agent = $this->agent_summary();
@@ -455,6 +462,15 @@ final class ConsentScreen {
 		}
 
 		/*
+		 * An agent that acts for the administrator, sees customer details
+		 * unmasked or may delete carries the administrator's authority. Staff
+		 * who are not administrators may not connect their own app as it.
+		 */
+		if ( ! Capabilities::may_take_credentials( $agent ) ) {
+			wp_die( esc_html__( 'Only a site administrator can connect a client to this agent.', 'zorem-ai-agent-connector' ), 403 );
+		}
+
+		/*
 		 * Approving hands the client a credential for every grant the agent
 		 * holds. A delegated agent manager may only hand out access they could
 		 * have granted themselves, the same rule as issuing a token.
@@ -481,12 +497,18 @@ final class ConsentScreen {
 	 * Whether the current user could have granted everything the agent holds.
 	 *
 	 * An administrator always can, so this only ever narrows a delegated
-	 * agent manager. Without the authority service (unit tests), only an
-	 * administrator may approve.
+	 * agent manager. An agent that acts for the administrator, is unmasked or
+	 * may delete is never handed out by someone who is not an administrator
+	 * (Capabilities::may_take_credentials()), whatever its grants. Without the
+	 * authority service (unit tests), only an administrator may approve.
 	 *
 	 * @param Agent $agent The agent.
 	 */
 	private function may_hand_out( Agent $agent ): bool {
+		if ( ! Capabilities::may_take_credentials( $agent ) ) {
+			return false;
+		}
+
 		if ( null === $this->authority ) {
 			return current_user_can( 'manage_options' );
 		}

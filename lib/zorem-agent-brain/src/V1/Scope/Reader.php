@@ -68,6 +68,13 @@ final class Reader {
 	private array $plugin_grants;
 
 	/**
+	 * Whether the store's own pages are readable without a rule (see reads_site_pages()).
+	 *
+	 * @var bool
+	 */
+	private bool $site_pages;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param string             $ref           Namespaced reference, e.g. "exp:storefront".
@@ -75,9 +82,10 @@ final class Reader {
 	 * @param string             $acts_for      One of the ACTS_FOR_* constants.
 	 * @param bool               $active        Whether the reader may read at all.
 	 * @param array<int, string> $plugin_grants Plugin slugs readable by derivation.
+	 * @param bool               $site_pages    Whether the store's own pages are readable (the host's Posts or Pages permission).
 	 * @throws \InvalidArgumentException When the ref or acts_for is invalid.
 	 */
-	public function __construct( string $ref, string $label, string $acts_for, bool $active = true, array $plugin_grants = array() ) {
+	public function __construct( string $ref, string $label, string $acts_for, bool $active = true, array $plugin_grants = array(), bool $site_pages = true ) {
 		if ( 1 !== preg_match( '/^[a-z]+:[A-Za-z0-9._-]{1,90}$/', $ref ) ) {
 			throw new \InvalidArgumentException( 'A reader ref must look like "namespace:identifier" and fit in 100 characters.' );
 		}
@@ -91,6 +99,7 @@ final class Reader {
 		$this->acts_for      = $acts_for;
 		$this->active        = $active;
 		$this->plugin_grants = array_values( array_unique( array_filter( array_map( 'strval', $plugin_grants ) ) ) );
+		$this->site_pages    = $site_pages;
 	}
 
 	/**
@@ -145,5 +154,17 @@ final class Reader {
 	 */
 	public function plugin_grants(): array {
 		return $this->plugin_grants;
+	}
+
+	/**
+	 * Whether the store's own pages and posts are readable by the store-page rule.
+	 *
+	 * Always for a reader that acts for the administrators. For any other
+	 * reader, what its host says: an agent whose Posts and Pages permissions
+	 * are both off reads none of them through the Brain either. A host that
+	 * does not say (older hosts, the shopping assistants) leaves it on.
+	 */
+	public function reads_site_pages(): bool {
+		return $this->reads_internal() || $this->site_pages;
 	}
 }

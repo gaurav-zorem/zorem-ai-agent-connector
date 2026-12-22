@@ -24,6 +24,11 @@ defined( 'ABSPATH' ) || exit;
 final class KnowledgeRepository {
 
 	/**
+	 * The columns a light query reads: everything but content and facts.
+	 */
+	private const LIGHT_COLUMNS = array( 'id', 'entry_key', 'source_type', 'source_ref', 'plugin_slug', 'plugin_version', 'section', 'title', 'summary', 'trust_status', 'priority', 'checksum', 'token_estimate', 'created_at', 'updated_at', 'meta' );
+
+	/**
 	 * Per-request cache of entries, keyed by entry_key.
 	 *
 	 * @var array<string, KnowledgeEntry>
@@ -116,6 +121,7 @@ final class KnowledgeRepository {
 	 *     @type array<int, string> $entry_keys   Restrict to specific keys.
 	 *     @type int                $per_page     Rows per page. Default 50, maximum 500.
 	 *     @type int                $page         Page number, one-based.
+	 *     @type bool               $light        Leave out content and facts (for counts and lists). Default false.
 	 * }
 	 * @return array<string, mixed> Keys: items, total.
 	 */
@@ -130,6 +136,12 @@ final class KnowledgeRepository {
 		list( $where_sql, $params, $from ) = $this->build_where( $args );
 
 		$list_params = array_merge( $params, array( $per_page, $offset ) );
+		$light       = ! empty( $args['light'] );
+
+		// A light read leaves out the two long columns; only literal column names from LIGHT_COLUMNS are interpolated.
+		$columns = $light
+			? implode( ', ', array_map( static fn ( string $column ): string => "{$table}.{$column}", self::LIGHT_COLUMNS ) )
+			: "{$table}.*";
 
 		/*
 		 * Suppression justified, sniff by sniff, for the list and count
@@ -143,7 +155,7 @@ final class KnowledgeRepository {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT {$table}.* FROM {$from} WHERE {$where_sql} ORDER BY plugin_slug ASC, section ASC, priority ASC LIMIT %d OFFSET %d",
+				"SELECT {$columns} FROM {$from} WHERE {$where_sql} ORDER BY plugin_slug ASC, section ASC, priority ASC LIMIT %d OFFSET %d",
 				$list_params
 			),
 			ARRAY_A
@@ -163,7 +175,8 @@ final class KnowledgeRepository {
 		$items = array();
 
 		foreach ( (array) $rows as $row ) {
-			$entry = $this->hydrate( $row );
+			// A light row is never cached: a later find() would get an entry without its content.
+			$entry = $light ? ( empty( $row['id'] ) ? null : new KnowledgeEntry( $row ) ) : $this->hydrate( $row );
 
 			if ( $entry instanceof KnowledgeEntry ) {
 				$items[] = $entry;
@@ -799,6 +812,11 @@ final class KnowledgeRepository {
 		$updated = 0;
 
 		foreach ( $result['items'] as $entry ) {
+			// Already right: no re-read and no write. An activation used to rewrite every entry, up to 1,000 queries.
+			if ( $entry->is_stale() === $stale ) {
+				continue;
+			}
+
 			if ( $this->merge_meta( $entry->get_id(), array( 'stale' => $stale ? true : null ) ) ) {
 				++$updated;
 			}

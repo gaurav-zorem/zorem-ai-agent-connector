@@ -82,12 +82,128 @@ final class ModelGateway implements ModelAccessInterface {
 	 * @param string $audience ModelAccessInterface::AUDIENCE_ADMIN or AUDIENCE_SHOPPER.
 	 */
 	public function lease( string $purpose, string $audience ): ModelLease {
+		return $this->lease_resolved( $this->resolver->resolve(), $purpose, $audience );
+	}
+
+	/**
+	 * Ask to use one provider, the one an agent chose: never another in its place.
+	 *
+	 * The same checks as lease(). When the provider cannot be used the lease is
+	 * refused with the reason; the caller stops rather than switching AI.
+	 *
+	 * @param string $provider Provider id; '' for the site's provider, as lease().
+	 * @param string $purpose  e.g. "admin-chat".
+	 * @param string $audience ModelAccessInterface::AUDIENCE_ADMIN or AUDIENCE_SHOPPER.
+	 */
+	public function lease_for( string $provider, string $purpose, string $audience ): ModelLease {
+		return '' === $provider ? $this->lease( $purpose, $audience ) : $this->lease_resolved( $this->resolver->resolve_for( $provider ), $purpose, $audience );
+	}
+
+	/**
+	 * Send one tiny prompt to a provider to see whether its key and model work.
+	 *
+	 * With `$key` the key being entered is tried, for this request only and
+	 * without storing it; without, the provider's configured key is used.
+	 *
+	 * @param string $provider Provider id.
+	 * @param string $key      A key to try, or '' for the configured one.
+	 * @param string $model    A model to try, or '' for the provider's choice.
+	 * @return array{ok: bool, message: string, ms: int}
+	 */
+	public function test( string $provider, string $key = '', string $model = '' ): array {
+		if ( ! in_array( $provider, ProviderResolver::known_providers(), true ) ) {
+			return array(
+				'ok'      => false,
+				'message' => __( 'Unknown AI provider.', 'zorem-ai-agent-connector' ),
+				'ms'      => 0,
+			);
+		}
+
+		if ( '' !== $key ) {
+			if ( ! function_exists( 'wp_ai_client_prompt' ) || ! ProviderResolver::client_ready( $provider ) || ! $this->install_key( $provider, $key ) ) {
+				return array(
+					'ok'      => false,
+					'message' => __( 'WordPress cannot reach this AI provider on this site.', 'zorem-ai-agent-connector' ),
+					'ms'      => 0,
+				);
+			}
+		} else {
+			$lease = $this->lease_for( $provider, 'enrichment', self::AUDIENCE_ADMIN );
+
+			if ( ! $lease->is_ok() ) {
+				return array(
+					'ok'      => false,
+					'message' => $lease->admin_message(),
+					'ms'      => 0,
+				);
+			}
+		}
+
+		$model   = '' !== $model ? $model : ModelChoice::for_provider( $provider );
+		$started = microtime( true );
+
+		try {
+			$builder = wp_ai_client_prompt( 'Reply with the single word OK.' )->using_provider( $provider );
+
+			if ( '' !== $model ) {
+				$builder = $builder->using_model_preference( $model );
+			}
+
+			$text = $builder->generate_text();
+		} catch ( \Throwable $e ) {
+			$text = new \WP_Error( 'zorem_agent_brain_ai_test', $e->getMessage() );
+		}
+
+		$ms = (int) round( ( microtime( true ) - $started ) * 1000 );
+
+		// A key tried and not stored must not stay with the AI client for the rest of the request.
+		if ( '' !== $key ) {
+			$stored = $this->credentials->get( $provider );
+
+			if ( null !== $stored ) {
+				$this->install_key( $provider, $stored );
+			}
+		}
+
+		if ( is_wp_error( $text ) ) {
+			$message = $text->get_error_message();
+
+			// The AI client reports a refused key as "no models found": the model list could not be read.
+			if ( false !== stripos( $message, 'no models found' ) ) {
+				$message = '' !== $model
+					/* translators: %s: model id. */
+					? sprintf( __( 'The key was not accepted, or this AI has no model called %s. Check both and try again.', 'zorem-ai-agent-connector' ), $model )
+					: __( 'The key was not accepted. Check it and try again.', 'zorem-ai-agent-connector' );
+			}
+
+			return array(
+				'ok'      => false,
+				'message' => $message,
+				'ms'      => $ms,
+			);
+		}
+
+		return array(
+			'ok'      => true,
+			/* translators: %s: seconds, e.g. 0.8. */
+			'message' => sprintf( __( 'Works: answered in %s s.', 'zorem-ai-agent-connector' ), number_format_i18n( $ms / 1000, 1 ) ),
+			'ms'      => $ms,
+		);
+	}
+
+	/**
+	 * Decide on a resolved provider.
+	 *
+	 * @param array<string, mixed> $resolved From ProviderResolver.
+	 * @param string               $purpose  The use.
+	 * @param string               $audience Who is served.
+	 */
+	private function lease_resolved( array $resolved, string $purpose, string $audience ): ModelLease {
 		if ( ! function_exists( 'wp_ai_client_prompt' ) || ! function_exists( 'wp_supports_ai' ) || ! wp_supports_ai() ) {
 			return $this->refuse( ModelLease::UNAVAILABLE, '', __( 'AI is switched off on this site, or this WordPress version has no AI client.', 'zorem-ai-agent-connector' ) );
 		}
 
-		$resolved = $this->resolver->resolve();
-		$provider = $resolved['provider'];
+		$provider = (string) $resolved['provider'];
 		$label    = ProviderResolver::label( $provider );
 
 		if ( $resolved['salt_rotated'] ) {
@@ -95,6 +211,11 @@ final class ModelGateway implements ModelAccessInterface {
 		}
 
 		if ( ! $resolved['configured'] ) {
+			if ( '' !== $provider ) {
+				/* translators: %s: AI name, such as "DeepSeek". */
+				return $this->refuse( ModelLease::NOT_CONFIGURED, $provider, sprintf( __( '%s is not connected. Add its key in AI connections.', 'zorem-ai-agent-connector' ), ProviderResolver::label( $provider ) ) );
+			}
+
 			return $this->refuse( ModelLease::NOT_CONFIGURED, $provider, __( 'No AI provider is configured. Add a key in WordPress\'s Connectors screen or wp-config.php, or store one in the AI provider settings.', 'zorem-ai-agent-connector' ) );
 		}
 
@@ -133,11 +254,11 @@ final class ModelGateway implements ModelAccessInterface {
 	 * @param string               $system  System instruction.
 	 * @param string               $message User message.
 	 * @param string               $purpose Lease purpose.
-	 * @param array<string, mixed> $context Passed to the short-circuit filter.
+	 * @param array<string, mixed> $context Passed to the short-circuit filter; `provider` and `model` pick an AI other than the site's (an agent's choice).
 	 * @return string|\WP_Error
 	 */
 	public function generate_text( string $system, string $message, string $purpose, array $context = array() ) {
-		$lease = $this->lease( $purpose, self::AUDIENCE_ADMIN );
+		$lease = $this->lease_for( (string) ( $context['provider'] ?? '' ), $purpose, self::AUDIENCE_ADMIN );
 
 		if ( ! $lease->is_ok() ) {
 			return new \WP_Error( 'zorem_agent_brain_ai_' . $lease->state(), $lease->admin_message(), array( 'state' => $lease->state() ) );
@@ -172,7 +293,7 @@ final class ModelGateway implements ModelAccessInterface {
 		}
 
 		$builder = wp_ai_client_prompt( $message )->using_system_instruction( $system )->using_provider( $lease->provider() );
-		$model   = ModelChoice::for_provider( $lease->provider() );
+		$model   = '' !== (string) ( $context['model'] ?? '' ) ? (string) $context['model'] : ModelChoice::for_provider( $lease->provider() );
 
 		// The builder forwards using_* through __call, so method_exists() cannot see it.
 		if ( '' !== $model ) {
@@ -217,9 +338,19 @@ final class ModelGateway implements ModelAccessInterface {
 	 * @param string $provider Provider id.
 	 */
 	private function install_stored_key( string $provider ): bool {
-		$key = $this->credentials->get();
+		$key = $this->credentials->get( $provider );
 
-		if ( null === $key || ! class_exists( '\WordPress\AiClient\AiClient' ) || ! class_exists( '\WordPress\AiClient\Providers\Http\DTO\ApiKeyRequestAuthentication' ) ) {
+		return null !== $key && $this->install_key( $provider, $key );
+	}
+
+	/**
+	 * Hand a key to the AI client for a provider, for this request.
+	 *
+	 * @param string $provider Provider id.
+	 * @param string $key      The key.
+	 */
+	private function install_key( string $provider, string $key ): bool {
+		if ( ! class_exists( '\WordPress\AiClient\AiClient' ) || ! class_exists( '\WordPress\AiClient\Providers\Http\DTO\ApiKeyRequestAuthentication' ) ) {
 			return false;
 		}
 

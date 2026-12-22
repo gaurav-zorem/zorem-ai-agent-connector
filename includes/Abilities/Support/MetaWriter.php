@@ -11,6 +11,8 @@ namespace AiAgentOs\Abilities\Support;
 
 defined( 'ABSPATH' ) || exit;
 
+use AiAgentOs\Abilities\Site\SearchReplace;
+
 /**
  * The one meta write path, and the keys it will not touch.
  *
@@ -24,6 +26,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * Values are stored as text. A structured value cannot be written, so no
  * serialised object is ever created from the agent's input.
+ *
+ * A value with markup passes the markup filter like every other agent write,
+ * so a theme that prints a custom field unescaped cannot be handed a script.
+ * When the filter would remove an element or attribute the write is refused
+ * rather than saving a stripped value.
  */
 final class MetaWriter {
 
@@ -73,6 +80,20 @@ final class MetaWriter {
 		}
 
 		$value = mb_substr( $value, 0, Limits::META_VALUE_MAX );
+
+		if ( false !== strpos( $value, '<' ) && ! current_user_can( 'unfiltered_html' ) ) {
+			$clean = wp_kses_post( $value );
+
+			if ( SearchReplace::markup( $clean ) !== SearchReplace::markup( $value ) ) {
+				return new \WP_Error(
+					'ai_agent_os_markup_would_be_removed',
+					__( 'The value contains markup that agents may not save (such as a script, an embed or an event attribute). Use plain text or allowed HTML.', 'zorem-ai-agent-connector' ),
+					array( 'status' => 400 )
+				);
+			}
+
+			$value = $clean;
+		}
 
 		$saved = 'post' === $type ? update_post_meta( $id, $key, wp_slash( $value ) ) : update_term_meta( $id, $key, wp_slash( $value ) );
 

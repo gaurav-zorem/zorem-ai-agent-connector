@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace WP\MCP\Core;
 
+use WP\MCP\Domain\Prompts\Contracts\McpPromptBuilderInterface;
 use WP\MCP\Domain\Prompts\McpPrompt;
 use WP\MCP\Domain\Resources\McpResource;
 use WP\MCP\Domain\Tools\McpTool;
@@ -17,11 +18,28 @@ use WP\MCP\Infrastructure\ErrorHandling\NullMcpErrorHandler;
 use WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface;
 use WP\MCP\Infrastructure\Observability\NullMcpObservabilityHandler;
 use WP\MCP\Transport\Infrastructure\McpTransportContext;
+use WP\McpSchema\Record\Prompt;
+use WP\McpSchema\Schema;
+use WP\McpSchema\Schemas;
 
 /**
  * WordPress MCP Server - Represents a single MCP server with its tools, resources, and prompts.
  */
 class McpServer {
+	/**
+	 * Error handler instance.
+	 *
+	 * @var \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface
+	 */
+	public McpErrorHandlerInterface $error_handler;
+
+	/**
+	 * Observability handler instance.
+	 *
+	 * @var \WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface
+	 */
+	public McpObservabilityHandlerInterface $observability_handler;
+
 	/**
 	 * Server ID.
 	 *
@@ -32,14 +50,14 @@ class McpServer {
 	/**
 	 * Server URL.
 	 *
-	 * @var string
+	 * @var non-falsy-string
 	 */
 	private string $server_route_namespace;
 
 	/**
 	 * Server route.
 	 *
-	 * @var string
+	 * @var non-falsy-string
 	 */
 	private string $server_route;
 
@@ -79,25 +97,19 @@ class McpServer {
 	private McpTransportFactory $transport_factory;
 
 	/**
-	 * Error handler instance.
+	 * Schema catalog provider shared by this server.
 	 *
-	 * @var \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface
-	 */
-	public McpErrorHandlerInterface $error_handler;
-
-	/**
-	 * Observability handler instance.
+	 * Contains the supported revision catalogs. Each catalog defines MCP request,
+	 * response, tool, resource, and prompt record structures for that revision.
 	 *
-	 * @var \WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface
-	 */
-	public McpObservabilityHandlerInterface $observability_handler;
-
-	/**
-	 * Whether MCP validation is enabled.
+	 * Access an individual catalog with:
 	 *
-	 * @var bool
+	 *     $schema = $this->schemas->forVersion( $revision );
+	 *
+	 * @var \WP\McpSchema\Schemas
+	 * @see \WP\McpSchema\Schemas::forVersion()
 	 */
-	private bool $mcp_validation_enabled;
+	private Schemas $schemas;
 
 	/**
 	 * Transport permission callback.
@@ -110,19 +122,19 @@ class McpServer {
 	/**
 	 * Constructor.
 	 *
-	 * @param string                                              $server_id Unique identifier for the server.
-	 * @param string                                              $server_route_namespace Server route namespace.
-	 * @param string                                              $server_route Server route.
-	 * @param string                                              $server_name Human-readable server name.
-	 * @param string                                              $server_description Server description.
-	 * @param string                                              $server_version Server version.
-	 * @param array                                               $mcp_transports Array of MCP transport class names to initialize (e.g., [McpRestTransport::class]).
-	 * @param class-string<\WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface>|null         $error_handler Error handler class to use (e.g., NullMcpErrorHandler::class). Must implement McpErrorHandlerInterface. If null, NullMcpErrorHandler will be used.
+	 * @param string           $server_id Unique identifier for the server.
+	 * @param non-falsy-string $server_route_namespace Server route namespace.
+	 * @param non-falsy-string $server_route Server route.
+	 * @param string           $server_name Human-readable server name.
+	 * @param string           $server_description Server description.
+	 * @param string           $server_version Server version.
+	 * @param array<class-string<\WP\MCP\Transport\Contracts\McpTransportInterface>> $mcp_transports Array of MCP transport class names to initialize (e.g., [McpRestTransport::class]).
+	 * @param class-string<\WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface>|null $error_handler Error handler class to use (e.g., NullMcpErrorHandler::class). Must implement McpErrorHandlerInterface. If null, NullMcpErrorHandler will be used.
 	 * @param class-string<\WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface>|null $observability_handler Observability handler class to use (e.g., NullMcpObservabilityHandler::class). Must implement McpObservabilityHandlerInterface. If null, NullMcpObservabilityHandler will be used.
-	 * @param array                                               $tools Optional ability names to register as tools during construction.
-	 * @param array                                               $resources Optional resources to register during construction.
-	 * @param array                                               $prompts Optional prompts to register during construction.
-	 * @param callable|null                                       $transport_permission_callback Optional custom permission callback for transport-level authentication. If null, defaults to is_user_logged_in().
+	 * @param list<string|\WP\MCP\Domain\Tools\McpTool> $tools Optional ability names or MCP tools to register during construction.
+	 * @param list<string|\WP\MCP\Domain\Resources\McpResource> $resources Optional ability names or MCP resources to register during construction.
+	 * @param list<string|\WP\MCP\Domain\Prompts\McpPrompt|\WP\MCP\Domain\Prompts\Contracts\McpPromptBuilderInterface> $prompts Optional ability names, MCP prompts, or prompt builders to register during construction.
+	 * @param callable|null $transport_permission_callback Optional custom permission callback for transport-level authentication. If null, defaults to is_user_logged_in().
 	 *
 	 * @throws \Exception Thrown if the MCP transport class does not extend AbstractMcpTransport.
 	 */
@@ -150,9 +162,7 @@ class McpServer {
 		$this->server_version                = $server_version;
 		$this->transport_permission_callback = $transport_permission_callback;
 
-		// Setup validation flag. Validation is disabled by default for performance.
-		// Abilities API is also validating all abilities.
-		$this->mcp_validation_enabled = apply_filters( 'mcp_adapter_validation_enabled', false );
+		$this->schemas = Schemas::create();
 
 		// Setup handlers and components
 		$this->setup_handlers( $error_handler, $observability_handler );
@@ -168,11 +178,7 @@ class McpServer {
 	private function setup_handlers( ?string $error_handler, ?string $observability_handler ): void {
 		// Instantiate error handler
 		if ( $error_handler && class_exists( $error_handler ) ) {
-			/**
-			 * MCP error handler.
-			 *
-			 * @var \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface $handler
-			 */
+			/** @var \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface $handler */
 			$handler             = new $error_handler();
 			$this->error_handler = $handler;
 		} else {
@@ -181,11 +187,7 @@ class McpServer {
 
 		// Instantiate observability handler
 		if ( $observability_handler && class_exists( $observability_handler ) ) {
-			/**
-			 * MCP observability handler.
-			 *
-			 * @var \WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface $handler
-			 */
+			/** @var \WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface $handler */
 			$handler                     = new $observability_handler();
 			$this->observability_handler = $handler;
 		} else {
@@ -196,10 +198,10 @@ class McpServer {
 	/**
 	 * Setup component registry and transport factory.
 	 *
-	 * @param array $tools Tools to register.
-	 * @param array $resources Resources to register.
-	 * @param array $prompts Prompts to register.
-	 * @param array $mcp_transports Transport classes to initialize.
+	 * @param list<string|\WP\MCP\Domain\Tools\McpTool> $tools Tools to register.
+	 * @param list<string|\WP\MCP\Domain\Resources\McpResource> $resources Resources to register.
+	 * @param list<string|\WP\MCP\Domain\Prompts\McpPrompt|\WP\MCP\Domain\Prompts\Contracts\McpPromptBuilderInterface> $prompts Prompts to register.
+	 * @param array<class-string<\WP\MCP\Transport\Contracts\McpTransportInterface>> $mcp_transports Transport classes to initialize.
 	 *
 	 * @throws \Exception
 	 */
@@ -209,7 +211,7 @@ class McpServer {
 			$this,
 			$this->error_handler,
 			$this->observability_handler,
-			$this->mcp_validation_enabled
+			$this->schemas
 		);
 
 		// Initialize transport factory
@@ -225,9 +227,9 @@ class McpServer {
 	/**
 	 * Register initial tools, resources, and prompts.
 	 *
-	 * @param array $tools Tools to register.
-	 * @param array $resources Resources to register.
-	 * @param array $prompts Prompts to register.
+	 * @param list<string|\WP\MCP\Domain\Tools\McpTool> $tools Tools to register.
+	 * @param list<string|\WP\MCP\Domain\Resources\McpResource> $resources Resources to register.
+	 * @param list<string|\WP\MCP\Domain\Prompts\McpPrompt|\WP\MCP\Domain\Prompts\Contracts\McpPromptBuilderInterface> $prompts Prompts to register.
 	 */
 	private function register_mcp_components( array $tools, array $resources, array $prompts ): void {
 		// Register tools if provided
@@ -260,7 +262,7 @@ class McpServer {
 	/**
 	 * Get server route namespace.
 	 *
-	 * @return string
+	 * @return non-falsy-string
 	 */
 	public function get_server_route_namespace(): string {
 		return $this->server_route_namespace;
@@ -269,14 +271,14 @@ class McpServer {
 	/**
 	 * Get server route.
 	 *
-	 * @return string
+	 * @return non-falsy-string
 	 */
 	public function get_server_route(): string {
 		return $this->server_route;
 	}
 
 	/**
-	 * Get server name.
+	 * Get the server name.
 	 *
 	 * @return string
 	 */
@@ -320,6 +322,13 @@ class McpServer {
 		return $this->observability_handler;
 	}
 
+	/**
+	 * Get the error handler instance.
+	 *
+	 * @since 0.5.0
+	 *
+	 * @return \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface
+	 */
 	public function get_error_handler(): McpErrorHandlerInterface {
 		return $this->error_handler;
 	}
@@ -327,50 +336,84 @@ class McpServer {
 	/**
 	 * Get all tools registered to this server.
 	 *
-	 * @return array
+	 * @param \WP\McpSchema\Schema $schema Selected exact schema.
+	 * @return array<string, \WP\McpSchema\Record\Tool>
 	 */
-	public function get_tools(): array {
-		return $this->component_registry->get_tools();
+	public function get_tools( Schema $schema ): array {
+		return $this->component_registry->get_tools( $schema );
 	}
 
 	/**
 	 * Get all resources registered to this server.
 	 *
-	 * @return \WP\MCP\Domain\Resources\McpResource[]
+	 * @param \WP\McpSchema\Schema $schema Selected exact schema.
+	 * @return array<string, \WP\McpSchema\Record\Resource>
 	 */
-	public function get_resources(): array {
-		return $this->component_registry->get_resources();
+	public function get_resources( Schema $schema ): array {
+		return $this->component_registry->get_resources( $schema );
 	}
 
 	/**
 	 * Get all prompts registered to this server.
 	 *
-	 * @return array
+	 * @param \WP\McpSchema\Schema $schema Selected exact schema.
+	 * @return array<string, \WP\McpSchema\Record\Prompt>
 	 */
-	public function get_prompts(): array {
-		return $this->component_registry->get_prompts();
+	public function get_prompts( Schema $schema ): array {
+		return $this->component_registry->get_prompts( $schema );
 	}
 
 	/**
-	 * Get a specific tool by name.
+	 * Get the neutral registered tool count.
+	 *
+	 * @since 0.7.0
+	 */
+	public function count_tools(): int {
+		return $this->component_registry->count_tools();
+	}
+
+	/**
+	 * Get the neutral registered resource count.
+	 *
+	 * @since 0.7.0
+	 */
+	public function count_resources(): int {
+		return $this->component_registry->count_resources();
+	}
+
+	/**
+	 * Get the neutral registered prompt count.
+	 *
+	 * @since 0.7.0
+	 */
+	public function count_prompts(): int {
+		return $this->component_registry->count_prompts();
+	}
+
+	/**
+	 * Get a specific McpTool by name.
 	 *
 	 * @param string $tool_name Tool name.
 	 *
 	 * @return \WP\MCP\Domain\Tools\McpTool|null
+	 * @internal
+	 * @since 0.3.0
 	 */
-	public function get_tool( string $tool_name ): ?McpTool {
-		return $this->component_registry->get_tool( $tool_name );
+	public function get_mcp_tool( string $tool_name ): ?McpTool {
+		return $this->component_registry->get_mcp_tool( $tool_name );
 	}
 
 	/**
-	 * Get a specific resource by URI.
+	 * Get a specific McpResource by URI.
 	 *
 	 * @param string $resource_uri Resource URI.
 	 *
 	 * @return \WP\MCP\Domain\Resources\McpResource|null
+	 * @internal
+	 * @since 0.3.0
 	 */
-	public function get_resource( string $resource_uri ): ?McpResource {
-		return $this->component_registry->get_resource( $resource_uri );
+	public function get_mcp_resource( string $resource_uri ): ?McpResource {
+		return $this->component_registry->get_mcp_resource( $resource_uri );
 	}
 
 	/**
@@ -378,10 +421,41 @@ class McpServer {
 	 *
 	 * @param string $prompt_name Prompt name.
 	 *
-	 * @return \WP\MCP\Domain\Prompts\McpPrompt|null
+	 * @param \WP\McpSchema\Schema $schema Selected exact schema.
+	 * @return \WP\McpSchema\Record\Prompt|null
 	 */
-	public function get_prompt( string $prompt_name ): ?McpPrompt {
-		return $this->component_registry->get_prompt( $prompt_name );
+	public function get_prompt( string $prompt_name, Schema $schema ): ?Prompt {
+		$mcp_prompt = $this->component_registry->get_mcp_prompt( $prompt_name );
+
+		if ( ! $mcp_prompt || ! $mcp_prompt->is_available_for( $schema ) ) {
+			return null;
+		}
+
+		return $mcp_prompt->get_protocol_record( $schema );
+	}
+
+	/**
+	 * Get an McpPrompt by name.
+	 *
+	 * @param string $prompt_name Prompt name.
+	 *
+	 * @return \WP\MCP\Domain\Prompts\McpPrompt|null
+	 * @internal
+	 * @since 0.3.0
+	 */
+	public function get_mcp_prompt( string $prompt_name ): ?McpPrompt {
+		return $this->component_registry->get_mcp_prompt( $prompt_name );
+	}
+
+	/**
+	 * Get a prompt builder instance by prompt name (builder-based prompts).
+	 *
+	 * @param string $prompt_name Prompt name.
+	 *
+	 * @return \WP\MCP\Domain\Prompts\Contracts\McpPromptBuilderInterface|null
+	 */
+	public function get_prompt_builder( string $prompt_name ): ?McpPromptBuilderInterface {
+		return $this->component_registry->get_prompt_builder( $prompt_name );
 	}
 
 	/**
@@ -394,20 +468,11 @@ class McpServer {
 	}
 
 	/**
-	 * Check if MCP validation is enabled.
+	 * Get the server-owned exact schemas.
 	 *
-	 * @return bool
+	 * @since 0.7.0
 	 */
-	public function is_mcp_validation_enabled(): bool {
-		return $this->mcp_validation_enabled;
-	}
-
-	/**
-	 * Get the component registry instance.
-	 *
-	 * @return \WP\MCP\Core\McpComponentRegistry
-	 */
-	public function get_component_registry(): McpComponentRegistry {
-		return $this->component_registry;
+	public function get_schemas(): Schemas {
+		return $this->schemas;
 	}
 }

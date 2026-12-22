@@ -140,7 +140,7 @@ final class ReaderScopeResolver {
 		}
 
 		// 6. Derived. The store's own pages first: ticked by the merchant as knowledge, in a public section.
-		if ( '' === $plugin && in_array( $entry->get_source_type(), self::STORE_PAGE_SOURCES, true ) && SectionTiers::is_public( $entry->get_section() ) ) {
+		if ( '' === $plugin && $reader->reads_site_pages() && in_array( $entry->get_source_type(), self::STORE_PAGE_SOURCES, true ) && SectionTiers::is_public( $entry->get_section() ) ) {
 			return self::allowed( self::ALLOWED_STORE_PAGE );
 		}
 
@@ -187,7 +187,8 @@ final class ReaderScopeResolver {
 			'derived_plugins'  => $reader->plugin_grants(),
 			// Null for an administrator's reader: every section, as in decide().
 			'derived_sections' => $reader->reads_internal() ? null : SectionTiers::public_sections(),
-			'store_sources'    => self::STORE_PAGE_SOURCES,
+			// None when the reader may not read the store's pages, as in decide().
+			'store_sources'    => $reader->reads_site_pages() ? self::STORE_PAGE_SOURCES : array(),
 			'public_sections'  => SectionTiers::public_sections(),
 			'allow_entries'    => $allow[ ScopeRepository::SCOPE_ENTRY ],
 			'deny_entries'     => $deny[ ScopeRepository::SCOPE_ENTRY ],

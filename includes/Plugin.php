@@ -163,6 +163,8 @@ final class Plugin {
 		$this->container->get( Mcp\ToolSchemaNormalizer::class )->register();
 		// A session whose tools changed is told so (listChanged), with its next reply.
 		$this->container->get( Mcp\ToolListChanges::class )->register();
+		// The connection's name, description and icon, as AI apps show them (serverInfo).
+		$this->container->get( Mcp\ServerIdentity::class )->register();
 		// The agent's MCP address, given to it when it is set up.
 		$this->container->get( Mcp\AgentAddress::class )->register();
 		$this->container->get( McpBootstrap::class )->register();
@@ -208,6 +210,9 @@ final class Plugin {
 
 			// What is new in this version, and what PRO adds: once per version and user.
 			( new Admin\WhatsNewNotice() )->register();
+
+			// The quick start, opened once after activation.
+			( new Admin\QuickStart() )->register();
 		}
 
 		/**
@@ -356,6 +361,7 @@ final class Plugin {
 		$c->set( Mcp\SessionNotFound::class, static fn (): Mcp\SessionNotFound => new Mcp\SessionNotFound() );
 		$c->set( Mcp\ToolSchemaNormalizer::class, static fn (): Mcp\ToolSchemaNormalizer => new Mcp\ToolSchemaNormalizer() );
 		$c->set( Mcp\ToolListChanges::class, static fn (): Mcp\ToolListChanges => new Mcp\ToolListChanges() );
+		$c->set( Mcp\ServerIdentity::class, static fn (): Mcp\ServerIdentity => new Mcp\ServerIdentity() );
 		$c->set( Mcp\BatchRefusal::class, static fn ( Container $c ): Mcp\BatchRefusal => new Mcp\BatchRefusal( $c->get( ActivityRecorder::class ) ) );
 		$c->set( ServerBuilder::class, static fn ( Container $c ): ServerBuilder => new ServerBuilder( $c->get( PermissionResolver::class ), $c->get( TransportPermission::class ), $c->get( BrainResources::class ), $c->get( Mcp\AgentAddress::class ), $c->get( Mcp\SkillResources::class ), $c->get( SkillResolver::class ) ) );
 		$c->set( McpBootstrap::class, static fn ( Container $c ): McpBootstrap => new McpBootstrap( $c->get( Requirements::class ), $c->get( Settings::class ), $c->get( ServerBuilder::class ) ) );

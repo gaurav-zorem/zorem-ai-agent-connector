@@ -14,8 +14,11 @@ defined( 'ABSPATH' ) || exit;
 use AiAgentOs\Abilities\Support\Access;
 
 use AiAgentOs\Abilities\Support\ContentTypes;
+use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\Schema;
+use AiAgentOs\Auth\AgentContext;
 use AiAgentOs\Governance\RiskClassifier;
+use AiAgentOs\Privacy\PiiRedactor;
 
 /**
  * Lists comments on posts, pages and supported custom post types.
@@ -23,7 +26,12 @@ use AiAgentOs\Governance\RiskClassifier;
  * Never returns the commenter's IP address or browser: the agent moderating
  * comments needs what was said and by whom, not where they were. The name
  * and email are under keys the PII masker knows (`display_name`, `email`),
- * so the agent that masks customer data sees them masked.
+ * so the agent that masks customer data sees them masked; the commenter's
+ * website is masked here for that agent.
+ *
+ * Only comments on items the post readers would show are returned
+ * (published, draft, pending or scheduled, with no password), never those on
+ * private or password-protected items.
  */
 final class GetComments {
 
@@ -82,24 +90,40 @@ final class GetComments {
 		list( $page, $per_page ) = Schema::paging_from( $input );
 
 		$args = array(
-			'status'    => self::STATUSES[ (string) ( $input['status'] ?? '' ) ] ?? 'all',
-			'type__in'  => self::TYPES,
-			'post_type' => array_keys( ContentTypes::supported() ),
-			'orderby'   => 'comment_date_gmt',
-			'order'     => 'DESC',
+			'status'      => self::STATUSES[ (string) ( $input['status'] ?? '' ) ] ?? 'all',
+			'type__in'    => self::TYPES,
+			'post_type'   => array_keys( ContentTypes::supported() ),
+			'post_status' => PostProjection::READABLE_STATUSES,
+			'orderby'     => 'comment_date_gmt',
+			'order'       => 'DESC',
 		);
 
 		if ( isset( $input['post_id'] ) ) {
 			$args['post_id'] = absint( $input['post_id'] );
 		}
 
-		$total    = (int) ( new \WP_Comment_Query() )->query( $args + array( 'count' => true ) );
-		$comments = ( new \WP_Comment_Query() )->query(
-			$args + array(
-				'number' => $per_page,
-				'offset' => ( $page - 1 ) * $per_page,
-			)
-		);
+		// Comments on password-protected items are left out. The posts table is joined because post_type is set.
+		$no_password = static function ( array $clauses ): array {
+			global $wpdb;
+
+			$clauses['where'] .= " AND {$wpdb->posts}.post_password = ''";
+
+			return $clauses;
+		};
+
+		add_filter( 'comments_clauses', $no_password );
+
+		try {
+			$total    = (int) ( new \WP_Comment_Query() )->query( $args + array( 'count' => true ) );
+			$comments = ( new \WP_Comment_Query() )->query(
+				$args + array(
+					'number' => $per_page,
+					'offset' => ( $page - 1 ) * $per_page,
+				)
+			);
+		} finally {
+			remove_filter( 'comments_clauses', $no_password );
+		}
 
 		$items = array();
 
@@ -120,6 +144,13 @@ final class GetComments {
 	 */
 	public static function project( \WP_Comment $comment ): array {
 		$status = wp_get_comment_status( $comment );
+		$agent  = AgentContext::get();
+		$url    = (string) $comment->comment_author_url;
+
+		// A commenter's website can name them; the PII masker does not know the generic `url` key.
+		if ( null !== $agent && $agent->masks_pii() && '' !== $url ) {
+			$url = PiiRedactor::MASK;
+		}
 
 		return array(
 			'id'        => (int) $comment->comment_ID,
@@ -133,7 +164,7 @@ final class GetComments {
 				'user_id'      => (int) $comment->user_id,
 				'display_name' => (string) $comment->comment_author,
 				'email'        => (string) $comment->comment_author_email,
-				'url'          => (string) $comment->comment_author_url,
+				'url'          => $url,
 			),
 		);
 	}

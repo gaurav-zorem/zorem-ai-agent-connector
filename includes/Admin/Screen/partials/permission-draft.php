@@ -65,7 +65,7 @@ $ai_agent_os_titles = array_map(
 			<?php $ai_agent_os_conflict = ! empty( $ai_agent_os_row['conflict'] ); ?>
 			<li class="aaos-pdraft__item<?php echo esc_attr( $ai_agent_os_conflict ? ' is-conflict' : '' ); ?>">
 				<label class="aaos-pdraft__label">
-					<input type="checkbox" class="aaos-pdraft__check" value="<?php echo esc_attr( (string) $ai_agent_os_row['ability'] ); ?>" data-aaos-pdraft-change <?php checked( ! $ai_agent_os_conflict ); ?>>
+					<input type="checkbox" class="aaos-pdraft__check" value="<?php echo esc_attr( (string) $ai_agent_os_row['ability'] ); ?>" data-aaos-pdraft-change data-aaos-pdraft-to="<?php echo esc_attr( (string) $ai_agent_os_row['to'] ); ?>" <?php checked( ! $ai_agent_os_conflict ); ?>>
 					<span class="aaos-pdraft__text">
 						<span class="aaos-pdraft__name"><?php echo esc_html( (string) $ai_agent_os_row['label'] ); ?></span>
 						<?php if ( '' !== (string) $ai_agent_os_row['section'] ) : ?>

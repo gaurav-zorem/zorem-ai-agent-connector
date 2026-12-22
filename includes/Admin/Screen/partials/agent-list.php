@@ -85,10 +85,10 @@ $ai_agent_os_detail_url = add_query_arg(
 					</p>
 				</div>
 				<div class="aaos-pagehead__pro">
-					<?php ai_agent_os_pro_note( __( 'Unlimited agents and skills', 'zorem-ai-agent-connector' ), 'add-agent-note' ); ?>
+					<?php ai_agent_os_pro_note( __( 'Unlimited agents, skills and any AI', 'zorem-ai-agent-connector' ), 'add-agent-note' ); ?>
 					<?php // More agents are Agents OS PRO: the button opens the Free vs PRO popup. ?>
 					<button type="button" class="aaos-btn aaos-btn--primary aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
-						title="<?php esc_attr_e( 'More agents are in Agents OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+						title="<?php esc_attr_e( 'More agents are in Zorem Agents OS Pro.', 'zorem-ai-agent-connector' ); ?>">
 						<span><?php esc_html_e( 'Add agent', 'zorem-ai-agent-connector' ); ?></span>
 					</button>
 				</div>
@@ -101,7 +101,7 @@ $ai_agent_os_detail_url = add_query_arg(
 						<?php esc_html_e( 'Click the agent’s name to set its permissions and connect an app.', 'zorem-ai-agent-connector' ); ?>
 					</p>
 					<button type="button" class="aaos-btn aaos-btn--ghost aaos-pro-action" data-zui-modal-toggle="aaos-add-agent-pro"
-						title="<?php esc_attr_e( 'Exporting agents is in Agents OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+						title="<?php esc_attr_e( 'Exporting agents is in Zorem Agents OS Pro.', 'zorem-ai-agent-connector' ); ?>">
 						<?php \Zorem\UI\icon( 'download' ); ?>
 						<span><?php esc_html_e( 'Export all agents', 'zorem-ai-agent-connector' ); ?></span>
 						<span class="zui-pro-feature__badge aaos-pro-action__badge"><?php esc_html_e( 'PRO', 'zorem-ai-agent-connector' ); ?></span>

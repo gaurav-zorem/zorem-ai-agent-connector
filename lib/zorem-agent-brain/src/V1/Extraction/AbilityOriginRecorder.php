@@ -70,13 +70,16 @@ final class AbilityOriginRecorder {
 	 * would hide each plugin's own ability registrars as well, leaving it
 	 * unable to attribute its own abilities to itself. The recorder is matched
 	 * by its path inside the kit, so it is skipped from whichever host's
-	 * bundled copy loaded; the gate is AI Agent OS's.
+	 * bundled copy loaded; the gate is matched in each host's own folder.
 	 *
 	 * @var array<int, string>
 	 */
 	private const OWN_FRAMES = array(
 		'/src/V1/Extraction/AbilityOriginRecorder.php',
-		'ai-agent-os/includes/Governance/AbilityGate.php',
+		// The gate in each host that has one, by its real folder: AI Agent OS PRO, its free build and the Connector.
+		'/ai-agent-os/includes/Governance/AbilityGate.php',
+		'/ai-agent-os-pro/includes/Governance/AbilityGate.php',
+		'/zorem-ai-agent-connector/includes/Governance/AbilityGate.php',
 	);
 
 	/**

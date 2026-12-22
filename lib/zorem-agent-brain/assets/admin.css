@@ -16,12 +16,13 @@
 	max-width: none;
 	padding: 24px;
 	display: grid;
-	gap: 16px;
+	/* One gap on every screen: 24px between cards, the same as the padding. */
+	gap: 24px;
 }
 
 .zui-scope .zorem-brain__body .zui-section {
 	display: grid;
-	gap: 16px;
+	gap: 24px;
 }
 
 /* A tab, filter or page opening in place (admin.js): the old view dims until the new one arrives. */
@@ -165,7 +166,7 @@
 
 .zui-scope .zorem-brain__overview {
 	display: grid;
-	gap: 20px;
+	gap: 24px;
 }
 
 .zui-scope .zorem-brain__card,
@@ -253,7 +254,7 @@
 .zui-scope .zorem-brain__columns {
 	display: grid;
 	grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
-	gap: 20px;
+	gap: 24px;
 	align-items: start;
 }
 
@@ -654,7 +655,7 @@
 
 .zui-scope .zorem-brain__ai {
 	display: grid;
-	gap: 20px;
+	gap: 24px;
 }
 
 .zui-scope .zorem-brain__status {
@@ -713,13 +714,13 @@
 .zui-scope .zorem-brain__aicols {
 	display: grid;
 	grid-template-columns: minmax( 0, 1.6fr ) minmax( 0, 1fr );
-	gap: 20px;
+	gap: 24px;
 	align-items: start;
 }
 
 .zui-scope .zorem-brain__aiside {
 	display: grid;
-	gap: 20px;
+	gap: 24px;
 }
 
 /* Three ways to connect, numbered. */
@@ -899,6 +900,119 @@
 .zui-scope .zorem-brain__inline {
 	margin-inline-start: 6px;
 	padding: 2px 8px;
+}
+
+/* AI connections: one row per AI (kit 1.4.0). */
+.zui-scope .zorem-brain__conns {
+	display: grid;
+	gap: 16px;
+}
+
+.zui-scope .zorem-brain__conns > .zorem-brain__fineprint,
+.zui-scope .zorem-brain__conns > .zorem-brain__meta {
+	margin: 0;
+}
+
+.zui-scope .zorem-brain__connlist {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.zui-scope .zorem-brain__conn {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding: 16px 20px;
+	border: 1px solid var(--zui-border, #e2e6ec);
+	border-radius: 10px;
+}
+
+.zui-scope .zorem-brain__conn.is-on {
+	border-color: #abefc6;
+}
+
+.zui-scope .zorem-brain__connhead {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+
+.zui-scope .zorem-brain__connmark {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	background: color-mix( in srgb, var(--zui-primary-600, #2563eb) 10%, var(--zui-surface, #fff) );
+	color: var(--zui-primary-600, #2563eb);
+	font-weight: 700;
+}
+
+.zui-scope .zorem-brain__conntitle {
+	display: grid;
+	flex: 1 1 auto;
+	gap: 2px;
+	min-width: 0;
+}
+
+.zui-scope .zorem-brain__conntitle .zorem-brain__meta {
+	margin: 0;
+	font-size: 12px;
+}
+
+.zui-scope .zorem-brain__connbadges {
+	display: flex;
+	flex: 0 0 auto;
+	gap: 6px;
+}
+
+.zui-scope .zorem-brain__connform {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.zui-scope .zorem-brain__connform > .zui-input,
+.zui-scope .zorem-brain__connform > .zui-select-wrap {
+	flex: 1 1 220px;
+	max-width: none;
+	min-width: 0;
+}
+
+.zui-scope .zorem-brain__connform button,
+.zui-scope .zorem-brain__connactions button {
+	flex: none;
+	white-space: nowrap;
+}
+
+.zui-scope .zorem-brain__connlabel {
+	flex: none;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.zui-scope .zorem-brain__connactions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.zui-scope .zorem-brain__connactions .zui-btn-ghost {
+	padding-inline: 8px;
+}
+
+.zui-scope .zorem-brain__danger {
+	color: #b42318;
+}
+
+.zui-scope .zorem-brain__ackdone {
+	margin: 0;
 }
 
 /* What the key pays for. */

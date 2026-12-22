@@ -699,6 +699,19 @@ final class AgentsController extends AbstractAdminController {
 	 * @return true|\WP_Error
 	 */
 	private function authority_over( Agent $agent ) {
+		/*
+		 * An agent that acts for the administrator, sees customer details
+		 * unmasked or may delete carries the administrator's authority, whatever
+		 * its grants: only an administrator may take a key to it.
+		 */
+		if ( ! \AiAgentOs\Core\Capabilities::may_take_credentials( $agent ) ) {
+			return $this->error(
+				'ai_agent_os_forbidden',
+				__( 'This agent acts for the administrator, sees customer details or may delete, so only a site administrator can issue credentials for it.', 'zorem-ai-agent-connector' ),
+				rest_authorization_required_code()
+			);
+		}
+
 		/**
 		 * Permission repository.
 		 *

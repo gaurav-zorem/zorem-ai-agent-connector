@@ -87,6 +87,17 @@ final class Installer {
 	public const TABLE_OAUTH_TOKENS = 'aaos_oauth_tokens';
 
 	/**
+	 * Agent accounts taken off a site by remove_agent_users() during this request.
+	 *
+	 * On a network, deleting a user from one site only takes it off that site;
+	 * remove_network_agent_users() removes from the network the ones left on no
+	 * site at all.
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $removed_agent_users = array();
+
+	/**
 	 * Full table name for a base name.
 	 *
 	 * @param string $basename One of the TABLE_* constants.
@@ -486,10 +497,52 @@ final class Installer {
 		foreach ( $ids as $id ) {
 			if ( \AiAgentOs\Agents\ShadowUserManager::is_agent_user( (int) $id ) && wp_delete_user( (int) $id, $heir ) ) {
 				++$deleted;
+
+				self::$removed_agent_users[] = (int) $id;
 			}
 		}
 
 		remove_role( self::AGENT_ROLE );
+
+		return $deleted;
+	}
+
+	/**
+	 * Remove from the network the agent accounts that remove_agent_users() took off their last site.
+	 *
+	 * Only ever called from uninstall.php, after every site was cleaned. On a
+	 * network, wp_delete_user() only takes an account off the current site, so
+	 * the account itself would stay behind. An account is removed only while it
+	 * still carries the agent marker, belongs to no site (a site that kept its
+	 * data still has it) and is not a network administrator. What it created was
+	 * already handed to each site's administrator. Does nothing on a single site.
+	 *
+	 * @return int Accounts removed from the network.
+	 */
+	public static function remove_network_agent_users(): int {
+		$ids = array_unique( self::$removed_agent_users );
+
+		self::$removed_agent_users = array();
+
+		if ( ! is_multisite() || array() === $ids ) {
+			return 0;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
+
+		$deleted = 0;
+
+		foreach ( $ids as $id ) {
+			$user = get_userdata( $id );
+
+			if ( false === $user || ! \AiAgentOs\Agents\ShadowUserManager::is_agent_user( $id ) || is_super_admin( $id ) || array() !== get_blogs_of_user( $id, true ) ) {
+				continue;
+			}
+
+			if ( wpmu_delete_user( $id ) ) {
+				++$deleted;
+			}
+		}
 
 		return $deleted;
 	}

@@ -65,30 +65,97 @@ final class ReviewController extends Controller {
 				),
 			)
 		);
-		$this->route( '/provider/key', \WP_REST_Server::DELETABLE, array( $this, 'forget_key' ) );
+		$this->route(
+			'/provider/key',
+			\WP_REST_Server::DELETABLE,
+			array( $this, 'forget_key' ),
+			array(
+				'provider' => array(
+					'type' => 'string',
+					'enum' => ProviderResolver::known_providers(),
+				),
+			)
+		);
+		$this->route(
+			'/provider/default',
+			\WP_REST_Server::CREATABLE,
+			array( $this, 'choose_default' ),
+			array(
+				'provider' => array(
+					'type'     => 'string',
+					'enum'     => ProviderResolver::known_providers(),
+					'required' => true,
+				),
+			)
+		);
+		$this->route(
+			'/provider/test',
+			\WP_REST_Server::CREATABLE,
+			array( $this, 'test' ),
+			array(
+				'provider' => array(
+					'type'     => 'string',
+					'enum'     => ProviderResolver::known_providers(),
+					'required' => true,
+				),
+				'key'      => array(
+					'type'      => 'string',
+					'maxLength' => 512,
+				),
+				'model'    => array(
+					'type'      => 'string',
+					'maxLength' => 120,
+				),
+			)
+		);
 		$this->route(
 			'/provider/model',
 			\WP_REST_Server::CREATABLE,
 			array( $this, 'choose_model' ),
 			array(
-				'model' => array(
+				'provider' => array(
+					'type' => 'string',
+					'enum' => ProviderResolver::known_providers(),
+				),
+				'model'    => array(
 					'type'      => 'string',
 					'required'  => true,
 					'maxLength' => 120,
 				),
 			)
 		);
-		$this->route( '/provider/models', \WP_REST_Server::CREATABLE, array( $this, 'refresh_models' ) );
+		$this->route(
+			'/provider/models',
+			\WP_REST_Server::CREATABLE,
+			array( $this, 'refresh_models' ),
+			array(
+				'provider' => array(
+					'type' => 'string',
+					'enum' => ProviderResolver::known_providers(),
+				),
+			)
+		);
 	}
 
 	/**
-	 * Choose the model for the current provider; '' for its default.
+	 * The provider a request names, or the site's provider.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 */
+	private function provider_of( \WP_REST_Request $request ): string {
+		$named = (string) $request['provider'];
+
+		return '' !== $named ? $named : (string) Brain::get( ProviderResolver::class )->resolve()['provider'];
+	}
+
+	/**
+	 * Choose a provider's model (the site's provider when none is named); '' for its default.
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return \WP_REST_Response
 	 */
 	public function choose_model( \WP_REST_Request $request ) {
-		$provider = (string) Brain::get( ProviderResolver::class )->resolve()['provider'];
+		$provider = $this->provider_of( $request );
 		$saved    = ModelChoice::save( $provider, (string) $request['model'] );
 
 		return $this->respond(
@@ -100,15 +167,16 @@ final class ReviewController extends Controller {
 	}
 
 	/**
-	 * Ask the provider for its model list again.
+	 * Ask a provider (the site's when none is named) for its model list again.
 	 *
+	 * @param \WP_REST_Request $request The request.
 	 * @return \WP_REST_Response
 	 */
-	public function refresh_models() {
-		$provider = (string) Brain::get( ProviderResolver::class )->resolve()['provider'];
+	public function refresh_models( \WP_REST_Request $request ) {
+		$provider = $this->provider_of( $request );
 
 		// The stored key is handed to the AI client by a lease; without one the provider cannot be asked.
-		Brain::get( ModelGateway::class )->lease( 'enrichment', ModelGateway::AUDIENCE_ADMIN );
+		Brain::get( ModelGateway::class )->lease_for( $provider, 'enrichment', ModelGateway::AUDIENCE_ADMIN );
 
 		return rest_ensure_response( array( 'models' => ModelChoice::models( $provider, true ) ) );
 	}
@@ -127,6 +195,8 @@ final class ReviewController extends Controller {
 				'label'        => ProviderResolver::label( $id ),
 				'constants'    => ProviderResolver::constants_for( $id ),
 				'client_ready' => ProviderResolver::client_ready( $id ),
+				'connection'   => Brain::get( ProviderResolver::class )->resolve_for( $id ),
+				'stored_key'   => Brain::get( CredentialStore::class )->describe( $id ),
 			);
 		}
 
@@ -138,6 +208,7 @@ final class ReviewController extends Controller {
 				'consent'             => Brain::get( ConsentLedger::class )->describe(),
 				'consent_version_now' => ConsentLedger::CURRENT_VERSION,
 				'stored_key'          => Brain::get( CredentialStore::class )->describe(),
+				'default'             => ProviderResolver::default_provider(),
 			)
 		);
 	}
@@ -178,17 +249,63 @@ final class ReviewController extends Controller {
 	public function store_key( \WP_REST_Request $request ) {
 		$stored = Brain::get( CredentialStore::class )->store( (string) $request['provider'], (string) $request['key'], get_current_user_id() );
 
-		return $this->respond( is_wp_error( $stored ) ? $stored : Brain::get( CredentialStore::class )->describe() );
+		return $this->respond( is_wp_error( $stored ) ? $stored : Brain::get( CredentialStore::class )->describe( (string) $request['provider'] ) );
 	}
 
 	/**
-	 * Delete the stored key.
+	 * Delete a provider's stored key, or every stored key when none is named.
 	 *
+	 * A site default left with no key at all is cleared, so the site goes back
+	 * to the first provider that has one rather than to none.
+	 *
+	 * @param \WP_REST_Request $request The request.
 	 * @return \WP_REST_Response
 	 */
-	public function forget_key() {
-		Brain::get( CredentialStore::class )->forget();
+	public function forget_key( \WP_REST_Request $request ) {
+		$provider = (string) $request['provider'];
 
-		return rest_ensure_response( Brain::get( CredentialStore::class )->describe() );
+		Brain::get( CredentialStore::class )->forget( $provider );
+
+		$default = ProviderResolver::default_provider();
+
+		if ( '' !== $default && ! Brain::get( ProviderResolver::class )->resolve_for( $default )['configured'] ) {
+			ProviderResolver::set_default( '' );
+		}
+
+		return rest_ensure_response( Brain::get( CredentialStore::class )->describe( $provider ) );
+	}
+
+	/**
+	 * Make a provider the site default.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function choose_default( \WP_REST_Request $request ) {
+		$provider = (string) $request['provider'];
+
+		if ( ! Brain::get( ProviderResolver::class )->resolve_for( $provider )['configured'] ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_not_connected', __( 'Connect this AI first.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
+		}
+
+		$saved = ProviderResolver::set_default( $provider );
+
+		return $this->respond( is_wp_error( $saved ) ? $saved : array( 'default' => $provider ) );
+	}
+
+	/**
+	 * Try a provider with one tiny prompt: the key being entered, or the configured one.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return \WP_REST_Response
+	 */
+	public function test( \WP_REST_Request $request ) {
+		$model = trim( (string) $request['model'] );
+
+		if ( '' !== $model && ! ModelChoice::is_model_id( $model ) ) {
+			$model = '';
+		}
+
+		return rest_ensure_response( Brain::get( ModelGateway::class )->test( (string) $request['provider'], trim( (string) $request['key'] ), $model ) );
 	}
 }

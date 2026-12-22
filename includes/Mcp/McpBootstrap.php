@@ -97,7 +97,34 @@ final class McpBootstrap {
 			return;
 		}
 
+		$this->define_bundled_version();
+
 		$adapter_class::instance();
+	}
+
+	/**
+	 * Define WP_MCP_VERSION when our bundled copy of the adapter is the one running.
+	 *
+	 * Since 0.7 the adapter, when it finds WP_MCP_VERSION undefined (that is,
+	 * when it runs as a bundled copy rather than as the MCP Adapter plugin),
+	 * calls _deprecated_function() and then defines the constant itself. This
+	 * plugin bundles it on purpose, so it works on activation; with WP_DEBUG on,
+	 * that notice would fill the debug log on each MCP request, and with errors
+	 * displayed it would break the JSON the agent reads. Defining the constant
+	 * first leaves the same end state without the notice. When the MCP Adapter
+	 * plugin is active, its copy loads instead and defines the constant itself.
+	 */
+	private function define_bundled_version(): void {
+		if ( defined( 'WP_MCP_VERSION' ) || 'bundled' !== ( $this->requirements->detect_adapter()['provenance'] ?? '' ) ) {
+			return;
+		}
+
+		$version = (string) ( $this->requirements->detect_adapter()['version'] ?? '' );
+
+		if ( '' !== $version ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- The MCP Adapter's own constant, which it would define itself.
+			define( 'WP_MCP_VERSION', $version );
+		}
 	}
 
 	/**

@@ -83,7 +83,15 @@ final class UsageTracking {
 	 * Load the library and register hooks. On every request: the weekly report runs from cron.
 	 */
 	public function register(): void {
+		// Before the library's own handlers: only an administrator answers for the whole site.
+		add_action( 'admin_init', array( $this, 'guard_answer' ), 0 );
+
 		require_once AI_AGENT_OS_PATH . 'zorem-tracking/zorem-tracking.php';
+
+		// An older copy loaded first by another Zorem plugin may not fit this plugin's subclass: then nothing is tracked, and nothing breaks.
+		if ( ! self::library_fits() ) {
+			return;
+		}
 
 		// Own object, not WC_Trackers::get_instance(): that one belongs to whichever Zorem plugin loads first.
 		$this->tracker = new UsageTracker(
@@ -112,7 +120,73 @@ final class UsageTracking {
 	}
 
 	/**
-	 * Whether the popup shows: this plugin's screen, someone who manages it, not answered yet.
+	 * Whether the loaded WC_Trackers class is one this plugin's subclass can use.
+	 *
+	 * Whichever Zorem plugin loads first defines the class; an older copy may
+	 * lack a property or method used here, or take other constructor arguments.
+	 */
+	public static function library_fits(): bool {
+		if ( ! class_exists( 'WC_Trackers', false ) ) {
+			return false;
+		}
+
+		foreach ( array( 'plugin_name', 'plugin_slug', 'plugin_slug_with_hyphens', 'setting_page_type', 'setting_page_location', 'parent_menu_type', 'menu_slug', 'user_id' ) as $property ) {
+			if ( ! property_exists( 'WC_Trackers', $property ) ) {
+				return false;
+			}
+		}
+
+		foreach ( array( 'get_all_plugins', 'ast_activate_usage_data_fun', 'ast_skip_usage_data_fun', 'send_tracking_data', 'enqueue_plugin_styles', 'load_admin_page' ) as $method ) {
+			if ( ! method_exists( 'WC_Trackers', $method ) ) {
+				return false;
+			}
+		}
+
+		$reflection = new \ReflectionClass( 'WC_Trackers' );
+
+		if ( $reflection->isFinal() ) {
+			return false;
+		}
+
+		$constructor = $reflection->getConstructor();
+
+		return null !== $constructor && $constructor->isPublic() && 8 === $constructor->getNumberOfParameters();
+	}
+
+	/**
+	 * The two answers to the popup, as admin-ajax actions.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function answer_actions(): array {
+		return array(
+			self::OPTION_PREFIX . 'activate_usage_data',
+			self::OPTION_PREFIX . 'skip_usage_data',
+		);
+	}
+
+	/**
+	 * Refuse an answer to the popup from anyone but an administrator.
+	 *
+	 * The library checks a nonce but no capability, so anyone who could open
+	 * this plugin's screen could decide what the whole site shares with Zorem.
+	 * Runs on admin_init, priority 0, before admin-ajax calls the library.
+	 */
+	public function guard_answer(): void {
+		if ( ! wp_doing_ajax() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.CSRF.NonceVerification -- Only reads which action is asked for, to refuse it.
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+
+		if ( in_array( $action, self::answer_actions(), true ) && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( null, 403 );
+		}
+	}
+
+	/**
+	 * Whether the popup shows: this plugin's screen, an administrator, not answered yet.
 	 */
 	private function is_due(): bool {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.CSRF.NonceVerification -- Read-only: which screen is showing.
@@ -120,6 +194,7 @@ final class UsageTracking {
 
 		return AdminMenu::MENU_SLUG === $page
 			&& current_user_can( Capabilities::MANAGE )
+			&& current_user_can( 'manage_options' )
 			&& ! get_option( self::OPTION_PREFIX . 'usage_data_selector' );
 	}
 
@@ -143,14 +218,80 @@ final class UsageTracking {
 	}
 
 	/**
-	 * Print the library's popup.
+	 * Print the popup.
+	 *
+	 * This plugin's own copy of the library's box (zorem-tracking/views/, never
+	 * edited), with the same ids, classes and form fields so the library's
+	 * script and handlers work unchanged. Two differences: both boxes start
+	 * unticked, so nothing is shared without a tick, and the text says what is
+	 * sent, the admin email address and the site address included.
 	 */
 	public function popup(): void {
-		if ( $this->is_due() && null !== $this->tracker ) {
-			echo '<div id="aaos-usage-popup">';
-			$this->tracker->usage_data_signup_box();
-			echo '</div>';
+		if ( ! $this->is_due() || null === $this->tracker ) {
+			return;
 		}
+
+		$slug = (string) $this->tracker->plugin_slug_with_hyphens;
+		?>
+		<div id="aaos-usage-popup">
+			<div class="zorem-layout popupwrapper" style="text-align: left !important;">
+				<div id="ast_usagedata_connect" class="ud-box-container">
+					<div class="ud-content">
+						<h2>
+							<?php
+							/* translators: %s: plugin name. */
+							echo esc_html( sprintf( __( 'Help us improve %s', 'zorem-ai-agent-connector' ), AI_AGENT_OS_NAME ) );
+							?>
+						</h2>
+						<p><?php esc_html_e( 'Choose what you share with Zorem. Nothing is sent unless you tick a box below, and you can stop at any time.', 'zorem-ai-agent-connector' ); ?></p>
+						<p>
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: 1: the site's admin email address, 2: the site address. */
+									__( 'Either choice sends this site\'s admin email address (%1$s) and site address (%2$s) to zorem.com. Basic site information adds your WordPress, PHP and database versions, language, server settings, theme, active plugins, the store\'s currency and country, and this plugin\'s on/off settings, once a week. No customer or order information is sent.', 'zorem-ai-agent-connector' ),
+									(string) get_option( 'admin_email' ),
+									home_url()
+								)
+							);
+							?>
+						</p>
+						<p style="margin-bottom: 0;">
+							<a href="https://www.zorem.com/plugins-usage-tracking/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'What we collect and how we use it', 'zorem-ai-agent-connector' ); ?></a>
+						</p>
+					</div>
+					<form id="usage_data_form" action="" method="POST">
+						<ul class="ud-checkbox">
+							<li>
+								<label for="<?php echo esc_attr( $slug ); ?>_optin_email_notification">
+									<input type="hidden" name="<?php echo esc_attr( $slug ); ?>_optin_email_notification" value="0">
+									<input type="checkbox" id="<?php echo esc_attr( $slug ); ?>_optin_email_notification" name="<?php echo esc_attr( $slug ); ?>_optin_email_notification" value="1">
+									<span class="label"><?php esc_html_e( 'Email me about security and feature updates (sends the admin email address and site address)', 'zorem-ai-agent-connector' ); ?></span>
+								</label>
+							</li>
+							<li>
+								<label for="<?php echo esc_attr( $slug ); ?>_enable_usage_data">
+									<input type="hidden" name="<?php echo esc_attr( $slug ); ?>_enable_usage_data" value="0">
+									<input type="checkbox" id="<?php echo esc_attr( $slug ); ?>_enable_usage_data" name="<?php echo esc_attr( $slug ); ?>_enable_usage_data" value="1">
+									<span class="label"><?php esc_html_e( 'Share basic site information each week (with the admin email address and site address)', 'zorem-ai-agent-connector' ); ?></span>
+								</label>
+							</li>
+						</ul>
+						<div class="ud-actions">
+							<input type="hidden" name="action" value="<?php echo esc_attr( $slug ); ?>_activate_usage_data">
+							<?php wp_nonce_field( $slug . '_usage_data_form', $slug . '_usage_data_form_nonce' ); ?>
+							<button class="button button-primary submit_usage_data" tabindex="1" type="submit" disabled><?php esc_html_e( 'Allow & Continue', 'zorem-ai-agent-connector' ); ?></button>
+							<button id="<?php echo esc_attr( $slug ); ?>_ud_skip_activation" class="button button-secondary skip_usage_data" tabindex="2" type="button"><?php esc_html_e( 'Skip', 'zorem-ai-agent-connector' ); ?></button>
+						</div>
+					</form>
+					<form id="skip_usage_data_form" action="" method="POST">
+						<input type="hidden" name="action" value="<?php echo esc_attr( $slug ); ?>_skip_usage_data">
+						<?php wp_nonce_field( $slug . '_usage_skip_form', $slug . '_usage_skip_form_nonce' ); ?>
+					</form>
+				</div>
+			</div>
+		</div>
+		<?php
 	}
 
 	/**

@@ -33,6 +33,12 @@ final class SkillRepository {
 	/** Option holding every skill, by id. */
 	public const OPTION = 'ai_agent_os_skills';
 
+	/** Option held while a new skill is saved, so two saves at once cannot pass the limit together. */
+	public const LOCK_OPTION = 'ai_agent_os_skills_lock';
+
+	/** Seconds after which a lock left by a failed request is ignored. */
+	private const LOCK_TTL = 30;
+
 	/** Agent meta key: the ids of the skills the agent has, in the order they were assigned. */
 	public const META = 'skill_ids';
 
@@ -141,6 +147,30 @@ final class SkillRepository {
 			return $clean;
 		}
 
+		// Two saves at once must not both pass the limit check.
+		if ( ! $this->lock() ) {
+			return new \WP_Error( 'ai_agent_os_skill_busy', __( 'Another skill is being saved. Try again in a moment.', 'zorem-ai-agent-connector' ), array( 'status' => 409 ) );
+		}
+
+		try {
+			wp_cache_delete( self::OPTION, 'options' );
+
+			if ( ! $this->can_add() ) {
+				return $this->limit_error();
+			}
+
+			return $this->insert( $clean );
+		} finally {
+			delete_option( self::LOCK_OPTION );
+		}
+	}
+
+	/**
+	 * Store a new, already cleaned skill.
+	 *
+	 * @param array<string, mixed> $clean Cleaned title, description, content, abilities.
+	 */
+	private function insert( array $clean ): Skill {
 		$stored = $this->stored();
 		$id     = array() === $stored ? 1 : max( array_map( 'intval', array_keys( $stored ) ) ) + 1;
 		$now    = current_time( 'mysql', true );
@@ -443,6 +473,28 @@ final class SkillRepository {
 	}
 
 	/**
+	 * Take the save lock, or false while another save holds it.
+	 *
+	 * One add_option() is one INSERT on a unique key, so only one request gets it.
+	 * A lock older than LOCK_TTL was left by a request that died, and is taken over.
+	 */
+	private function lock(): bool {
+		if ( add_option( self::LOCK_OPTION, time(), '', false ) ) {
+			return true;
+		}
+
+		wp_cache_delete( self::LOCK_OPTION, 'options' );
+
+		if ( (int) get_option( self::LOCK_OPTION, 0 ) >= time() - self::LOCK_TTL ) {
+			return false;
+		}
+
+		delete_option( self::LOCK_OPTION );
+
+		return add_option( self::LOCK_OPTION, time(), '', false );
+	}
+
+	/**
 	 * Write the skills.
 	 *
 	 * @param array<int, array<string, mixed>> $stored Skills by id.
@@ -466,7 +518,7 @@ final class SkillRepository {
 			'ai_agent_os_skill_limit',
 			sprintf(
 				/* translators: %d: most skills allowed. */
-				_n( 'Zorem Agents OS keeps %d skill. Edit or delete it, or upgrade to Agents OS PRO for unlimited skills.', 'Zorem Agents OS keeps %d skills. Edit or delete one, or upgrade to Agents OS PRO for unlimited skills.', self::LIMIT, 'zorem-ai-agent-connector' ),
+				_n( 'Zorem Agents OS keeps %d skill. Edit or delete it, or upgrade to Zorem Agents OS Pro for unlimited skills.', 'Zorem Agents OS keeps %d skills. Edit or delete one, or upgrade to Zorem Agents OS Pro for unlimited skills.', self::LIMIT, 'zorem-ai-agent-connector' ),
 				self::LIMIT
 			),
 			array( 'status' => 400 )

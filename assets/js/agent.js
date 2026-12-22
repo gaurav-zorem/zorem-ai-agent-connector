@@ -86,7 +86,12 @@
 		const abilities = $panel
 			.find( '[data-aaos-pdraft-change]:checked' )
 			.map( function () {
-				return this.value;
+				// With the level shown: the server saves it only if the request still asks for that level.
+				return (
+					this.value +
+					':' +
+					( this.getAttribute( 'data-aaos-pdraft-to' ) || '' )
+				);
 			} )
 			.get();
 

@@ -131,7 +131,7 @@ final class ExtractionQueue {
 			 * observed since the job was created.
 			 */
 			if ( in_array( $existing['status'] ?? '', array( self::STATUS_QUEUED, self::STATUS_RUNNING, self::STATUS_PARTIAL ), true ) ) {
-				$jobs[ $slug ] = array_merge( $existing, $this->hints( $slug, $hints ) );
+				$jobs[ $slug ] = array_merge( $existing, $this->hints( $hints, $existing ) );
 				$this->save( $jobs );
 
 				return;
@@ -153,7 +153,7 @@ final class ExtractionQueue {
 				'scan'            => array(),
 				'last_error'      => '',
 			),
-			$this->hints( $slug, $hints )
+			$this->hints( $hints )
 		);
 
 		$this->save( $jobs );
@@ -250,6 +250,9 @@ final class ExtractionQueue {
 	public function next(): ?array {
 		$jobs = $this->all();
 		$open = array();
+
+		// Sizes are measured here, in the background tick, not when a job is added.
+		$this->measure_unsized( $jobs );
 
 		foreach ( $jobs as $slug => $job ) {
 			if ( ! is_array( $job ) ) {
@@ -479,22 +482,48 @@ final class ExtractionQueue {
 	/**
 	 * Ordering hints for a job.
 	 *
-	 * @param string               $slug  Plugin slug.
-	 * @param array<string, mixed> $hints Caller-supplied hints.
+	 * The size is not measured here. Measuring walks the plugin's whole folder,
+	 * and enqueueing happens during plugin activation and update requests; the
+	 * size is only needed to order the queue, so next() measures it in the
+	 * background tick. An existing job keeps the size it already has.
+	 *
+	 * @param array<string, mixed>      $hints    Caller-supplied hints.
+	 * @param array<string, mixed>|null $existing The job being refreshed, if any.
 	 * @return array<string, mixed>
 	 */
-	private function hints( string $slug, array $hints ): array {
-		$size = $hints['size'] ?? null;
-
-		if ( null === $size ) {
-			$measured = $this->locator->measure( $slug );
-			$size     = $measured['bytes'];
-		}
+	private function hints( array $hints, ?array $existing = null ): array {
+		$size = $hints['size'] ?? ( $existing['size'] ?? null );
 
 		return array(
 			'has_abilities' => (bool) ( $hints['has_abilities'] ?? false ),
-			'size'          => (int) $size,
+			'size'          => null === $size ? null : (int) $size,
 		);
+	}
+
+	/**
+	 * Measure the open jobs that have no size yet, and keep the result.
+	 *
+	 * @param array<string, array<string, mixed>> $jobs Jobs, slug => job. Updated in place.
+	 */
+	private function measure_unsized( array &$jobs ): void {
+		$measured = false;
+
+		foreach ( $jobs as $slug => $job ) {
+			if ( ! is_array( $job ) || isset( $job['size'] ) ) {
+				continue;
+			}
+
+			if ( ! in_array( $job['status'] ?? '', array( self::STATUS_QUEUED, self::STATUS_RUNNING ), true ) ) {
+				continue;
+			}
+
+			$jobs[ $slug ]['size'] = (int) $this->locator->measure( (string) $slug )['bytes'];
+			$measured              = true;
+		}
+
+		if ( $measured ) {
+			$this->save( $jobs );
+		}
 	}
 
 	/**

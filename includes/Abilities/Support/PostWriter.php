@@ -11,6 +11,8 @@ namespace AiAgentOs\Abilities\Support;
 
 defined( 'ABSPATH' ) || exit;
 
+use AiAgentOs\Auth\AgentContext;
+
 /**
  * The one write path behind create/update post, page and CPT item.
  *
@@ -22,11 +24,20 @@ defined( 'ABSPATH' ) || exit;
  * publish. Private and scheduled items stay a person's decision. Content is
  * passed through wp_kses_post(), and the agent never holds `unfiltered_html`, so
  * WordPress filters it again on save.
+ *
+ * Taking a published blog post off the site is destructive, as in AI Agent OS
+ * PRO (where unpublish-post is destructive): through here it needs the agent's
+ * destructive switch on. This holds for every caller, the custom post type
+ * abilities included. Publishing stays an ordinary change, as PRO's
+ * publish-post is.
  */
 final class PostWriter {
 
 	/** Statuses a write may set. */
 	public const WRITABLE_STATUSES = array( 'draft', 'pending', 'publish' );
+
+	/** Statuses that put an item on the site, now or at a set time. */
+	public const LIVE_STATUSES = array( 'publish', 'future' );
 
 	/** Capabilities a post write is lent. */
 	public const POST_WRITE_CAPS = array( 'edit_posts', 'edit_others_posts', 'edit_published_posts', 'publish_posts' );
@@ -125,7 +136,7 @@ final class PostWriter {
 			return self::forbidden();
 		}
 
-		$postarr = self::fields( $type, $input, array( 'post_status' => 'draft' ) );
+		$postarr = self::fields( $type, $input, array( 'post_status' => 'draft' ), null );
 
 		if ( $postarr instanceof \WP_Error ) {
 			return $postarr;
@@ -165,7 +176,7 @@ final class PostWriter {
 		}
 
 		$type    = get_post_type_object( $post->post_type );
-		$postarr = $type instanceof \WP_Post_Type ? self::fields( $type, $input, array() ) : self::forbidden();
+		$postarr = $type instanceof \WP_Post_Type ? self::fields( $type, $input, array(), $post ) : self::forbidden();
 
 		if ( $postarr instanceof \WP_Error ) {
 			return $postarr;
@@ -184,9 +195,10 @@ final class PostWriter {
 	 * @param \WP_Post_Type        $type     The item's post type.
 	 * @param array<string, mixed> $input    Ability input.
 	 * @param array<string, mixed> $defaults Fields to start from.
+	 * @param \WP_Post|null        $current  The item being updated, or null for a new one.
 	 * @return array<string, mixed>|\WP_Error
 	 */
-	private static function fields( \WP_Post_Type $type, array $input, array $defaults ) {
+	private static function fields( \WP_Post_Type $type, array $input, array $defaults, ?\WP_Post $current ) {
 		$postarr = $defaults;
 
 		if ( isset( $input['title'] ) ) {
@@ -211,6 +223,12 @@ final class PostWriter {
 
 		if ( 'publish' === ( $postarr['post_status'] ?? '' ) && ! current_user_can( $type->cap->publish_posts ) ) {
 			return self::forbidden();
+		}
+
+		$refused = self::unpublishing_refusal( $type, $postarr, $current );
+
+		if ( null !== $refused ) {
+			return $refused;
 		}
 
 		if ( isset( $input['parent_id'] ) && $type->hierarchical ) {
@@ -242,6 +260,42 @@ final class PostWriter {
 		}
 
 		return $postarr;
+	}
+
+	/**
+	 * Why this write may not take a published blog post off the site, or null when it may.
+	 *
+	 * Moving a published or scheduled post to another status is destructive
+	 * (PRO's unpublish-post), so the agent needs its destructive switch on.
+	 * Without an agent (a person's own call) nothing is refused here.
+	 *
+	 * @param \WP_Post_Type        $type    The item's post type.
+	 * @param array<string, mixed> $postarr The fields about to be saved.
+	 * @param \WP_Post|null        $current The item being updated, or null.
+	 */
+	private static function unpublishing_refusal( \WP_Post_Type $type, array $postarr, ?\WP_Post $current ): ?\WP_Error {
+		if ( 'post' !== $type->name || ! $current instanceof \WP_Post || ! isset( $postarr['post_status'] ) ) {
+			return null;
+		}
+
+		$status         = (string) $postarr['post_status'];
+		$current_status = (string) $current->post_status;
+
+		if ( ! in_array( $current_status, self::LIVE_STATUSES, true ) || $status === $current_status ) {
+			return null;
+		}
+
+		$agent = AgentContext::get();
+
+		if ( null === $agent || $agent->allows_destructive() ) {
+			return null;
+		}
+
+		return new \WP_Error(
+			'ai_agent_os_unpublish_destructive',
+			__( 'This post is published or scheduled. Taking it off the site is a destructive change: turn on destructive actions for this agent, or change it in WP Admin.', 'zorem-ai-agent-connector' ),
+			array( 'status' => 403 )
+		);
 	}
 
 	/**

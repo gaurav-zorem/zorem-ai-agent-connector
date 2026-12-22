@@ -73,6 +73,15 @@ final class CimdFetcher {
 	private const CACHE_TTL = HOUR_IN_SECONDS;
 
 	/**
+	 * How long a refusal is reused, in seconds.
+	 *
+	 * Short, so a client that fixes its document is not kept out for long,
+	 * but long enough that reloading the consent screen does not wait out
+	 * another DNS lookup and five-second fetch every time.
+	 */
+	private const FAILURE_TTL = MINUTE_IN_SECONDS;
+
+	/**
 	 * The host and address the in-flight request is pinned to.
 	 *
 	 * @var array{host: string, ip: string}|null
@@ -109,15 +118,26 @@ final class CimdFetcher {
 			return $cached;
 		}
 
+		$failure_key = 'ai_agent_os_cimd_fail_' . md5( $url );
+		$failure     = get_transient( $failure_key );
+
+		if ( is_string( $failure ) && '' !== $failure ) {
+			return $this->refuse( $failure );
+		}
+
 		$target = $this->check_url( $url );
 
 		if ( is_wp_error( $target ) ) {
+			set_transient( $failure_key, $target->get_error_message(), self::FAILURE_TTL );
+
 			return $target;
 		}
 
 		$document = $this->request( $url, $target['host'], $target['ip'] );
 
 		if ( is_wp_error( $document ) ) {
+			set_transient( $failure_key, $document->get_error_message(), self::FAILURE_TTL );
+
 			return $document;
 		}
 

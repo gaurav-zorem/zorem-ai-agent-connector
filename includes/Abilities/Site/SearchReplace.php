@@ -12,7 +12,7 @@ namespace AiAgentOs\Abilities\Site;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Access;
-
+use AiAgentOs\Abilities\Support\BlockMarkup;
 use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\PostReader;
 use AiAgentOs\Abilities\Support\PostWriter;
@@ -28,7 +28,9 @@ use AiAgentOs\Governance\RiskClassifier;
  * The text matched is literal, not a pattern. The save goes through
  * wp_update_post(), so a revision is kept and the change can be undone.
  * Like every write the agent makes, the saved content passes the markup filter, so a
- * replacement cannot add a script.
+ * replacement cannot add a script; when the filter would remove anything,
+ * the call is refused rather than saving a stripped item. Password-protected
+ * items are refused, because the match count would reveal their content.
  */
 final class SearchReplace {
 
@@ -106,6 +108,11 @@ final class SearchReplace {
 			return PostWriter::forbidden();
 		}
 
+		// Its content is hidden from agents (PostProjection), so a match count must not reveal it either.
+		if ( '' !== (string) $post->post_password ) {
+			return self::protected_refusal();
+		}
+
 		$search  = mb_substr( (string) ( $input['search'] ?? '' ), 0, self::SEARCH_MAX );
 		$replace = mb_substr( (string) ( $input['replace'] ?? '' ), 0, self::REPLACE_MAX );
 
@@ -132,11 +139,40 @@ final class SearchReplace {
 			);
 		}
 
+		$original = (string) $post->post_content;
+		$changed  = str_replace( $search, $replace, $original );
+
+		// A search that cuts into a block comment would break the page.
+		if ( BlockMarkup::is_balanced( $original ) && ! BlockMarkup::is_balanced( $changed ) ) {
+			return new \WP_Error(
+				'ai_agent_os_unbalanced_blocks',
+				__( 'This replacement would break the item\'s block markup (a block comment would be cut or left open). Search for text inside a block, not across block comments.', 'zorem-ai-agent-connector' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		/*
+		 * Every agent write passes the markup filter. Saving the whole content
+		 * through it would also strip embeds, scripts or SVG elsewhere in the
+		 * item, which the agent never asked to change, so refuse instead.
+		 */
+		$clean = wp_kses_post( $changed );
+
+		if ( self::markup( $clean ) !== self::markup( $changed ) ) {
+			return new \WP_Error(
+				'ai_agent_os_markup_would_be_removed',
+				self::markup( wp_kses_post( $original ) ) !== self::markup( $original )
+					? __( 'This item contains markup that agents may not save (such as embeds, scripts, forms or SVG), and saving it would remove that markup. Edit this item in WP Admin instead.', 'zorem-ai-agent-connector' )
+					: __( 'The replacement contains markup that agents may not add (such as a script, an embed or an event attribute). Use plain text or allowed HTML.', 'zorem-ai-agent-connector' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		$saved = wp_update_post(
 			wp_slash(
 				array(
 					'ID'           => $post->ID,
-					'post_content' => wp_kses_post( str_replace( $search, $replace, (string) $post->post_content ) ),
+					'post_content' => $clean,
 				)
 			),
 			true
@@ -153,5 +189,42 @@ final class SearchReplace {
 			'replacements' => $count,
 			'item'         => $fresh instanceof \WP_Post ? PostProjection::summary( $fresh ) : null,
 		);
+	}
+
+	/**
+	 * The refusal for a password-protected item.
+	 */
+	public static function protected_refusal(): \WP_Error {
+		return new \WP_Error(
+			'ai_agent_os_password_protected',
+			__( 'This item is password-protected, so agents cannot read or search its content. Edit it in WP Admin instead.', 'zorem-ai-agent-connector' ),
+			array( 'status' => 403 )
+		);
+	}
+
+	/**
+	 * The elements and attribute names in some HTML, in order: what the markup filter can remove.
+	 *
+	 * Quoting, spacing and entities are left out, because the filter only
+	 * normalises those.
+	 *
+	 * @param string $html HTML.
+	 * @return array<int, string>
+	 */
+	public static function markup( string $html ): array {
+		$tags = array();
+
+		preg_match_all( '#<(/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>#', $html, $matches, PREG_SET_ORDER );
+
+		foreach ( $matches as $match ) {
+			preg_match_all( '#([a-zA-Z_:][a-zA-Z0-9_:.-]*)\s*=#', $match[3], $attributes );
+
+			$names = array_map( 'strtolower', $attributes[1] );
+			sort( $names );
+
+			$tags[] = $match[1] . strtolower( $match[2] ) . ( array() !== $names ? ' ' . implode( ' ', $names ) : '' );
+		}
+
+		return $tags;
 	}
 }

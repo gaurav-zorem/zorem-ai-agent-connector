@@ -68,19 +68,29 @@ final class GrantAuthority {
 			return true;
 		}
 
+		// The agent tools act with the authority of the administrator behind the agent, so only one may hand them out.
+		if ( \AiAgentOs\Abilities\Agents\AgentManagementGuard::is_management_ability( $ability_name ) ) {
+			return false;
+		}
+
 		$ability = $this->inventory->get( $ability_name );
 
 		if ( ! $ability instanceof \WP_Ability ) {
 			return false;
 		}
 
-		$caps = $this->cap_maps->resolve( $ability );
-
-		if ( null === $caps ) {
+		if ( null === $this->cap_maps->resolve( $ability ) ) {
 			return false;
 		}
 
-		foreach ( $caps as $cap ) {
+		/*
+		 * Judge every capability the ability declares, including the ones that
+		 * are never lent to a person's request. resolve() drops those, so an
+		 * ability declaring only `manage_options` would otherwise pass with
+		 * nothing to check, and an agent acting for the administrator would
+		 * then be lent it at run time.
+		 */
+		foreach ( $this->cap_maps->declared( $ability ) as $cap ) {
 			if ( ! user_can( $user_id, $cap ) ) {
 				return false;
 			}

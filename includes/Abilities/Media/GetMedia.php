@@ -88,7 +88,8 @@ final class GetMedia {
 		$items = array();
 
 		foreach ( $query->posts as $attachment ) {
-			if ( $attachment instanceof \WP_Post ) {
+			// A file attached to an item the caller may not read (private, or someone else's draft) is left out.
+			if ( $attachment instanceof \WP_Post && ( (int) $attachment->post_parent < 1 || current_user_can( 'read_post', $attachment->ID ) ) ) {
 				$items[] = self::project( $attachment );
 			}
 		}

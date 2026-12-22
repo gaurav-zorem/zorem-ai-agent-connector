@@ -5,8 +5,8 @@ Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 5.0
-WC tested up to: 11.3.1
-Stable tag: 1.7
+WC tested up to: 11.4.1
+Stable tag: 2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,17 +19,20 @@ Connect Claude, ChatGPT or any AI app to WordPress over MCP. The AI gets its own
 Zorem Agents OS gives Claude, ChatGPT, Grok or any MCP app its own agent on your site. You choose what the agent may do, and you can switch it off in one click.
 
 * **Save time.** Ask in plain words: "Draft a post about our summer sale", "Reply to the newest comment", "What orders came in today?"
-* **Stay in control.** Set each tool to Off, View or Change. A tool that is off cannot be used.
+* **Stay in control.** Set a whole section to Off, View only or Full, or grant permissions one at a time. A permission that is off cannot be used.
 * **Start in minutes.** Your agent is ready when you activate the plugin. Copy its address into your AI app and approve one screen.
 
 Built by Zorem, an Official WooCommerce Partner. Our free plugins have 80,000+ active installs.
 
-= Agents OS PRO: More Agents, More Control =
+= Zorem Agents OS Pro: More Agents, More Control =
 
-The free plugin gives you one agent and its permissions. **[Agents OS PRO](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=top)** is for stores and teams that give AI real work:
+The free plugin gives you one agent and its permissions. **[Zorem Agents OS Pro](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=top)** is for stores and teams that give AI real work:
 
 * **One agent for each job.** Separate agents for support, fulfillment, suppliers, shopping or your team, each with its own permissions. Switch one off and the others keep working.
-* **Approve risky actions first.** "Ask me first" can hold each delete, cancel and refund until you say yes.
+* **Approve risky actions first.** "Ask me first" can hold each delete, cancel and refund until you say yes. You can undo many approved changes for 7 days.
+* **Let agents work on a timetable.** Jobs run by themselves, with 13 ready-made recipes for Zorem plugins. Every change a job wants waits for your yes.
+* **Choose the AI for each agent.** Claude, ChatGPT, Gemini, DeepSeek or Grok, with your own key.
+* **Send emails and draft Brevo campaigns.** A campaign goes out only after you approve it.
 * **See everything AI did.** The Activity Log keeps each request, change and refusal, with CSV export.
 * **Know when something is wrong.** Alerts by email or Slack, and a weekly or monthly report.
 * **Limit fast or large changes.** Set how many items, how big a price change and how many changes in 10 minutes.
@@ -38,11 +41,11 @@ The free plugin gives you one agent and its permissions. **[Agents OS PRO](https
 
 Your agent, its permissions and your connected apps carry over when you upgrade.
 
-**👉 [See Agents OS PRO](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=top)**
+**👉 [See Zorem Agents OS Pro](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=top)**
 
 https://www.youtube.com/watch?v=IDAZMM6Oefg
 
-*The video shows Agents OS PRO.*
+*The video shows Zorem Agents OS Pro.*
 
 = The Security Layer, Included Free =
 
@@ -73,7 +76,7 @@ An AI app with your admin login can do everything you can. An agent can do only 
 
 **Shipping and delivery**
 
-* [Advanced Shipment Tracking PRO](https://www.zorem.com/product/woocommerce-advanced-shipment-tracking/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=add-ons): tracking for 950+ carriers, branded emails and PayPal tracking sync.
+* [Advanced Shipment Tracking PRO](https://www.zorem.com/product/woocommerce-advanced-shipment-tracking/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=add-ons): tracking for 1010+ carriers, branded emails and PayPal tracking sync.
 * [Estimated Delivery Date PRO](https://www.zorem.com/product/estimated-delivery-date-pro/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=add-ons): show shoppers when their order will arrive.
 * [Advanced Local Pickup PRO](https://www.zorem.com/product/zorem-local-pickup-pro/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=add-ons): pickup locations, time slots and "ready for pickup" emails.
 
@@ -98,7 +101,7 @@ An AI app with your admin login can do everything you can. An agent can do only 
 = Documentation and Support =
 
 * [Documentation for this plugin](https://docs.zorem.com/docs/zorem-ai-agent-connector/)
-* [Documentation for Agents OS PRO](https://docs.zorem.com/docs/ai-agent-os/)
+* [Documentation for Zorem Agents OS Pro](https://docs.zorem.com/docs/ai-agent-os/)
 * [Support forum](https://wordpress.org/support/plugin/zorem-ai-agent-connector/)
 
 == Privacy ==
@@ -107,7 +110,7 @@ This plugin sends no data about your site anywhere by default. It downloads mess
 
 **The agent you connect.** The agent reaches your site only through its MCP address, after you approve its sign-in or with the token you issued. What it receives is exactly what its permissions allow, and it goes to the app the agent runs in, such as Claude Desktop, and to that app's AI provider. Names, emails, phone numbers and addresses are masked when the agent does not act for the administrator, unless you turn masking off. Revoke the agent and nothing more is sent. The plugin keeps no log of the agent's calls.
 
-**The Website Brain.** What the Website Brain knows is stored in its own tables in your database: copies of the pages and posts you choose (on a new site, all published posts until you switch that off), your WooCommerce settings (never prices, stock or orders), and facts read from your installed plugins' files. Secrets such as keys and passwords are redacted before an agent sees an entry. It is read only by the agent, within its permissions, and leaves your site only in the answers the agent receives. It is deleted on uninstall when "Delete all data when uninstalling" is on in Settings, unless Agents OS PRO or AI Shopping Assistant is still installed and using it.
+**The Website Brain.** What the Website Brain knows is stored in its own tables in your database: copies of the pages and posts you choose (your published posts are read only after you switch that on), your WooCommerce settings (never prices, stock or orders), and facts read from your installed plugins' files. Secrets such as keys and passwords are redacted before an agent sees an entry. It is read only by the agent, within its permissions, and leaves your site only in the answers the agent receives. It is deleted on uninstall when "Delete all data when uninstalling" is on in Settings, unless Zorem Agents OS Pro or AI Shopping Assistant is still installed and using it.
 
 == External services ==
 
@@ -135,6 +138,8 @@ No other external service is contacted.
 
 This plugin bundles the [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter), which serves the agent's MCP address on top of the WordPress Abilities API. It is copyright the WordPress contributors and licensed GPL-2.0-or-later, the same licence as this plugin; the full text ships with it in `vendor-bundled/mcp-adapter/LICENSE.md`. It is bundled rather than required as a separate plugin so this one works on activation.
 
+The adapter needs [PHP MCP Schema](https://github.com/WordPress/php-mcp-schema), so it is bundled too, unchanged. It is also copyright the WordPress contributors and licensed GPL-2.0-or-later, with the full text in `vendor-bundled/php-mcp-schema/LICENSE.md`.
+
 The admin screens use Zorem's own ZUI component library (`assets/zui/`), also GPL-2.0-or-later.
 
 == Installation ==
@@ -148,7 +153,7 @@ The admin screens use Zorem's own ZUI component library (`assets/zui/`), also GP
 == Screenshots ==
 
 1. The Admin Assistant agent, set up the moment you activate the plugin — the WordPress tools it holds, with delete tools switched off by default.
-2. The Connection tab: copy the agent's MCP address straight into your AI app, or issue a token for apps that cannot sign in.
+2. The Connect tab: copy the agent's MCP address straight into your AI app, or issue a token for apps that cannot sign in.
 3. The Permissions tab — set a whole section to Off, View only or Full, or grant permissions one at a time, each marked View, Change or Delete so you can see at a glance what it can do.
 4. The Status screen: versions, database tables, the MCP Adapter and anything that needs a look, with diagnostics you can copy into a support ticket.
 
@@ -172,7 +177,7 @@ Only through the tools you turn on. The Admin Assistant acts for you, so it sees
 
 = Can I see what the AI did? =
 
-This plugin keeps no log. Changes show where WordPress records them, such as a post's revisions. [Agents OS PRO](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq) adds an Activity Log of every request and refusal.
+This plugin keeps no log. Changes show where WordPress records them, such as a post's revisions. [Zorem Agents OS Pro](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq) adds an Activity Log of every request and refusal.
 
 = Does it work without WooCommerce? =
 
@@ -182,11 +187,14 @@ Yes. It works on any WordPress site and needs no other plugin.
 
 It is built on the WordPress Abilities API, which starts with WordPress 6.9.
 
-= What does Agents OS PRO add? =
+= What does Zorem Agents OS Pro add? =
 
 More than one agent, approvals before risky actions, the Activity Log, alerts and reports, change limits, ready-made agents, store reports, and tools for publishing, SEO, plugins and site building. [Compare on zorem.com](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq).
 
 == Upgrade Notice ==
+
+= 2.0 =
+New Quick start guide, plus security and privacy fixes. Your agent, MCP address and permissions are unchanged.
 
 = 1.7 =
 AI apps now see permission changes without reconnecting. Also fixes some WordPress 7.2 tools and an activation error. Your agent, token, MCP address and permissions are unchanged.
@@ -195,6 +203,27 @@ AI apps now see permission changes without reconnecting. Also fixes some WordPre
 The plugin is now called Zorem Agents OS. Your agent, token, MCP address and permissions are unchanged. Also fixes a fatal error on servers without mbstring.
 
 == Changelog ==
+
+= 2.0 =
+* New: Quick start, a short guide in five steps to set up your agent and connect Claude or ChatGPT. Open it any time from the top of the Agents OS screens.
+* New: AI apps and the approval popup now show your site's name, for example "Agents OS — My Store", so you know which site you are connecting.
+* Improvement: on new sites, the Website Brain reads your published posts only after you switch it on. Existing sites keep their setting.
+* Improvement: the Website Brain skips members-only posts and follows your agent's Posts and Pages permissions.
+* Improvement: "Don't ask again" now still needs one click on Approve.
+* Improvement: more customer details are masked, including more phone number formats and a commenter's website.
+* Improvement: faster admin pages and Website Brain updates.
+* Improvement: updated the bundled WordPress MCP Adapter to 0.7.4.
+* Fix: Security: staff who are not administrators can no longer connect an app to, or get a token for, an agent that acts for the administrator.
+* Fix: Security: revoking an agent now removes its token for good. Reactivating the agent needs a new token.
+* Fix: Security: a permission request the agent changes while you review it is no longer saved. You review it again.
+* Fix: agents can no longer find password-protected posts by searching, or read comments on private posts.
+* Fix: unpublishing a live post now always needs the destructive switch.
+* Fix: agents no longer reply to pending or spam comments, or on posts with comments closed.
+* Fix: search and replace no longer breaks block markup or removes other code from the page.
+* Fix: reading category and tag details (term meta) now works.
+* Fix: a policy page that was briefly a draft no longer disappears from the Website Brain.
+* Fix: uninstalling no longer affects data shared with AI Shopping Assistant.
+* Tested with WordPress 7.2 and WooCommerce 11.4.1.
 
 = 1.7 =
 * New: connected AI apps are told when your agent's permissions change, so new tools show up without reconnecting (in apps that support this).
@@ -209,7 +238,7 @@ The plugin is now called Zorem Agents OS. Your agent, token, MCP address and per
 * Fix: some WordPress 7.2 tools, such as site information, were not available to the agent even when allowed.
 * Fix: activating the plugin could stop with an error when no other Zorem agent plugin was active.
 * Fix: the agent status tooltip no longer opens behind the WordPress menu.
-* Tested with WordPress 7.2 and WooCommerce 11.3.1.
+* Tested with WordPress 7.2 and WooCommerce 11.4.1.
 
 = 1.6 =
 * Renamed: the plugin is now **Zorem Agents OS**, matching Agents OS PRO. The admin menu is renamed to match; your agent, its token, MCP address and permissions are unchanged.

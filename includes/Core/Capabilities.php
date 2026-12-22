@@ -51,6 +51,46 @@ final class Capabilities {
 	}
 
 	/**
+	 * Whether the current user sees agents that act for the administrator.
+	 *
+	 * Such an agent carries the administrator's authority. Only a site
+	 * administrator may hand out access to one; staff given manage_agent_os
+	 * do not, so delegating agent management never hands out the
+	 * administrator's reach.
+	 */
+	public static function sees_admin_agents(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Whether the current user may manage this agent as an administrator would.
+	 *
+	 * @param \AiAgentOs\Agents\Agent $agent The agent.
+	 */
+	public static function may_manage_agent( \AiAgentOs\Agents\Agent $agent ): bool {
+		return \AiAgentOs\Agents\Agent::ACTS_FOR_ADMIN !== $agent->get_acts_for() || self::sees_admin_agents();
+	}
+
+	/**
+	 * Whether the current user may take a credential for this agent.
+	 *
+	 * A token, a fresh MCP address, an approved sign-in or a reactivation all
+	 * put a working key to the agent in someone's hands. An agent that acts
+	 * for the administrator, sees customer details unmasked or may delete is
+	 * only for an administrator: the three settings an administrator alone
+	 * may change (AgentsController::SITE_FIELDS).
+	 *
+	 * @param \AiAgentOs\Agents\Agent $agent The agent.
+	 */
+	public static function may_take_credentials( \AiAgentOs\Agents\Agent $agent ): bool {
+		if ( self::sees_admin_agents() ) {
+			return true;
+		}
+
+		return self::may_manage_agent( $agent ) && $agent->masks_pii() && ! $agent->allows_destructive();
+	}
+
+	/**
 	 * Remove the capability from every role.
 	 */
 	public static function revoke(): void {

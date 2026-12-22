@@ -19,7 +19,7 @@ if ( ! function_exists( 'zorem_register_skill' ) ) {
 	 * who registered the skill, never by what the caller says it is.
 	 *
 	 * @param array<string, mixed> $args Skill definition.
-	 * @return \WP_Error Always: skills were removed in 1.0.1.
+	 * @return \WP_Error Always: plugins can no longer register skills.
 	 */
 	function zorem_register_skill( array $args ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- The legacy plugin's public name, kept for compatibility.
 		unset( $args['source'] );

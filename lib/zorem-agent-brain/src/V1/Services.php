@@ -20,7 +20,6 @@ use ZoremAgentBrain\V1\Ai\ProviderResolver;
 use ZoremAgentBrain\V1\Curated\CuratedIngestor;
 use ZoremAgentBrain\V1\Curated\CuratedSync;
 use ZoremAgentBrain\V1\Curated\FixtureCuratedKbAdapter;
-use ZoremAgentBrain\V1\Curated\RegistryExporter;
 use ZoremAgentBrain\V1\Curated\RegistryParser;
 use ZoremAgentBrain\V1\Enrichment\PromptBuilder;
 use ZoremAgentBrain\V1\Extraction\AbilityOriginRecorder;
@@ -93,7 +92,8 @@ final class Services {
 			ExtractionLock::class            => static fn () => new ExtractionLock(),
 			PluginChecksum::class            => static fn () => new PluginChecksum(),
 			ExtractionQueue::class           => static fn ( callable $get ) => new ExtractionQueue( $get( PluginLocator::class ) ),
-			CuratedCoverage::class           => static fn ( callable $get ) => new CuratedCoverage( $get( Settings::class ) ),
+			// The bundled registry is the adapter: without it nothing was ever "covered" and the keep-local choice did nothing.
+			CuratedCoverage::class           => static fn ( callable $get ) => new CuratedCoverage( $get( Settings::class ), $get( FixtureCuratedKbAdapter::class ) ),
 			IngestionOrchestrator::class     => static fn ( callable $get ) => new IngestionOrchestrator(
 				$get( PluginLocator::class ),
 				$get( PluginAttributionResolver::class ),
@@ -120,7 +120,6 @@ final class Services {
 			FixtureCuratedKbAdapter::class   => static fn ( callable $get ) => new FixtureCuratedKbAdapter( self::registry_dir(), 'zorem-bundled', $get( RegistryParser::class ) ),
 			CuratedIngestor::class           => static fn ( callable $get ) => new CuratedIngestor( $get( KnowledgeRepository::class ), $get( Precedence::class ) ),
 			CuratedSync::class               => static fn ( callable $get ) => new CuratedSync( $get( FixtureCuratedKbAdapter::class ), $get( CuratedIngestor::class ), $get( PluginLocator::class ), $get( Settings::class ) ),
-			RegistryExporter::class          => static fn ( callable $get ) => new RegistryExporter( $get( KnowledgeRepository::class ) ),
 
 			// The site's AI provider: one key, one acknowledgement, one gateway for both plugins.
 			ConsentLedger::class             => static fn () => new ConsentLedger(),

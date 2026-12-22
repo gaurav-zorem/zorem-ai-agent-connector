@@ -83,13 +83,13 @@ final class PermissionDrafts {
 	/**
 	 * The agent's draft: changes that may be saved, and requests that were refused.
 	 *
-	 * Expired requests are left out. Read fresh from storage each time.
+	 * Expired requests are left out. Read through the agent repository's
+	 * per-request cache, which every write clears; save() reads fresh from
+	 * storage before it decides anything.
 	 *
 	 * @return array{changes: array<string, array<string, mixed>>, refused: array<string, array<string, mixed>>}
 	 */
 	public function get(): array {
-		$this->agents->flush_cache();
-
 		$agent  = $this->agents->get();
 		$stored = $agent instanceof Agent ? (array) $agent->meta( self::META, array() ) : array();
 		$cutoff = time() - self::MAX_AGE;
@@ -125,6 +125,8 @@ final class PermissionDrafts {
 	 * @return array{changes: array<string, array<string, mixed>>, refused: array<string, array<string, mixed>>}
 	 */
 	public function add( array $levels, array $refusals, Agent $requester ): array {
+		$this->agents->flush_cache();
+
 		$draft   = $this->get();
 		$current = $this->permissions->get_grants( $requester->get_id() );
 		$by      = array(
@@ -176,11 +178,20 @@ final class PermissionDrafts {
 	 * the tool still exists and the person may grant it themselves; a skipped
 	 * one stays, so an administrator can still save it.
 	 *
-	 * @param array<int, string> $abilities Abilities whose change to save.
+	 * Each choice carries the level the person was shown, as
+	 * `<ability>:<level>` (an ability name never holds a colon). The agent can
+	 * replace its request at any moment, so a change is saved only while the
+	 * stored request still asks for that level; otherwise it is skipped and
+	 * stays for a fresh review. A choice without a level is skipped the same way.
+	 *
+	 * @param array<int, string> $abilities Changes to save, each `<ability>:<level shown>`.
 	 * @param int                $user_id   The person saving.
 	 * @return array{applied: array<string, string>, skipped: array<string, string>}
 	 */
 	public function save( array $abilities, int $user_id ): array {
+		// Decide on the request as stored now, not as cached earlier in this request.
+		$this->agents->flush_cache();
+
 		$agent = $this->agents->get();
 
 		if ( ! $agent instanceof Agent ) {
@@ -194,7 +205,10 @@ final class PermissionDrafts {
 		$clean   = array();
 		$skipped = array();
 
-		foreach ( array_unique( array_map( 'strval', $abilities ) ) as $name ) {
+		foreach ( array_unique( array_map( 'strval', $abilities ) ) as $choice ) {
+			$parts  = explode( ':', $choice, 2 );
+			$name   = $parts[0];
+			$shown  = $parts[1] ?? '';
 			$change = $draft['changes'][ $name ] ?? null;
 
 			if ( ! is_array( $change ) ) {
@@ -203,7 +217,9 @@ final class PermissionDrafts {
 
 			$level = (string) $change['to'];
 
-			if ( ! in_array( $level, PermissionRepository::levels(), true ) || ! $this->inventory->has( $name ) || $this->inventory->is_hidden( $name ) ) {
+			if ( $shown !== $level ) {
+				$skipped[ $name ] = __( 'The agent changed this request after the page was opened. Review it again before saving.', 'zorem-ai-agent-connector' );
+			} elseif ( ! in_array( $level, PermissionRepository::levels(), true ) || ! $this->inventory->has( $name ) || $this->inventory->is_hidden( $name ) ) {
 				$skipped[ $name ] = __( 'That tool no longer exists on this site.', 'zorem-ai-agent-connector' );
 			} elseif ( ! $this->authority->may_grant( $name, $level, $user_id ) ) {
 				$skipped[ $name ] = __( 'It needs WordPress capabilities you do not have. An administrator can save it.', 'zorem-ai-agent-connector' );

@@ -108,6 +108,11 @@ final class WpContentSource {
 	public const OPTION_RECONCILED = 'zorem_agent_brain_wp_content_reconciled';
 
 	/**
+	 * The background event that does the once-per-site read (see maybe_reconcile()).
+	 */
+	public const RECONCILE_EVENT = 'zorem_agent_brain_reconcile_wp_content';
+
+	/**
 	 * Entries read per batch when removing what the rule brought in.
 	 */
 	private const PURGE_BATCH = 500;
@@ -237,6 +242,7 @@ final class WpContentSource {
 		add_action( 'trashed_post', array( $this, 'on_trashed_post' ) );
 		add_action( 'before_delete_post', array( $this, 'on_trashed_post' ) );
 		add_action( 'admin_init', array( $this, 'maybe_reconcile' ) );
+		add_action( self::RECONCILE_EVENT, array( $this, 'reconcile' ) );
 	}
 
 	// -----------------------------------------------------------------
@@ -309,6 +315,43 @@ final class WpContentSource {
 	}
 
 	/**
+	 * Add pages to the selection, keeping every page already selected.
+	 *
+	 * For automatic callers, such as the WooCommerce policy pages. select()
+	 * replaces the selection and drops what cannot be read right now, so a
+	 * policy page that was a draft for a minute would leave the selection for
+	 * good. Here nothing is removed: a selected page that is not readable today
+	 * keeps its place and is read again when it is published.
+	 *
+	 * @param array<int, int> $post_ids Post ids to add.
+	 * @return array<int, int> The ids that were added.
+	 */
+	public function add( array $post_ids ): array {
+		$selected = $this->selected();
+		$added    = array();
+
+		foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $id ) {
+			if ( in_array( $id, $selected, true ) || '' !== $this->cannot_ingest( $id ) ) {
+				continue;
+			}
+
+			$added[] = $id;
+		}
+
+		if ( array() === $added ) {
+			return array();
+		}
+
+		update_option( self::OPTION, array_values( array_merge( $selected, $added ) ), false );
+
+		foreach ( $added as $id ) {
+			$this->ingest( $id );
+		}
+
+		return $added;
+	}
+
+	/**
 	 * Why a post cannot be ingested, or an empty string when it can.
 	 *
 	 * @param int $post_id Post id.
@@ -337,11 +380,82 @@ final class WpContentSource {
 			return __( 'This page is password-protected, so the assistant will not read it.', 'zorem-ai-agent-connector' );
 		}
 
+		if ( ! self::is_open_to_everyone( $post ) ) {
+			return __( 'This page is for members only, so the assistant will not read it.', 'zorem-ai-agent-connector' );
+		}
+
 		if ( '' === trim( $this->plain_content( $post ) ) ) {
 			return __( 'This page has no text the assistant could use.', 'zorem-ai-agent-connector' );
 		}
 
 		return '';
+	}
+
+	/**
+	 * Whether a published post is open to every visitor, not kept for members.
+	 *
+	 * A membership or paywall plugin keeps a post "published" and hides its
+	 * text from visitors at display time, so the post status alone says
+	 * nothing. What is read here is served to every reader, the visitor
+	 * assistant included, so a post a restriction plugin protects is not read.
+	 * Known plugins are recognised by their own markers, never required:
+	 * Members, Restrict Content Pro, Paid Memberships Pro and MemberPress.
+	 * Anything else can answer through the filter.
+	 *
+	 * @param \WP_Post $post The post.
+	 */
+	public static function is_open_to_everyone( \WP_Post $post ): bool {
+		$open = 'publish' === $post->post_status && empty( $post->post_password );
+
+		if ( $open ) {
+			foreach ( array( '_members_access_role', 'rcp_subscription_level', 'rcp_access_level', '_is_paid' ) as $marker ) {
+				$value = get_post_meta( $post->ID, $marker, true );
+
+				$set = is_array( $value ) ? array() !== $value : ! in_array( (string) $value, array( '', '0', 'all' ), true );
+
+				if ( $set ) {
+					$open = false;
+					break;
+				}
+			}
+		}
+
+		$pmpro = function_exists( 'pmpro_has_membership_access' );
+		$mepr  = class_exists( '\MeprRule' ) && method_exists( '\MeprRule', 'is_locked' );
+
+		if ( $open && ( $pmpro || $mepr ) ) {
+			/*
+			 * Asked as a logged-out visitor: both plugins answer for the current
+			 * user, and an administrator ticking the page may see everything.
+			 */
+			$previous = get_current_user_id();
+			wp_set_current_user( 0 );
+
+			try {
+				if ( $pmpro && ! pmpro_has_membership_access( $post->ID ) ) {
+					$open = false;
+				} elseif ( $mepr && \MeprRule::is_locked( $post ) ) {
+					$open = false;
+				}
+			} catch ( \Throwable $e ) {
+				// A plugin that cannot answer is treated as protecting the post: not reading it is the safe side.
+				$open = false;
+			} finally {
+				wp_set_current_user( $previous );
+			}
+		}
+
+		/**
+		 * Filters whether the Website Brain may read a post.
+		 *
+		 * Return false for a post that only some visitors may see, such as one a
+		 * membership or paywall plugin protects. What the Brain reads can be
+		 * quoted to every visitor.
+		 *
+		 * @param bool     $open Whether the post is open to every visitor.
+		 * @param \WP_Post $post The post.
+		 */
+		return (bool) apply_filters( 'zorem_agent_brain_should_index_post', $open, $post );
 	}
 
 	/**
@@ -568,19 +682,31 @@ final class WpContentSource {
 	}
 
 	/**
-	 * Once per site, make the "every post" rule true.
+	 * Once per site, book the read that makes the "every post" rule true.
 	 *
-	 * On, as on a new site, the posts already published are read. Off, what an
-	 * earlier opt-out left behind is cleared.
+	 * Booked, not done: reading up to 200 posts inside an administrator's page
+	 * load made that page slow. The work runs in the background, in reconcile().
 	 */
 	public function maybe_reconcile(): void {
 		if ( get_option( self::OPTION_RECONCILED ) || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		// First, so a slow read is never started twice.
+		// First, so the read is never booked twice.
 		update_option( self::OPTION_RECONCILED, 1, false );
 
+		if ( ! wp_next_scheduled( self::RECONCILE_EVENT ) ) {
+			wp_schedule_single_event( time(), self::RECONCILE_EVENT );
+		}
+	}
+
+	/**
+	 * Make the "every post" rule true.
+	 *
+	 * On, the posts already published are read. Off, what an earlier opt-out
+	 * left behind is cleared.
+	 */
+	public function reconcile(): void {
 		if ( $this->all_posts() ) {
 			$this->set_all_posts( true );
 		} else {

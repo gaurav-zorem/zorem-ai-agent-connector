@@ -19,23 +19,34 @@ defined( 'ABSPATH' ) || exit;
  * key: a free-tier Google key, for example, has no quota for some models and
  * every request to them fails with "quota exceeded".
  *
- * The choice belongs to one provider. Switching to another provider falls back
- * to that provider's default rather than sending, say, a Gemini model name to
- * Anthropic.
+ * Each provider keeps its own choice (since kit 1.4.0; before, one choice for
+ * the provider in use), so switching provider never sends, say, a Gemini model
+ * name to Anthropic, and switching back finds the old choice again. An agent
+ * may pick a model of its own; this is the provider's model for everything
+ * that has not.
  *
  * `zorem_agent_brain_ai_model` still has the last word, so a site can pin a
  * model in code.
  */
 final class ModelChoice {
 
-	/** Option: provider and model. */
+	/** Option: `models`, provider id => model; or, from kit 1.3, one provider and model. */
 	public const OPTION = 'zorem_agent_brain_ai_model';
 
 	/** Transient prefix for a provider's model list. */
 	private const CACHE = 'zorem_agent_brain_ai_models_';
 
-	/** How long a model list is kept. */
+	/** How long a model list counts as fresh; after that it is refreshed in the background. */
 	private const CACHE_TTL = 12 * HOUR_IN_SECONDS;
+
+	/** Transient prefix marking a kept list as fresh. */
+	private const FRESH = 'zorem_agent_brain_ai_models_fresh_';
+
+	/** How long a list is kept at all, so a screen can show it while a newer one is fetched. */
+	private const KEEP_TTL = 30 * DAY_IN_SECONDS;
+
+	/** The background event that refreshes the kept lists. */
+	public const REFRESH_EVENT = 'zorem_agent_brain_refresh_models';
 
 	/** What a model id may contain (provider ids such as "gemini-2.5-flash" or "models/x"). */
 	private const ID_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,119}$/';
@@ -46,8 +57,7 @@ final class ModelChoice {
 	 * @param string $provider Provider id.
 	 */
 	public static function for_provider( string $provider ): string {
-		$stored = (array) get_option( self::OPTION, array() );
-		$model  = ( $stored['provider'] ?? '' ) === $provider ? (string) ( $stored['model'] ?? '' ) : '';
+		$model = (string) ( self::all()[ $provider ] ?? '' );
 
 		/**
 		 * Filters the AI model the Website Brain asks for; '' lets the provider choose.
@@ -76,24 +86,47 @@ final class ModelChoice {
 			return new \WP_Error( 'zorem_agent_brain_model_invalid', __( 'That is not a model name.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
 		}
 
-		update_option(
-			self::OPTION,
-			array(
-				'provider' => $provider,
-				'model'    => $model,
-			),
-			false
-		);
+		$all              = self::all();
+		$all[ $provider ] = $model;
+
+		update_option( self::OPTION, array( 'models' => array_filter( $all, 'strlen' ) ), false );
 
 		return true;
+	}
+
+	/**
+	 * Whether a model id is well formed (not whether the provider has it).
+	 *
+	 * @param string $model Model id.
+	 */
+	public static function is_model_id( string $model ): bool {
+		return 1 === preg_match( self::ID_PATTERN, $model );
+	}
+
+	/**
+	 * Every provider's chosen model, reading the single choice of kit 1.3 too.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function all(): array {
+		$stored = (array) get_option( self::OPTION, array() );
+
+		if ( isset( $stored['models'] ) && is_array( $stored['models'] ) ) {
+			return array_map( 'strval', $stored['models'] );
+		}
+
+		return '' !== (string) ( $stored['provider'] ?? '' ) ? array( (string) $stored['provider'] => (string) ( $stored['model'] ?? '' ) ) : array();
 	}
 
 	/**
 	 * The provider's models that can write text and call tools, as id => name.
 	 *
 	 * Asked from the provider with the site's key (so the list is what that key
-	 * can see) and kept for 12 hours. Empty when the provider cannot be reached;
-	 * the screen then offers only the default.
+	 * can see) and kept. A list older than 12 hours is still returned, and a
+	 * newer one is fetched in the background, so rendering a screen never waits
+	 * on the provider; only the very first list is fetched while the screen
+	 * renders. Empty when the provider cannot be reached; the screen then
+	 * offers only the default.
 	 *
 	 * @param string $provider Provider id.
 	 * @param bool   $fresh    Ask again instead of using the kept list.
@@ -104,12 +137,18 @@ final class ModelChoice {
 			return array();
 		}
 
-		if ( ! $fresh ) {
-			$cached = get_transient( self::CACHE . $provider );
+		$kept = get_transient( self::CACHE . $provider );
 
-			if ( is_array( $cached ) ) {
-				return $cached;
+		if ( ! $fresh && is_array( $kept ) ) {
+			/*
+			 * A kept list is shown at once, even an old one, so a screen never
+			 * waits on the provider. An old list is refreshed in the background.
+			 */
+			if ( false === get_transient( self::FRESH . $provider ) && ! wp_next_scheduled( self::REFRESH_EVENT ) ) {
+				wp_schedule_single_event( time(), self::REFRESH_EVENT );
 			}
+
+			return $kept;
 		}
 
 		$models = array();
@@ -129,10 +168,32 @@ final class ModelChoice {
 			}
 		}
 
-		// An empty answer is kept briefly, so a provider that is down is asked again soon.
-		set_transient( self::CACHE . $provider, $models, array() === $models ? 5 * MINUTE_IN_SECONDS : self::CACHE_TTL );
+		// An empty answer never replaces a list that worked; a provider that is down is asked again soon.
+		if ( array() === $models && is_array( $kept ) && array() !== $kept ) {
+			set_transient( self::FRESH . $provider, 1, 5 * MINUTE_IN_SECONDS );
+
+			return $kept;
+		}
+
+		set_transient( self::CACHE . $provider, $models, self::KEEP_TTL );
+		set_transient( self::FRESH . $provider, 1, array() === $models ? 5 * MINUTE_IN_SECONDS : self::CACHE_TTL );
 
 		return $models;
+	}
+
+	/**
+	 * Refresh the kept model list of every AI that has a key. Runs in the background.
+	 */
+	public static function refresh_kept(): void {
+		foreach ( \ZoremAgentBrain\V1\Brain::get( ProviderResolver::class )->connections() as $provider => $resolved ) {
+			if ( empty( $resolved['configured'] ) || empty( $resolved['client_ready'] ) || false === get_transient( self::CACHE . $provider ) ) {
+				continue;
+			}
+
+			// The lease hands a stored key to the AI client, so the provider can be asked.
+			\ZoremAgentBrain\V1\Brain::get( ModelGateway::class )->lease_for( (string) $provider, 'enrichment', ModelGateway::AUDIENCE_ADMIN );
+			self::models( (string) $provider, true );
+		}
 	}
 
 	/**
@@ -141,6 +202,7 @@ final class ModelChoice {
 	public static function flush(): void {
 		foreach ( ProviderResolver::known_providers() as $provider ) {
 			delete_transient( self::CACHE . $provider );
+			delete_transient( self::FRESH . $provider );
 		}
 	}
 }

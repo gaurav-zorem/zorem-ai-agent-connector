@@ -135,7 +135,8 @@
 		$( form )
 			.find( 'input, select, textarea' )
 			.each( function () {
-				if ( ! this.name || this.type === 'hidden' ) {
+				// A disabled field is not the user's to change (as in a native form submit): it is not sent.
+				if ( ! this.name || this.type === 'hidden' || this.disabled ) {
 					return;
 				}
 
@@ -559,8 +560,12 @@
 				wanted = 'connect';
 			}
 
+			// Matched by comparing the attribute, never by building a selector from the address bar (a stray quote would throw).
 			const $item = $( '.zui-tab-panel:not([hidden])' )
-				.find( '.zui-sidebar__item[data-zui-section="' + wanted + '"]' )
+				.find( '.zui-sidebar__item[data-zui-section]' )
+				.filter( function () {
+					return this.getAttribute( 'data-zui-section' ) === wanted;
+				} )
 				.not( '.is-active' )
 				.first();
 
@@ -585,7 +590,10 @@
 				return;
 			}
 
-			const $item = $( '.zui-tabs__item[data-zui-tab="' + wanted + '"]' )
+			const $item = $( '.zui-tabs__item[data-zui-tab]' )
+				.filter( function () {
+					return this.getAttribute( 'data-zui-tab' ) === wanted;
+				} )
 				.not( '.is-active' )
 				.first();
 

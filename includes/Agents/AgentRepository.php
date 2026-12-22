@@ -35,6 +35,11 @@ final class AgentRepository {
 	private ?Agent $cache = null;
 
 	/**
+	 * Seconds between two writes of the token's last-used time.
+	 */
+	private const TOUCH_INTERVAL = MINUTE_IN_SECONDS;
+
+	/**
 	 * The agents table name.
 	 */
 	private function table(): string {
@@ -211,6 +216,19 @@ final class AgentRepository {
 			return false;
 		}
 
+		/*
+		 * Revoking withdraws the static token too, by whichever route the
+		 * status is set (Revoke, or the status field). Otherwise reactivating
+		 * the agent quietly brought a leaked token back to life; after a revoke
+		 * the agent needs a new token, issued by someone allowed to.
+		 */
+		if ( isset( $row['status'] ) && Agent::STATUS_REVOKED === $row['status'] ) {
+			$row['token_hash']         = null;
+			$row['token_prefix']       = null;
+			$row['token_created_at']   = null;
+			$row['token_last_used_at'] = null;
+		}
+
 		$row['updated_at'] = current_time( 'mysql', true );
 
 		$lifecycle = isset( $row['status'] ) || array_key_exists( 'expires_at', $row );
@@ -243,31 +261,53 @@ final class AgentRepository {
 	/**
 	 * Merge new values into the agent's metadata.
 	 *
+	 * The metadata is one JSON value, so a change is read, merged and written
+	 * back. Two requests doing that at once would each write a copy without
+	 * the other's change: an agent's permission draft could silently switch
+	 * customer-data masking back off while an administrator turned it on. The
+	 * read and the write therefore run under a database lock, one at a time.
+	 *
 	 * @param array<string, mixed> $changes Meta keys to set.
 	 */
 	public function update_meta( array $changes ): bool {
-		/*
-		 * The merge base comes from the database, not from the cache. A cached
-		 * agent describes the row as it was when it was read; merging onto it
-		 * writes back every other change made since, which would silently
-		 * revert things like a destructive-mode toggle.
-		 */
-		$this->cache = null;
+		global $wpdb;
 
-		$agent = $this->get();
+		$lock = $wpdb->prefix . 'ai_agent_os_agent_meta';
 
-		if ( ! $agent instanceof Agent ) {
-			return false;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A named lock, not data.
+		$locked = (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, 5 ) );
+
+		try {
+			/*
+			 * The merge base comes from the database, not from the cache. A
+			 * cached agent describes the row as it was when it was read;
+			 * merging onto it writes back every other change made since, which
+			 * would silently revert things like a destructive-mode toggle.
+			 */
+			$this->cache = null;
+
+			$agent = $this->get();
+
+			if ( ! $agent instanceof Agent ) {
+				return false;
+			}
+
+			return $this->update( array( 'meta' => array_merge( $agent->get_meta(), $changes ) ) );
+		} finally {
+			if ( $locked ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A named lock, not data.
+				$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			}
 		}
-
-		return $this->update( array( 'meta' => array_merge( $agent->get_meta(), $changes ) ) );
 	}
 
 	/**
 	 * Record that the agent's token was just accepted.
 	 *
 	 * Best-effort and deliberately unchecked: a failure to update the timestamp
-	 * must never fail the request that succeeded in authenticating.
+	 * must never fail the request that succeeded in authenticating. Written at
+	 * most once a minute: the screens show the time to the minute, and an MCP
+	 * client makes many calls a minute, each of which used to write the row.
 	 */
 	public function touch_token_used(): void {
 		global $wpdb;
@@ -275,6 +315,12 @@ final class AgentRepository {
 		$agent = $this->get();
 
 		if ( ! $agent instanceof Agent ) {
+			return;
+		}
+
+		$last = (string) $agent->get_token_last_used_at();
+
+		if ( '' !== $last && time() - (int) strtotime( $last . ' UTC' ) < self::TOUCH_INTERVAL ) {
 			return;
 		}
 

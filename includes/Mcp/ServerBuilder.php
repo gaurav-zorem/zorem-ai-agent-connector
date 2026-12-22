@@ -171,7 +171,7 @@ final class ServerBuilder {
 				Routes::SERVER_ID . '-agent',
 				Routes::NAMESPACE,
 				AgentAddress::route( $code ),
-				AI_AGENT_OS_NAME,
+				ServerIdentity::name(),
 				$this->server_description( $own ? $agent : null ),
 				AI_AGENT_OS_VERSION,
 				array( '\WP\MCP\Transport\HttpTransport' ),

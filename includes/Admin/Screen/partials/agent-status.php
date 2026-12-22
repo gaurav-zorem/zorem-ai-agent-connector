@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// This plugin's own app-label helper is loaded first, so the one below is skipped.
+// The app-label helper (ai_agent_os_app_label()) lives in app-label.php.
 require_once __DIR__ . '/app-label.php';
 
 if ( ! function_exists( 'ai_agent_os_render_status' ) ) {
@@ -82,34 +82,6 @@ if ( ! function_exists( 'ai_agent_os_render_status' ) ) {
 			</span>
 		</span>
 		<?php
-	}
-}
-
-if ( ! function_exists( 'ai_agent_os_app_label' ) ) {
-	/**
-	 * The name people know a signed-in app by, from its OAuth client id.
-	 *
-	 * A metadata-document client (Claude, ChatGPT) is an https address whose
-	 * host and path name the app; a registered client (Grok) has the name it
-	 * registered with.
-	 *
-	 * @param string $client_id OAuth client id.
-	 */
-	function ai_agent_os_app_label( string $client_id ): string {
-		$registered = ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->find_client( $client_id );
-
-		if ( null !== $registered ) {
-			$name = '' !== $registered['client_name'] ? $registered['client_name'] : 'Grok';
-
-			return \AiAgentOs\Audit\ActivityDescriber::client_label( $name );
-		}
-
-		$parts = wp_parse_url( $client_id );
-		$hint  = is_array( $parts ) ? (string) ( $parts['host'] ?? '' ) . ' ' . (string) ( $parts['path'] ?? '' ) : $client_id;
-		$label = \AiAgentOs\Audit\ActivityDescriber::client_label( trim( $hint ) );
-
-		// A host the describer does not know reads as that host, not a tidied path.
-		return '' !== $label && false === strpos( $label, '/' ) ? $label : (string) ( $parts['host'] ?? __( 'An app', 'zorem-ai-agent-connector' ) );
 	}
 }
 

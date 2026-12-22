@@ -84,6 +84,27 @@ final class CuratedIngestor {
 		$seen = array();
 
 		foreach ( (array) $entries as $entry ) {
+			/*
+			 * Unchanged entries are not written again. The sync runs every hour
+			 * and used to rewrite every curated entry each time. The fingerprint
+			 * covers the whole entry as the source gave it, front matter
+			 * included, not only the body's checksum. An entry marked stale is
+			 * still written, which clears the mark as before.
+			 */
+			if ( is_array( $entry ) && isset( $entry['entry_key'] ) ) {
+				$fingerprint = md5( (string) wp_json_encode( $entry ) );
+				$existing    = $this->repository->find( (string) $entry['entry_key'] );
+
+				$entry['meta']                = (array) ( $entry['meta'] ?? array() );
+				$entry['meta']['fingerprint'] = $fingerprint;
+
+				if ( $existing instanceof KnowledgeEntry && ! $existing->is_stale() && $fingerprint === (string) $existing->meta( 'fingerprint', '' ) ) {
+					$seen[] = (string) $entry['entry_key'];
+					++$report['ingested'];
+					continue;
+				}
+			}
+
 			$id = $this->repository->upsert( $entry );
 
 			if ( is_wp_error( $id ) ) {

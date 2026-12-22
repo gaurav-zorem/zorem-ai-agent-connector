@@ -188,9 +188,12 @@ final class BrainResources {
 						'risk'      => 'read',
 						'entry_key' => $key,
 					),
+					// Adapter 0.5+ reads the URI from mcp.uri; the top-level key above is for older copies.
 					'mcp'         => array(
-						'type'   => 'resource',
-						'public' => false,
+						'type'     => 'resource',
+						'uri'      => $uri,
+						'mimeType' => 'text/markdown',
+						'public'   => false,
 					),
 				),
 			)

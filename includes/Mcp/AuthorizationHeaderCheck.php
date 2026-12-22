@@ -130,14 +130,10 @@ final class AuthorizationHeaderCheck {
 	 * @return array{status: string, detail: string, checked_at: string}
 	 */
 	public function result( bool $refresh = false ): array {
-		$kept = get_transient( self::RESULT_TRANSIENT );
+		$kept = $this->kept();
 
-		if ( ! $refresh && is_array( $kept ) && isset( $kept['status'] ) ) {
-			return array(
-				'status'     => (string) $kept['status'],
-				'detail'     => (string) ( $kept['detail'] ?? '' ),
-				'checked_at' => (string) ( $kept['checked_at'] ?? '' ),
-			);
+		if ( ! $refresh && null !== $kept ) {
+			return $kept;
 		}
 
 		$result = $this->run();
@@ -145,6 +141,25 @@ final class AuthorizationHeaderCheck {
 		set_transient( self::RESULT_TRANSIENT, $result, self::STATUS_PASSED === $result['status'] ? self::PASSED_TTL : self::FAILED_TTL );
 
 		return $result;
+	}
+
+	/**
+	 * The last result while it is still kept, without checking again; null when there is none.
+	 *
+	 * @return array{status: string, detail: string, checked_at: string}|null
+	 */
+	public function kept(): ?array {
+		$kept = get_transient( self::RESULT_TRANSIENT );
+
+		if ( ! is_array( $kept ) || ! isset( $kept['status'] ) ) {
+			return null;
+		}
+
+		return array(
+			'status'     => (string) $kept['status'],
+			'detail'     => (string) ( $kept['detail'] ?? '' ),
+			'checked_at' => (string) ( $kept['checked_at'] ?? '' ),
+		);
 	}
 
 	/**

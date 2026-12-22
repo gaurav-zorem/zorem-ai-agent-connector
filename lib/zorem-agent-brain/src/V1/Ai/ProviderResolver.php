@@ -34,6 +34,8 @@ final class ProviderResolver {
 		'anthropic' => array( 'ANTHROPIC_API_KEY' ),
 		'openai'    => array( 'OPENAI_API_KEY' ),
 		'google'    => array( 'GOOGLE_API_KEY', 'GEMINI_API_KEY' ),
+		'deepseek'  => array( 'DEEPSEEK_API_KEY' ),
+		'xai'       => array( 'XAI_API_KEY', 'GROK_API_KEY' ),
 	);
 
 	/** Display names. */
@@ -42,7 +44,12 @@ final class ProviderResolver {
 		'anthropic' => 'Anthropic (Claude)',
 		'openai'    => 'OpenAI (ChatGPT)',
 		'google'    => 'Google (Gemini)',
+		'deepseek'  => 'DeepSeek',
+		'xai'       => 'xAI (Grok)',
 	);
+
+	/** Option: the provider used by everything that has not chosen its own. */
+	public const DEFAULT_OPTION = 'zorem_agent_brain_ai_default';
 
 	public const SOURCE_CONSTANT    = 'constant';
 	public const SOURCE_ENVIRONMENT = 'environment';
@@ -106,7 +113,13 @@ final class ProviderResolver {
 		 * @param string $provider Provider id.
 		 */
 		$preferred = (string) apply_filters( 'zorem_agent_brain_ai_provider', '' );
-		$order     = '' !== $preferred && isset( self::KNOWN[ $preferred ] ) ? array( $preferred ) : self::known_providers();
+
+		// The site default chosen on the AI connections screen: used as it is, working or not, so nothing switches AI silently.
+		if ( '' === $preferred && '' !== self::default_provider() ) {
+			return $this->resolve_for( self::default_provider() );
+		}
+
+		$order = '' !== $preferred && isset( self::KNOWN[ $preferred ] ) ? array( $preferred ) : self::known_providers();
 
 		foreach ( $order as $provider ) {
 			foreach ( self::KNOWN[ $provider ] as $name ) {
@@ -128,20 +141,111 @@ final class ProviderResolver {
 			}
 		}
 
-		$stored = $this->credentials->describe();
-
-		if ( $stored['stored'] && in_array( $stored['provider'], $order, true ) ) {
-			$described = $this->describe( $stored['provider'], self::SOURCE_BRAIN, 'stored in the Website Brain' );
-
-			if ( $stored['unreadable'] ) {
-				$described['configured']   = false;
-				$described['salt_rotated'] = true;
+		foreach ( $order as $provider ) {
+			if ( $this->credentials->describe( $provider )['stored'] ) {
+				return $this->stored( $provider );
 			}
-
-			return $described;
 		}
 
 		return $this->describe( '' !== $preferred ? $preferred : '', self::SOURCE_NONE, 'not configured' );
+	}
+
+	/**
+	 * One provider and where its key comes from, whichever provider the site uses by default.
+	 *
+	 * The same order of authority as resolve(): wp-config.php or the
+	 * environment, then WordPress's Connectors screen, then a key stored here.
+	 *
+	 * @param string $provider Provider id.
+	 * @return array{provider: string, source: string, credential: string, configured: bool, salt_rotated: bool, client_ready: bool, model: string}
+	 */
+	public function resolve_for( string $provider ): array {
+		if ( ! isset( self::KNOWN[ $provider ] ) ) {
+			return $this->describe( '', self::SOURCE_NONE, 'not configured' );
+		}
+
+		foreach ( self::KNOWN[ $provider ] as $name ) {
+			if ( defined( $name ) && '' !== (string) constant( $name ) ) {
+				return $this->describe( $provider, self::SOURCE_CONSTANT, 'constant ' . $name );
+			}
+
+			$value = getenv( $name );
+
+			if ( is_string( $value ) && '' !== $value ) {
+				return $this->describe( $provider, self::SOURCE_ENVIRONMENT, 'environment variable ' . $name );
+			}
+		}
+
+		if ( $this->has_connector_key( $provider ) ) {
+			return $this->describe( $provider, self::SOURCE_CONNECTORS, 'WordPress Connectors' );
+		}
+
+		if ( $this->credentials->describe( $provider )['stored'] ) {
+			return $this->stored( $provider );
+		}
+
+		return $this->describe( $provider, self::SOURCE_NONE, 'not configured' );
+	}
+
+	/**
+	 * Every known provider, resolved on its own.
+	 *
+	 * @return array<string, array{provider: string, source: string, credential: string, configured: bool, salt_rotated: bool, client_ready: bool, model: string}>
+	 */
+	public function connections(): array {
+		$all = array();
+
+		foreach ( self::known_providers() as $provider ) {
+			$all[ $provider ] = $this->resolve_for( $provider );
+		}
+
+		return $all;
+	}
+
+	/**
+	 * The provider chosen as the site default, '' when none was chosen.
+	 */
+	public static function default_provider(): string {
+		$provider = (string) get_option( self::DEFAULT_OPTION, '' );
+
+		return isset( self::KNOWN[ $provider ] ) ? $provider : '';
+	}
+
+	/**
+	 * Choose the site default; '' clears the choice.
+	 *
+	 * @param string $provider Provider id, or ''.
+	 * @return true|\WP_Error
+	 */
+	public static function set_default( string $provider ) {
+		if ( '' !== $provider && ! isset( self::KNOWN[ $provider ] ) ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_unknown_provider', __( 'Unknown AI provider.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
+		}
+
+		if ( '' === $provider ) {
+			delete_option( self::DEFAULT_OPTION );
+		} else {
+			update_option( self::DEFAULT_OPTION, $provider, false );
+		}
+
+		return true;
+	}
+
+	/**
+	 * A provider whose key is stored here, flagged when it can no longer be decrypted.
+	 *
+	 * @param string $provider Provider id.
+	 * @return array{provider: string, source: string, credential: string, configured: bool, salt_rotated: bool, client_ready: bool, model: string}
+	 */
+	private function stored( string $provider ): array {
+		$described = $this->describe( $provider, self::SOURCE_BRAIN, 'stored in the Website Brain' );
+
+		if ( $this->credentials->describe( $provider )['unreadable'] ) {
+			$described['configured']   = false;
+			$described['salt_rotated'] = true;
+		}
+
+		return $described;
 	}
 
 	/**
@@ -150,7 +254,8 @@ final class ProviderResolver {
 	 * @param string $provider Provider id.
 	 */
 	private function has_connector_key( string $provider ): bool {
-		if ( ! function_exists( 'wp_get_connector' ) ) {
+		// Asking for a connector WordPress does not know (DeepSeek) raises a "doing it wrong" notice.
+		if ( ! function_exists( 'wp_get_connector' ) || ! function_exists( 'wp_is_connector_registered' ) || ! wp_is_connector_registered( $provider ) ) {
 			return false;
 		}
 

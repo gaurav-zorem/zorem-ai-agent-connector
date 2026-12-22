@@ -42,7 +42,7 @@ $ai_agent_os_skill_tab_url = add_query_arg(
 
 $ai_agent_os_skill_why = array(
 	'tools' => __( 'Not sent: this agent cannot use any of the tools the skill is for.', 'zorem-ai-agent-connector' ),
-	'limit' => __( 'Not sent: Zorem Agents OS sends one skill. Agents OS PRO sends them all.', 'zorem-ai-agent-connector' ),
+	'limit' => __( 'Not sent: Zorem Agents OS sends one skill. Zorem Agents OS Pro sends them all.', 'zorem-ai-agent-connector' ),
 );
 ?>
 <form class="aaos-skills-form" data-aaos-skill-assign
@@ -125,7 +125,7 @@ ai_agent_os_section_header(
 						printf(
 							esc_html(
 								/* translators: %d: most skills an agent may have. */
-								_n( 'Zorem Agents OS sends %d skill to the agent. Agents OS PRO sends as many as you assign.', 'Zorem Agents OS sends %d skills to the agent. Agents OS PRO sends as many as you assign.', $ai_agent_os_skill_limit, 'zorem-ai-agent-connector' )
+								_n( 'Zorem Agents OS sends %d skill to the agent. Zorem Agents OS Pro sends as many as you assign.', 'Zorem Agents OS sends %d skills to the agent. Zorem Agents OS Pro sends as many as you assign.', $ai_agent_os_skill_limit, 'zorem-ai-agent-connector' )
 							),
 							(int) $ai_agent_os_skill_limit
 						);

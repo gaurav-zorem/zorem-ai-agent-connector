@@ -68,6 +68,13 @@ final class PiiRedactor {
 	private const SEARCH_KEYS = array( 'email', 'billing_email', 'customer_email', 'phone', 'billing_phone', 'customer' );
 
 	/**
+	 * Free-text input keys whose value is dropped when it is an email address or a phone number.
+	 *
+	 * Compared lowercased, so `Search`, `S` and `Q` count too.
+	 */
+	private const FREE_TEXT_KEYS = array( 'search', 's', 'q', 'query', 'term', 'keyword', 'keywords', 'find' );
+
+	/**
 	 * Which abilities and fields are in scope.
 	 *
 	 * @var CoveredAbilities
@@ -90,12 +97,15 @@ final class PiiRedactor {
 	 * rather than a structured result and field masking has nothing to hold
 	 * onto in a sentence.
 	 *
-	 * **It masks email addresses and nothing else, and that is a decision rather
-	 * than a first draft.** Phone numbers, postcodes and street addresses cannot
-	 * be recognised in shop prose without wrecking correct answers: a 13-digit
-	 * EAN, an ISBN, a SKU and a model number all look like a phone number to a
-	 * regular expression, and masking a product's own identifier is a worse
-	 * outcome for a shopper than the leak it is guessing at.
+	 * **It masks email addresses, international phone numbers ("+" first) and
+	 * local numbers written with a bracketed area code ("(555) 123-4567"), and
+	 * nothing else, and that is a decision rather than a first draft.**
+	 * Other phone numbers, postcodes and street addresses cannot be recognised
+	 * in shop prose without wrecking correct answers: a 13-digit EAN, an ISBN,
+	 * a SKU and a model number all look like a bare phone number to a regular
+	 * expression, and masking a product's own identifier is a worse outcome for
+	 * a shopper than the leak it is guessing at. None of them starts with "+"
+	 * or with a bracketed area code followed by two groups of digits.
 	 *
 	 * **The shop's own contact addresses survive.** An assistant that masks the
 	 * support address on the returns page has broken a correct and useful answer
@@ -104,6 +114,10 @@ final class PiiRedactor {
 	 * @param string $text Free prose.
 	 */
 	public function redact_text( string $text ): string {
+		if ( false !== strpos( $text, '+' ) || false !== strpos( $text, '(' ) ) {
+			$text = $this->redact_phones( $text );
+		}
+
 		if ( false === strpos( $text, '@' ) ) {
 			return $text;
 		}
@@ -114,6 +128,49 @@ final class PiiRedactor {
 			'/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/i',
 			static function ( array $found ) use ( $keep ): string {
 				return in_array( strtolower( $found[0] ), $keep, true ) ? $found[0] : self::MASK_EMAIL;
+			},
+			$text
+		);
+	}
+
+	/**
+	 * Mask phone numbers written in international form, with a leading "+".
+	 *
+	 * Only that form, the one ActivityRecorder also masks: a product code
+	 * (EAN, ISBN, SKU, model number) never starts with "+", so this cannot
+	 * break a product answer the way a bare run of digits would. The shop's
+	 * own public numbers survive (the `ai_agent_os_public_phone_numbers`
+	 * filter).
+	 *
+	 * @param string $text Free prose.
+	 */
+	private function redact_phones( string $text ): string {
+		/**
+		 * Filters the phone numbers a public assistant may repeat, such as the shop's support line.
+		 *
+		 * Compared by their digits, so any spacing works.
+		 *
+		 * @param array<int, string> $numbers Numbers that are safe to show.
+		 */
+		$keep = array_values(
+			array_filter(
+				array_map(
+					static fn( $number ): string => (string) preg_replace( '/\D/', '', (string) $number ),
+					(array) apply_filters( 'ai_agent_os_public_phone_numbers', array() )
+				)
+			)
+		);
+
+		/*
+		 * International form ("+44 20 7946 0958"), or a local number whose area
+		 * code is in brackets ("(020) 7946 0958", "(555) 123-4567"). A bare run
+		 * of digits is never matched: it could be an order number, a price or
+		 * a product code.
+		 */
+		return (string) preg_replace_callback(
+			'/\+\d[\d\s().\-]{7,}\d|\(\d{2,5}\)\s?\d{3,4}[\s.\-]?\d{3,4}(?!\d)/',
+			static function ( array $found ) use ( $keep ): string {
+				return in_array( (string) preg_replace( '/\D/', '', $found[0] ), $keep, true ) ? $found[0] : self::MASK;
 			},
 			$text
 		);
@@ -205,8 +262,11 @@ final class PiiRedactor {
 	/**
 	 * Remove customer search terms from a masked agent's input.
 	 *
-	 * Email and phone keys go, and a free-text `search` that is an email
-	 * address or a phone number is dropped.
+	 * Email and phone keys go, whatever their case (`Email`, `_billing_phone`),
+	 * as does any other key ending in `_email` or `_phone` whose value is an
+	 * email address or a phone number. A free-text search under any usual
+	 * name (`search`, `s`, `q`, `query`, …) that is an email address or a
+	 * phone number is dropped too.
 	 *
 	 * @param mixed $input The call's input.
 	 * @return mixed
@@ -216,12 +276,18 @@ final class PiiRedactor {
 			return $input;
 		}
 
-		foreach ( self::SEARCH_KEYS as $key ) {
-			unset( $input[ $key ] );
-		}
+		foreach ( $input as $key => $value ) {
+			if ( ! is_string( $key ) ) {
+				continue;
+			}
 
-		if ( isset( $input['search'] ) && is_string( $input['search'] ) && self::looks_like_contact( $input['search'] ) ) {
-			unset( $input['search'] );
+			$name       = ltrim( strtolower( $key ), '_' );
+			$is_contact = is_string( $value ) && self::looks_like_contact( $value );
+			$suffixed   = (bool) preg_match( '/_(email|phone)$/', $name );
+
+			if ( in_array( $name, self::SEARCH_KEYS, true ) || ( $is_contact && ( $suffixed || in_array( $name, self::FREE_TEXT_KEYS, true ) ) ) ) {
+				unset( $input[ $key ] );
+			}
 		}
 
 		return $input;
@@ -316,11 +382,47 @@ final class PiiRedactor {
 			}
 
 			if ( is_string( $value ) && '' !== $value ) {
-				$data[ $key ] = $this->redact_text( $value );
+				$data[ $key ] = $this->redact_json_or_text( $value, $fields, $in_address );
 			}
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Mask a string that may hold JSON (a meta value, a stored payload).
+	 *
+	 * A JSON object or list is decoded, walked like any other payload and
+	 * encoded again, so a `{"email": "…", "phone": "…"}` string is masked by
+	 * field name as well; anything else is masked as text.
+	 *
+	 * @param string             $value      The string.
+	 * @param array<int, string> $fields     Field names to mask.
+	 * @param bool               $in_address Whether address parts are masked here.
+	 */
+	private function redact_json_or_text( string $value, array $fields, bool $in_address ): string {
+		$first = substr( ltrim( $value ), 0, 1 );
+
+		if ( '{' === $first || '[' === $first ) {
+			$decoded = json_decode( $value, true );
+
+			if ( is_array( $decoded ) ) {
+				$walked = $this->walk( $decoded, $fields, $in_address );
+
+				// Nothing to mask: the string is returned exactly as it was.
+				if ( $walked === $decoded ) {
+					return $value;
+				}
+
+				$encoded = wp_json_encode( $walked );
+
+				if ( is_string( $encoded ) ) {
+					return $encoded;
+				}
+			}
+		}
+
+		return $this->redact_text( $value );
 	}
 
 	/**

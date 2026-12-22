@@ -80,10 +80,12 @@ final class Uninstaller {
 	}
 
 	/**
-	 * Delete the stored AI key and every source's stored token.
+	 * Delete the stored AI keys and every source's stored token.
 	 */
 	private function forget_secrets(): void {
 		delete_option( \ZoremAgentBrain\V1\Ai\CredentialStore::OPTION );
+		delete_option( \ZoremAgentBrain\V1\Ai\CredentialStore::KEYS_OPTION );
+		delete_option( \ZoremAgentBrain\V1\Ai\ProviderResolver::DEFAULT_OPTION );
 
 		/*
 		 * AI Agent OS (legacy)'s own copy, which the import read and left alone so the

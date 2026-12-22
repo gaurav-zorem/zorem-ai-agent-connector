@@ -29,7 +29,8 @@ if ( ! function_exists( 'ai_agent_os_register_skill' ) ) {
 	/**
 	 * Formerly registered a skill (a manual for a plugin's abilities).
 	 *
-	 * Skills were removed in 1.0.1. The function stays so a plugin that still
+	 * Skills are now written by the site owner on the agent's Skills screen,
+	 * not registered by plugins. The function stays so a plugin that still
 	 * calls it does not fail; it registers nothing.
 	 *
 	 * @param array<string, mixed> $args Ignored.
@@ -38,7 +39,7 @@ if ( ! function_exists( 'ai_agent_os_register_skill' ) ) {
 	function ai_agent_os_register_skill( array $args ): \WP_Error {
 		unset( $args );
 
-		return new \WP_Error( 'ai_agent_os_skills_removed', __( 'Zorem Agents OS no longer has skills, so nothing was registered.', 'zorem-ai-agent-connector' ) );
+		return new \WP_Error( 'ai_agent_os_skills_removed', __( 'Plugins can no longer register skills. The site owner writes skills on the Skills screen, so nothing was registered.', 'zorem-ai-agent-connector' ) );
 	}
 }
 

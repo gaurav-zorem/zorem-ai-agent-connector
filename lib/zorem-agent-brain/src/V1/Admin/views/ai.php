@@ -1,14 +1,15 @@
 <?php
 /**
- * Website Brain: AI provider and acknowledgement.
+ * Website Brain: AI connections and acknowledgement.
  *
- * Laid out as a status, then the three ways to connect a provider (the safest
- * first), with what the key pays for beside them. Storing a key here is two
- * numbered steps, because the acknowledgement must come before the key.
+ * Laid out as a status, then one row per AI (Claude, ChatGPT, Gemini, DeepSeek,
+ * Grok): its key, a test, the model it uses by default, and which one the site
+ * uses when nothing else was chosen. Agents can pick another connection and
+ * model of their own. Storing any key needs the acknowledgement first.
  *
  * @package ZoremAgentBrain
  *
- * @var array<string, mixed> $zorem_agent_brain View data: availability, model, assistants, consent, stored_key, providers.
+ * @var array<string, mixed> $zorem_agent_brain View data: availability, assistants, consent, connections, default.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -19,22 +20,17 @@ use ZoremAgentBridge\V1\Dto\ModelLease;
 
 $zorem_agent_brain_available = $zorem_agent_brain['availability'];
 $zorem_agent_brain_consent   = $zorem_agent_brain['consent'];
-$zorem_agent_brain_key       = $zorem_agent_brain['stored_key'];
 $zorem_agent_brain_current   = $zorem_agent_brain_consent['version'] >= ConsentLedger::CURRENT_VERSION;
+$zorem_agent_brain_needs_ack = ! $zorem_agent_brain_current && 0 === $zorem_agent_brain_consent['version'];
 $zorem_agent_brain_ready     = ! empty( $zorem_agent_brain_available['available'] );
-
-$zorem_agent_brain_constants = array();
-
-foreach ( array_keys( $zorem_agent_brain['providers'] ) as $zorem_agent_brain_pid ) {
-	foreach ( ProviderResolver::constants_for( (string) $zorem_agent_brain_pid ) as $zorem_agent_brain_const ) {
-		$zorem_agent_brain_constants[ $zorem_agent_brain_const ] = ProviderResolver::label( (string) $zorem_agent_brain_pid );
-	}
-}
+$zorem_agent_brain_in_use    = $zorem_agent_brain_ready ? (string) ( $zorem_agent_brain_available['provider'] ?? '' ) : '';
+$zorem_agent_brain_default   = '' !== (string) $zorem_agent_brain['default'] ? (string) $zorem_agent_brain['default'] : $zorem_agent_brain_in_use;
 
 $zorem_agent_brain_uses = array(
 	// Support chat was merged into the visitor assistant, which on a store answers order questions too.
 	array( 'format-chat', __( 'Visitor assistant', 'zorem-ai-agent-connector' ), __( 'Writes answers to visitors on your site, instead of only quoting your pages. On a store it also answers about products and their own orders.', 'zorem-ai-agent-connector' ) ),
 	array( 'admin-users', __( 'Admin assistant', 'zorem-ai-agent-connector' ), __( 'Answers your staff in wp-admin, from what the Brain knows.', 'zorem-ai-agent-connector' ) ),
+	array( 'groups', __( 'Agents', 'zorem-ai-agent-connector' ), __( 'Each agent uses the site default, or the AI and model chosen on its own page.', 'zorem-ai-agent-connector' ) ),
 );
 ?>
 <section class="zui-section zorem-brain__ai">
@@ -44,28 +40,21 @@ $zorem_agent_brain_uses = array(
 		<span class="zorem-brain__statusicon dashicons dashicons-<?php echo esc_attr( $zorem_agent_brain_ready ? 'yes-alt' : 'warning' ); ?>" aria-hidden="true"></span>
 		<div class="zorem-brain__statustext">
 			<h2 class="zorem-brain__statustitle">
-				<?php echo $zorem_agent_brain_ready ? esc_html__( 'AI is ready', 'zorem-ai-agent-connector' ) : esc_html__( 'No AI provider yet', 'zorem-ai-agent-connector' ); ?>
+				<?php echo $zorem_agent_brain_ready ? esc_html__( 'AI is ready', 'zorem-ai-agent-connector' ) : esc_html__( 'No AI connected yet', 'zorem-ai-agent-connector' ); ?>
 			</h2>
 			<p class="zorem-brain__meta">
-				<?php if ( $zorem_agent_brain_ready ) : ?>
-					<?php
-					if ( ProviderResolver::SOURCE_BRAIN === ( $zorem_agent_brain_available['source'] ?? '' ) ) {
-						/* translators: %s: provider name. */
-						echo esc_html( sprintf( __( '%s, with the key saved on this page.', 'zorem-ai-agent-connector' ), ProviderResolver::label( (string) $zorem_agent_brain_available['provider'] ) ) );
-					} else {
-						/* translators: 1: provider name, 2: where the key comes from, such as "WordPress Connectors". */
-						echo esc_html( sprintf( __( '%1$s, with the key from %2$s.', 'zorem-ai-agent-connector' ), ProviderResolver::label( (string) $zorem_agent_brain_available['provider'] ), (string) $zorem_agent_brain_available['credential'] ) );
-					}
-					?>
-				<?php else : ?>
-					<?php
+				<?php
+				if ( $zorem_agent_brain_ready ) {
+					/* translators: %s: provider name. */
+					echo esc_html( sprintf( __( 'The site default is %s. Agents use it unless they have their own choice.', 'zorem-ai-agent-connector' ), ProviderResolver::label( $zorem_agent_brain_in_use ) ) );
+				} else {
 					// The diagnosis, not a generic line: "your security keys changed" needs saying (Rule 8).
 					echo esc_html( (string) $zorem_agent_brain_available['admin_message'] );
-					?>
-				<?php endif; ?>
+				}
+				?>
 			</p>
 			<?php if ( ! $zorem_agent_brain_ready ) : ?>
-				<p class="zorem-brain__meta"><?php esc_html_e( 'The assistants still work without one — they answer by quoting your own pages. Connect a provider below to let them write their replies.', 'zorem-ai-agent-connector' ); ?></p>
+				<p class="zorem-brain__meta"><?php esc_html_e( 'The assistants still work without one — they answer by quoting your own pages. Connect an AI below to let them write their replies.', 'zorem-ai-agent-connector' ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php if ( $zorem_agent_brain_ready ) : ?>
@@ -84,169 +73,192 @@ $zorem_agent_brain_uses = array(
 
 	<div class="zorem-brain__aicols">
 
-		<?php /* ---- Connect a provider: three ways, the safest first. Folded once a provider is connected. ---- */ ?>
-		<details class="zui-card zorem-brain__card zorem-brain__connect" <?php echo $zorem_agent_brain_ready ? '' : 'open'; ?>>
-			<summary class="zui-card__head zorem-brain__cardhead">
+		<?php /* ---- AI connections: one row per AI. ---- */ ?>
+		<div class="zui-card zorem-brain__card">
+			<div class="zui-card__head zorem-brain__cardhead">
 				<div>
-					<h2 class="zui-card__title"><?php echo $zorem_agent_brain_ready ? esc_html__( 'Change provider or key', 'zorem-ai-agent-connector' ) : esc_html__( 'Connect a provider', 'zorem-ai-agent-connector' ); ?></h2>
-					<p class="zorem-brain__cardsub"><?php esc_html_e( 'Three ways to add a key. The provider’s WordPress plugin is also needed.', 'zorem-ai-agent-connector' ); ?></p>
+					<h2 class="zui-card__title"><?php esc_html_e( 'Your AIs', 'zorem-ai-agent-connector' ); ?></h2>
+					<p class="zorem-brain__cardsub"><?php esc_html_e( 'Add a key for each AI you want to use, once. Then choose the AI and model on each agent.', 'zorem-ai-agent-connector' ); ?></p>
 				</div>
-				<?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?>
-			</summary>
-			<div class="zui-card__body">
-				<ol class="zorem-brain__ways">
-					<li class="zorem-brain__way">
-						<div class="zorem-brain__wayhead">
-							<span class="zorem-brain__waynum">1</span>
-							<strong><?php esc_html_e( 'Add it to wp-config.php', 'zorem-ai-agent-connector' ); ?></strong>
-							<span class="zui-badge zui-badge--success"><?php esc_html_e( 'Recommended', 'zorem-ai-agent-connector' ); ?></span>
-						</div>
-						<p class="zorem-brain__meta"><?php esc_html_e( 'The safest place: the key never touches the database. Add one line above “That’s all, stop editing!” and it is used automatically.', 'zorem-ai-agent-connector' ); ?></p>
-						<pre class="zorem-brain__snippet">define( 'ANTHROPIC_API_KEY', 'your-key-here' );</pre>
-						<?php if ( array() !== $zorem_agent_brain_constants ) : ?>
-							<p class="zorem-brain__meta zorem-brain__consts">
-								<?php esc_html_e( 'Names read:', 'zorem-ai-agent-connector' ); ?>
-								<?php foreach ( $zorem_agent_brain_constants as $zorem_agent_brain_const => $zorem_agent_brain_plabel ) : ?>
-									<code title="<?php echo esc_attr( $zorem_agent_brain_plabel ); ?>"><?php echo esc_html( $zorem_agent_brain_const ); ?></code>
-								<?php endforeach; ?>
-							</p>
-						<?php endif; ?>
-					</li>
-
-					<li class="zorem-brain__way">
-						<div class="zorem-brain__wayhead">
-							<span class="zorem-brain__waynum">2</span>
-							<strong><?php esc_html_e( 'Use WordPress’s Connectors screen', 'zorem-ai-agent-connector' ); ?></strong>
-						</div>
-						<p class="zorem-brain__meta"><?php esc_html_e( 'Settings → Connectors, where WordPress keeps AI keys for every plugin on the site. A key there is used automatically.', 'zorem-ai-agent-connector' ); ?></p>
-					</li>
-
-					<li class="zorem-brain__way">
-						<div class="zorem-brain__wayhead">
-							<span class="zorem-brain__waynum">3</span>
-							<strong><?php esc_html_e( 'Store a key here', 'zorem-ai-agent-connector' ); ?></strong>
-							<?php if ( $zorem_agent_brain_key['stored'] ) : ?>
-								<span class="zui-badge zui-badge--success">
-									<?php
-									/* translators: %s: last four characters of the key. */
-									echo esc_html( sprintf( __( 'Stored — ends in %s', 'zorem-ai-agent-connector' ), $zorem_agent_brain_key['last4'] ) );
-									?>
-								</span>
-							<?php endif; ?>
-						</div>
-
-						<details class="zorem-brain__fineprint">
-							<summary><?php esc_html_e( 'Read this first: how a stored key is protected', 'zorem-ai-agent-connector' ); ?></summary>
-							<p><?php esc_html_e( "A key stored here is encrypted with a key derived from this site's security keys. That protects it in a stray backup or a database copy. It is not a vault: anything running as WordPress on this site can decrypt it, and so can anyone who has both the database and wp-config.php. If your security keys are changed, the stored key stops working and you will need to enter it again.", 'zorem-ai-agent-connector' ); ?></p>
-							<p><?php esc_html_e( 'When you turn the assistants on, this key answers questions from visitors and staff. Their messages are sent to your provider, and you pay for that usage.', 'zorem-ai-agent-connector' ); ?></p>
-						</details>
-
-						<div class="zorem-brain__steps">
-							<div class="zorem-brain__step <?php echo $zorem_agent_brain_current ? 'is-done' : ''; ?>">
-								<span class="zorem-brain__stepmark" aria-hidden="true"><?php echo $zorem_agent_brain_current ? '✓' : 'a'; ?></span>
-								<div class="zorem-brain__stepbody">
-									<strong><?php esc_html_e( 'Acknowledge', 'zorem-ai-agent-connector' ); ?></strong>
-									<?php if ( $zorem_agent_brain_current ) : ?>
-										<p class="zorem-brain__meta">
-											<?php
-											/* translators: %s: date. */
-											echo esc_html( sprintf( __( 'Acknowledged %s.', 'zorem-ai-agent-connector' ), \ZoremAgentBrain\V1\Admin\Screen::local_time( $zorem_agent_brain_consent['at'] ) ) );
-											?>
-											<button type="button" class="zui-btn-ghost zorem-brain__inline" data-zorem-brain-action data-method="DELETE" data-route="provider/consent" data-confirm="<?php esc_attr_e( 'Withdraw the acknowledgement? A stored key then stops being used.', 'zorem-ai-agent-connector' ); ?>" data-reload="1"><?php esc_html_e( 'Withdraw', 'zorem-ai-agent-connector' ); ?></button>
-										</p>
-									<?php else : ?>
-										<form data-zorem-brain-form data-route="provider/consent" data-reload="1" class="zorem-brain__ackform">
-											<label class="zorem-brain__check">
-												<input type="checkbox" name="acknowledge" value="1" required>
-												<span><?php esc_html_e( 'I understand that a key stored in the database is encrypted but not a vault, and that, when the assistants are on, it pays for questions from visitors and staff.', 'zorem-ai-agent-connector' ); ?></span>
-											</label>
-											<button type="submit" class="zui-btn-secondary"><?php esc_html_e( 'Record acknowledgement', 'zorem-ai-agent-connector' ); ?></button>
-										</form>
-									<?php endif; ?>
-								</div>
-							</div>
-
-							<div class="zorem-brain__step <?php echo $zorem_agent_brain_key['stored'] ? 'is-done' : ''; ?>">
-								<span class="zorem-brain__stepmark" aria-hidden="true"><?php echo $zorem_agent_brain_key['stored'] ? '✓' : 'b'; ?></span>
-								<div class="zorem-brain__stepbody">
-									<strong><?php esc_html_e( 'Save the key', 'zorem-ai-agent-connector' ); ?></strong>
-									<form data-zorem-brain-form data-route="provider/key" data-reload="1" class="zorem-brain__keyform" <?php echo ! $zorem_agent_brain_current && 0 === $zorem_agent_brain_consent['version'] ? 'data-needs-ack="1"' : ''; ?>>
-										<div class="zui-select-wrap">
-											<select class="zui-select" name="provider" aria-label="<?php esc_attr_e( 'Provider', 'zorem-ai-agent-connector' ); ?>">
-												<?php foreach ( $zorem_agent_brain['providers'] as $zorem_agent_brain_id => $zorem_agent_brain_label ) : ?>
-													<option value="<?php echo esc_attr( $zorem_agent_brain_id ); ?>" <?php selected( $zorem_agent_brain_key['provider'], $zorem_agent_brain_id ); ?>><?php echo esc_html( $zorem_agent_brain_label ); ?></option>
-												<?php endforeach; ?>
-											</select>
-											<span class="zui-select-chevron"><?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?></span>
-										</div>
-										<input type="password" class="zui-input" name="key" autocomplete="off" required aria-label="<?php esc_attr_e( 'API key', 'zorem-ai-agent-connector' ); ?>" placeholder="<?php echo esc_attr( $zorem_agent_brain_key['stored'] ? sprintf( /* translators: %s: last four characters. */ __( 'Stored — ends in %s', 'zorem-ai-agent-connector' ), $zorem_agent_brain_key['last4'] ) : __( 'Paste your API key', 'zorem-ai-agent-connector' ) ); ?>">
-										<button type="submit" class="zui-btn-primary"><span><?php esc_html_e( 'Save key', 'zorem-ai-agent-connector' ); ?></span></button>
-										<?php if ( $zorem_agent_brain_key['stored'] ) : ?>
-											<button type="button" class="zui-btn-danger" data-zorem-brain-action data-method="DELETE" data-route="provider/key" data-confirm="<?php esc_attr_e( 'Delete the stored key?', 'zorem-ai-agent-connector' ); ?>" data-reload="1"><?php esc_html_e( 'Delete key', 'zorem-ai-agent-connector' ); ?></button>
-										<?php endif; ?>
-									</form>
-									<?php if ( ! $zorem_agent_brain_current && 0 === $zorem_agent_brain_consent['version'] ) : ?>
-										<p class="zorem-brain__meta"><?php esc_html_e( 'Tick the acknowledgement above; Save key records it and then saves the key.', 'zorem-ai-agent-connector' ); ?></p>
-									<?php endif; ?>
-								</div>
-							</div>
-						</div>
-					</li>
-				</ol>
 			</div>
-		</details>
+			<div class="zui-card__body zorem-brain__conns">
+
+				<details class="zorem-brain__fineprint">
+					<summary><?php esc_html_e( 'Read this first: how a stored key is protected', 'zorem-ai-agent-connector' ); ?></summary>
+					<p><?php esc_html_e( "A key stored here is encrypted with a key derived from this site's security keys. That protects it in a stray backup or a database copy. It is not a vault: anything running as WordPress on this site can decrypt it, and so can anyone who has both the database and wp-config.php. If your security keys are changed, the stored key stops working and you will need to enter it again.", 'zorem-ai-agent-connector' ); ?></p>
+					<p><?php esc_html_e( 'Keys are never sent to Zorem and never shown again after saving. Messages sent to an AI go to that provider, and you pay it for that usage.', 'zorem-ai-agent-connector' ); ?></p>
+				</details>
+
+				<?php if ( ! \ZoremAgentBrain\V1\Security\SecretBox::salts_in_config() ) : ?>
+					<div class="zui-note zui-note--warning">
+						<span class="dashicons dashicons-warning"></span>
+						<p><?php esc_html_e( 'This site’s security keys are not in wp-config.php, so WordPress keeps them in the database. Anyone with a copy of the database can then read a key saved here. Add the security keys to wp-config.php, or put the AI key in wp-config.php instead (see “Other ways to add a key”).', 'zorem-ai-agent-connector' ); ?></p>
+					</div>
+				<?php endif; ?>
+
+				<?php if ( $zorem_agent_brain_current ) : ?>
+					<p class="zorem-brain__meta zorem-brain__ackdone">
+						<?php
+						/* translators: %s: date. */
+						echo esc_html( sprintf( __( 'Acknowledged %s.', 'zorem-ai-agent-connector' ), \ZoremAgentBrain\V1\Admin\Screen::local_time( $zorem_agent_brain_consent['at'] ) ) );
+						?>
+						<button type="button" class="zui-btn-ghost zorem-brain__inline" data-zorem-brain-action data-method="DELETE" data-route="provider/consent" data-confirm="<?php esc_attr_e( 'Withdraw the acknowledgement? Stored keys then stop being used.', 'zorem-ai-agent-connector' ); ?>" data-reload="1"><?php esc_html_e( 'Withdraw', 'zorem-ai-agent-connector' ); ?></button>
+					</p>
+				<?php else : ?>
+					<form data-zorem-brain-form data-route="provider/consent" data-reload="1" class="zorem-brain__ackform">
+						<label class="zorem-brain__check">
+							<input type="checkbox" name="acknowledge" value="1" required>
+							<span><?php esc_html_e( 'I understand that a key stored in the database is encrypted but not a vault, and that it pays for questions from visitors, staff and agents.', 'zorem-ai-agent-connector' ); ?></span>
+						</label>
+						<?php if ( ! $zorem_agent_brain_needs_ack ) : ?>
+							<button type="submit" class="zui-btn-secondary"><?php esc_html_e( 'Record acknowledgement', 'zorem-ai-agent-connector' ); ?></button>
+						<?php endif; ?>
+					</form>
+				<?php endif; ?>
+
+				<ul class="zorem-brain__connlist">
+					<?php foreach ( $zorem_agent_brain['connections'] as $zorem_agent_brain_pid => $zorem_agent_brain_conn ) : ?>
+						<?php
+						$zorem_agent_brain_pid      = (string) $zorem_agent_brain_pid;
+						$zorem_agent_brain_resolved = $zorem_agent_brain_conn['resolved'];
+						$zorem_agent_brain_stored   = $zorem_agent_brain_conn['stored_key'];
+						$zorem_agent_brain_source   = (string) $zorem_agent_brain_resolved['source'];
+						$zorem_agent_brain_elsewh   = in_array( $zorem_agent_brain_source, array( ProviderResolver::SOURCE_CONSTANT, ProviderResolver::SOURCE_ENVIRONMENT, ProviderResolver::SOURCE_CONNECTORS ), true );
+						$zorem_agent_brain_on       = ! empty( $zorem_agent_brain_resolved['configured'] );
+						$zorem_agent_brain_is_def   = $zorem_agent_brain_on && $zorem_agent_brain_default === $zorem_agent_brain_pid;
+						?>
+						<li class="zorem-brain__conn <?php echo esc_attr( $zorem_agent_brain_on ? 'is-on' : 'is-off' ); ?>" data-provider="<?php echo esc_attr( $zorem_agent_brain_pid ); ?>">
+							<div class="zorem-brain__connhead">
+								<span class="zorem-brain__connmark" aria-hidden="true"><?php echo esc_html( strtoupper( substr( $zorem_agent_brain_conn['label'], 0, 1 ) ) ); ?></span>
+								<div class="zorem-brain__conntitle">
+									<strong><?php echo esc_html( $zorem_agent_brain_conn['label'] ); ?></strong>
+									<span class="zorem-brain__meta">
+										<?php
+										if ( ! empty( $zorem_agent_brain_resolved['salt_rotated'] ) ) {
+											esc_html_e( 'The stored key can no longer be read: this site’s security keys changed. Enter it again.', 'zorem-ai-agent-connector' );
+										} elseif ( $zorem_agent_brain_elsewh ) {
+											/* translators: %s: where the key comes from, such as "WordPress Connectors" or "constant OPENAI_API_KEY". */
+											echo esc_html( sprintf( __( 'Key from %s.', 'zorem-ai-agent-connector' ), (string) $zorem_agent_brain_resolved['credential'] ) );
+										} elseif ( $zorem_agent_brain_stored['stored'] ) {
+											/* translators: %s: last four characters of the key. */
+											echo esc_html( sprintf( __( 'Key saved here, ends in %s.', 'zorem-ai-agent-connector' ), $zorem_agent_brain_stored['last4'] ) );
+										} else {
+											esc_html_e( 'Not connected.', 'zorem-ai-agent-connector' );
+										}
+										?>
+									</span>
+								</div>
+								<div class="zorem-brain__connbadges">
+									<?php if ( $zorem_agent_brain_is_def ) : ?>
+										<span class="zui-badge zui-badge--info"><?php esc_html_e( 'Site default', 'zorem-ai-agent-connector' ); ?></span>
+									<?php endif; ?>
+									<?php if ( ! empty( $zorem_agent_brain_resolved['salt_rotated'] ) ) : ?>
+										<span class="zui-badge zui-badge--danger"><?php esc_html_e( 'Key unreadable', 'zorem-ai-agent-connector' ); ?></span>
+									<?php elseif ( $zorem_agent_brain_on && empty( $zorem_agent_brain_resolved['client_ready'] ) ) : ?>
+										<span class="zui-badge zui-badge--warning"><?php esc_html_e( 'Not available', 'zorem-ai-agent-connector' ); ?></span>
+									<?php elseif ( $zorem_agent_brain_on ) : ?>
+										<span class="zui-badge zui-badge--success"><?php esc_html_e( 'Connected', 'zorem-ai-agent-connector' ); ?></span>
+									<?php endif; ?>
+								</div>
+							</div>
+
+							<?php if ( ! $zorem_agent_brain_elsewh ) : ?>
+								<form data-zorem-brain-form data-route="provider/key" data-reload="1" class="zorem-brain__connform" <?php echo $zorem_agent_brain_needs_ack ? 'data-needs-ack="1"' : ''; ?>>
+									<input type="hidden" name="provider" value="<?php echo esc_attr( $zorem_agent_brain_pid ); ?>">
+									<input type="password" class="zui-input" name="key" autocomplete="off" required aria-label="<?php /* translators: %s: provider name. */ echo esc_attr( sprintf( __( '%s API key', 'zorem-ai-agent-connector' ), $zorem_agent_brain_conn['label'] ) ); ?>" placeholder="<?php echo esc_attr( $zorem_agent_brain_stored['stored'] ? __( 'Paste a new key to replace it', 'zorem-ai-agent-connector' ) : __( 'Paste your API key', 'zorem-ai-agent-connector' ) ); ?>">
+									<button type="submit" class="zui-btn-primary"><span><?php esc_html_e( 'Save key', 'zorem-ai-agent-connector' ); ?></span></button>
+									<button type="button" class="zui-btn-secondary" data-zorem-brain-test><?php esc_html_e( 'Test', 'zorem-ai-agent-connector' ); ?></button>
+								</form>
+							<?php endif; ?>
+
+							<?php if ( $zorem_agent_brain_on && $zorem_agent_brain_conn['reachable'] ) : ?>
+								<form data-zorem-brain-form data-route="provider/model" data-reload="1" class="zorem-brain__connform zorem-brain__connform--model">
+									<input type="hidden" name="provider" value="<?php echo esc_attr( $zorem_agent_brain_pid ); ?>">
+									<label class="zorem-brain__connlabel" for="zorem-brain-model-<?php echo esc_attr( $zorem_agent_brain_pid ); ?>"><?php esc_html_e( 'Default model', 'zorem-ai-agent-connector' ); ?></label>
+									<div class="zui-select-wrap">
+										<select class="zui-select" id="zorem-brain-model-<?php echo esc_attr( $zorem_agent_brain_pid ); ?>" name="model">
+											<option value=""><?php esc_html_e( 'Provider default', 'zorem-ai-agent-connector' ); ?></option>
+											<?php if ( '' !== $zorem_agent_brain_conn['chosen'] && ! isset( $zorem_agent_brain_conn['models'][ $zorem_agent_brain_conn['chosen'] ] ) ) : ?>
+												<option value="<?php echo esc_attr( $zorem_agent_brain_conn['chosen'] ); ?>" selected><?php echo esc_html( $zorem_agent_brain_conn['chosen'] ); ?></option>
+											<?php endif; ?>
+											<?php foreach ( $zorem_agent_brain_conn['models'] as $zorem_agent_brain_mid => $zorem_agent_brain_mname ) : ?>
+												<option value="<?php echo esc_attr( $zorem_agent_brain_mid ); ?>" <?php selected( $zorem_agent_brain_conn['chosen'], $zorem_agent_brain_mid ); ?>><?php echo esc_html( $zorem_agent_brain_mname === $zorem_agent_brain_mid ? $zorem_agent_brain_mid : $zorem_agent_brain_mname . ' (' . $zorem_agent_brain_mid . ')' ); ?></option>
+											<?php endforeach; ?>
+										</select>
+										<span class="zui-select-chevron"><?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?></span>
+									</div>
+									<button type="submit" class="zui-btn-secondary"><span><?php esc_html_e( 'Save model', 'zorem-ai-agent-connector' ); ?></span></button>
+									<?php if ( $zorem_agent_brain_elsewh ) : ?>
+										<button type="button" class="zui-btn-secondary" data-zorem-brain-test><?php esc_html_e( 'Test', 'zorem-ai-agent-connector' ); ?></button>
+									<?php endif; ?>
+								</form>
+							<?php endif; ?>
+
+							<?php if ( ( $zorem_agent_brain_on && ! $zorem_agent_brain_is_def ) || $zorem_agent_brain_stored['stored'] ) : ?>
+								<div class="zorem-brain__connactions">
+									<?php if ( $zorem_agent_brain_on && ! $zorem_agent_brain_is_def ) : ?>
+										<button type="button" class="zui-btn-ghost" data-zorem-brain-action data-method="POST" data-route="provider/default" data-payload="<?php echo esc_attr( (string) wp_json_encode( array( 'provider' => $zorem_agent_brain_pid ) ) ); ?>" data-reload="1"><?php esc_html_e( 'Use as site default', 'zorem-ai-agent-connector' ); ?></button>
+									<?php endif; ?>
+									<?php if ( $zorem_agent_brain_stored['stored'] ) : ?>
+										<button type="button" class="zui-btn-ghost zorem-brain__danger" data-zorem-brain-action data-method="DELETE" data-route="provider/key" data-payload="<?php echo esc_attr( (string) wp_json_encode( array( 'provider' => $zorem_agent_brain_pid ) ) ); ?>" data-confirm="<?php /* translators: %s: provider name. */ echo esc_attr( sprintf( __( 'Remove the %s key? Agents set to use it stop until another key is added.', 'zorem-ai-agent-connector' ), $zorem_agent_brain_conn['label'] ) ); ?>" data-reload="1"><?php esc_html_e( 'Remove key', 'zorem-ai-agent-connector' ); ?></button>
+									<?php endif; ?>
+								</div>
+							<?php endif; ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+
+				<?php if ( $zorem_agent_brain_needs_ack ) : ?>
+					<p class="zorem-brain__meta"><?php esc_html_e( 'Tick the acknowledgement above; Save key records it and then saves the key.', 'zorem-ai-agent-connector' ); ?></p>
+				<?php endif; ?>
+			</div>
+		</div>
 
 		<div class="zorem-brain__aiside">
 
-			<?php /* ---- Which model the provider is asked for. ---- */ ?>
-			<?php $zorem_agent_brain_model = $zorem_agent_brain['model']; ?>
-			<div class="zui-card zorem-brain__card">
-				<div class="zui-card__head zorem-brain__cardhead">
+			<?php /* ---- Other places a key can come from. ---- */ ?>
+			<details class="zui-card zorem-brain__card zorem-brain__connect">
+				<summary class="zui-card__head zorem-brain__cardhead">
 					<div>
-						<h2 class="zui-card__title"><?php esc_html_e( 'Model', 'zorem-ai-agent-connector' ); ?></h2>
-						<p class="zorem-brain__cardsub"><?php esc_html_e( 'Which model writes the replies. On "quota exceeded", pick a "Flash" or "Lite" one.', 'zorem-ai-agent-connector' ); ?></p>
+						<h2 class="zui-card__title"><?php esc_html_e( 'Other ways to add a key', 'zorem-ai-agent-connector' ); ?></h2>
+						<p class="zorem-brain__cardsub"><?php esc_html_e( 'A key in wp-config.php or in WordPress’s Connectors is used before one saved here.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
-				</div>
+					<?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?>
+				</summary>
 				<div class="zui-card__body">
-					<?php if ( ! $zorem_agent_brain_model['reachable'] ) : ?>
-						<p class="zorem-brain__meta"><?php esc_html_e( 'Connect a provider first; its models are listed here once WordPress can reach it.', 'zorem-ai-agent-connector' ); ?></p>
-					<?php else : ?>
-						<form data-zorem-brain-form data-route="provider/model" data-reload="1" class="zorem-brain__modelform">
-							<div class="zui-select-wrap">
-								<select class="zui-select" name="model" aria-label="<?php esc_attr_e( 'Model', 'zorem-ai-agent-connector' ); ?>">
-									<option value=""><?php esc_html_e( 'Provider default', 'zorem-ai-agent-connector' ); ?></option>
-									<?php if ( '' !== $zorem_agent_brain_model['chosen'] && ! isset( $zorem_agent_brain_model['models'][ $zorem_agent_brain_model['chosen'] ] ) ) : ?>
-										<option value="<?php echo esc_attr( $zorem_agent_brain_model['chosen'] ); ?>" selected><?php echo esc_html( $zorem_agent_brain_model['chosen'] ); ?></option>
-									<?php endif; ?>
-									<?php foreach ( $zorem_agent_brain_model['models'] as $zorem_agent_brain_mid => $zorem_agent_brain_mname ) : ?>
-										<option value="<?php echo esc_attr( $zorem_agent_brain_mid ); ?>" <?php selected( $zorem_agent_brain_model['chosen'], $zorem_agent_brain_mid ); ?>><?php echo esc_html( $zorem_agent_brain_mname === $zorem_agent_brain_mid ? $zorem_agent_brain_mid : $zorem_agent_brain_mname . ' (' . $zorem_agent_brain_mid . ')' ); ?></option>
-									<?php endforeach; ?>
-								</select>
-								<span class="zui-select-chevron"><?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?></span>
+					<ol class="zorem-brain__ways">
+						<li class="zorem-brain__way">
+							<div class="zorem-brain__wayhead">
+								<strong><?php esc_html_e( 'Add it to wp-config.php', 'zorem-ai-agent-connector' ); ?></strong>
+								<span class="zui-badge zui-badge--success"><?php esc_html_e( 'Safest', 'zorem-ai-agent-connector' ); ?></span>
 							</div>
-							<button type="submit" class="zui-btn-primary"><span><?php esc_html_e( 'Save', 'zorem-ai-agent-connector' ); ?></span></button>
-						</form>
-						<p class="zorem-brain__meta">
-							<?php
-							echo esc_html(
-								array() === $zorem_agent_brain_model['models']
-									? __( 'The provider did not return a list just now; "Provider default" still works.', 'zorem-ai-agent-connector' )
-									/* translators: %s: number of models. */
-									: sprintf( _n( '%s model can write text and use tools.', '%s models can write text and use tools.', count( $zorem_agent_brain_model['models'] ), 'zorem-ai-agent-connector' ), number_format_i18n( count( $zorem_agent_brain_model['models'] ) ) )
-							);
-							?>
-							<button type="button" class="zui-btn-ghost zorem-brain__inline" data-zorem-brain-action data-method="POST" data-route="provider/models" data-reload="1"><?php esc_html_e( 'Refresh list', 'zorem-ai-agent-connector' ); ?></button>
-						</p>
-					<?php endif; ?>
+							<p class="zorem-brain__meta"><?php esc_html_e( 'The key never touches the database. Add one line above “That’s all, stop editing!”.', 'zorem-ai-agent-connector' ); ?></p>
+							<pre class="zorem-brain__snippet">define( 'ANTHROPIC_API_KEY', 'your-key-here' );</pre>
+							<p class="zorem-brain__meta zorem-brain__consts">
+								<?php esc_html_e( 'Names read:', 'zorem-ai-agent-connector' ); ?>
+								<?php foreach ( $zorem_agent_brain['connections'] as $zorem_agent_brain_conn ) : ?>
+									<?php foreach ( $zorem_agent_brain_conn['constants'] as $zorem_agent_brain_const ) : ?>
+										<code title="<?php echo esc_attr( $zorem_agent_brain_conn['label'] ); ?>"><?php echo esc_html( $zorem_agent_brain_const ); ?></code>
+									<?php endforeach; ?>
+								<?php endforeach; ?>
+							</p>
+						</li>
+						<li class="zorem-brain__way">
+							<div class="zorem-brain__wayhead">
+								<strong><?php esc_html_e( 'Use WordPress’s Connectors screen', 'zorem-ai-agent-connector' ); ?></strong>
+							</div>
+							<p class="zorem-brain__meta"><?php esc_html_e( 'Settings → Connectors, where WordPress keeps AI keys for every plugin on the site.', 'zorem-ai-agent-connector' ); ?></p>
+						</li>
+					</ol>
 				</div>
-			</div>
+			</details>
 
-			<?php /* ---- What the key pays for. ---- */ ?>
+			<?php /* ---- What the keys pay for. ---- */ ?>
 			<div class="zui-card zorem-brain__card">
 				<div class="zui-card__head zorem-brain__cardhead">
 					<div>
-						<h2 class="zui-card__title"><?php esc_html_e( 'What the key is used for', 'zorem-ai-agent-connector' ); ?></h2>
-						<p class="zorem-brain__cardsub"><?php esc_html_e( 'You pay your provider for these. Agents connecting over MCP never use this key.', 'zorem-ai-agent-connector' ); ?></p>
+						<h2 class="zui-card__title"><?php esc_html_e( 'What the keys are used for', 'zorem-ai-agent-connector' ); ?></h2>
+						<p class="zorem-brain__cardsub"><?php esc_html_e( 'You pay your provider for these. Agents connecting from outside over MCP use their own AI, not these keys.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
 				</div>
 				<div class="zui-card__body">

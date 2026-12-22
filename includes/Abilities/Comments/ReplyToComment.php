@@ -23,6 +23,11 @@ use AiAgentOs\Governance\RiskClassifier;
  * The reply is signed with the agent's own (shadow) user, so the site shows
  * who wrote it rather than attributing it to a person. Content is filtered to
  * the markup WordPress allows in comments.
+ *
+ * Only an approved comment on an item that still takes comments can be
+ * answered: a reply is approved at once, so one under spam, under a comment
+ * still waiting for moderation, or on a post whose comments are closed would
+ * put the agent's words where the site owner chose to have none.
  */
 final class ReplyToComment {
 
@@ -86,6 +91,14 @@ final class ReplyToComment {
 
 		if ( $parent instanceof \WP_Error ) {
 			return $parent;
+		}
+
+		if ( 'approved' !== wp_get_comment_status( $parent ) ) {
+			return new \WP_Error( 'ai_agent_os_comment_not_approved', __( 'Only an approved comment can be answered. Approve it first with moderate-comment, or leave it.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! comments_open( (int) $parent->comment_post_ID ) ) {
+			return new \WP_Error( 'ai_agent_os_comments_closed', __( 'Comments are closed on this item, so no reply can be added.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
 		}
 
 		$content = trim( wp_kses_data( mb_substr( (string) ( $input['content'] ?? '' ), 0, self::CONTENT_MAX ) ) );

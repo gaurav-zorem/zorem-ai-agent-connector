@@ -26,14 +26,19 @@ require_once __DIR__ . '/zorem-ai-agent-connector.php';
  * removes what the library stored. Before the checks below, because none of it is
  * shared with Agents OS PRO.
  */
-require_once __DIR__ . '/includes/zorem-notices/loader.php';
+if ( is_readable( __DIR__ . '/includes/zorem-notices/loader.php' ) ) {
+	require_once __DIR__ . '/includes/zorem-notices/loader.php';
+}
 
-\AiAgentOs\Core\Activator::on_each_site(
-	is_multisite(),
-	static function (): void {
-		\Zorem_Notices::uninstall( 'agents-os-free' ); // Same slug as in register().
-	}
-);
+// Only when the loader is there: some hosts' malware scanners delete its files.
+if ( class_exists( 'Zorem_Notices', false ) ) {
+	\AiAgentOs\Core\Activator::on_each_site(
+		is_multisite(),
+		static function (): void {
+			\Zorem_Notices::uninstall( 'agents-os-free' ); // Same slug as in register().
+		}
+	);
+}
 
 /**
  * Filters whether this plugin's data survives its uninstall.
@@ -50,12 +55,13 @@ if ( (bool) apply_filters( 'ai_agent_os_preserve_data_on_uninstall', false ) ) {
 
 /*
  * A customer who upgraded to AI Agent OS PRO keeps their agents, tokens, app
- * sign-ins and settings: PRO reads the same rows. So when another plugin is
- * running this code (it defined AI_AGENT_OS_FILE first), or PRO is installed
- * at all, even switched off, nothing below runs. Older PRO versions do not
- * set the filter above, and a switched-off PRO cannot.
+ * sign-ins and settings: PRO reads the same rows, and so does the older free
+ * AI Agent OS. So when another plugin is running this code (it defined
+ * AI_AGENT_OS_FILE first), or PRO or the older free plugin is installed at
+ * all, even switched off, nothing below runs. Older versions do not set the
+ * filter above, and a switched-off plugin cannot.
  */
-if ( ( defined( 'AI_AGENT_OS_FILE' ) && wp_normalize_path( (string) AI_AGENT_OS_FILE ) !== wp_normalize_path( __DIR__ . '/zorem-ai-agent-connector.php' ) ) || file_exists( WP_PLUGIN_DIR . '/ai-agent-os-pro/ai-agent-os-pro.php' ) ) {
+if ( ( defined( 'AI_AGENT_OS_FILE' ) && wp_normalize_path( (string) AI_AGENT_OS_FILE ) !== wp_normalize_path( __DIR__ . '/zorem-ai-agent-connector.php' ) ) || file_exists( WP_PLUGIN_DIR . '/ai-agent-os-pro/ai-agent-os-pro.php' ) || file_exists( WP_PLUGIN_DIR . '/ai-agent-os/ai-agent-os.php' ) ) {
 	return;
 }
 
@@ -77,7 +83,10 @@ function ai_agent_os_uninstall_site(): void {
 	 *
 	 * @param bool $keep Whether to leave the capability in place. Default false.
 	 */
-	if ( ! (bool) apply_filters( 'ai_agent_os_keep_manage_capability', false ) ) {
+	$ai_agent_os_keep_cap = (bool) apply_filters( 'ai_agent_os_keep_manage_capability', false );
+
+	// AI Shopping Assistant decides who may use its screens with the same capability, and cannot set the filter while it is switched off.
+	if ( ! $ai_agent_os_keep_cap && ! file_exists( WP_PLUGIN_DIR . '/ai-shopping-assistant/ai-shopping-assistant.php' ) ) {
 		\AiAgentOs\Core\Capabilities::revoke();
 	}
 
@@ -88,8 +97,11 @@ function ai_agent_os_uninstall_site(): void {
 	 * after plugins_loaded, so the kit is loaded on demand.
 	 *
 	 * This plugin's own "Delete all data when uninstalling" switch also turns
-	 * the Brain's on, so "all data" includes what the Brain stored. The kit
-	 * still keeps everything while another Agent OS plugin is installed.
+	 * the Brain's on, so "all data" includes what the Brain stored, but only
+	 * when this is the last plugin that bundles the Brain. While another one
+	 * (AI Shopping Assistant) is installed the Brain stays, and its setting is
+	 * left as that plugin's owner chose it: a flag set here would delete the
+	 * Brain later, when that plugin is removed.
 	 */
 	if ( function_exists( 'zorem_agent_brain_load' ) ) {
 		zorem_agent_brain_load();
@@ -98,7 +110,7 @@ function ai_agent_os_uninstall_site(): void {
 	if ( class_exists( \ZoremAgentBrain\V1\Brain::class ) ) {
 		$ai_agent_os_own_settings = get_option( \AiAgentOs\Core\Settings::OPTION, array() );
 
-		if ( is_array( $ai_agent_os_own_settings ) && ! empty( $ai_agent_os_own_settings['delete_data_on_uninstall'] ) ) {
+		if ( is_array( $ai_agent_os_own_settings ) && ! empty( $ai_agent_os_own_settings['delete_data_on_uninstall'] ) && array() === \ZoremAgentBrain\V1\Brain::hosts()->other_installed_hosts( 'ai-agent-os' ) ) {
 			\ZoremAgentBrain\V1\Settings::update( array( 'delete_data_on_uninstall' => true ) );
 		}
 
@@ -149,3 +161,6 @@ function ai_agent_os_uninstall_site(): void {
 }
 
 \AiAgentOs\Core\Activator::on_each_site( is_multisite(), 'ai_agent_os_uninstall_site' );
+
+// On a network, an agent account left on no site at all is removed from the network too.
+\AiAgentOs\Core\Installer::remove_network_agent_users();

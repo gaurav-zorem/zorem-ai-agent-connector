@@ -3,11 +3,12 @@
  * The Go PRO tab: what AI Agent OS PRO adds.
  *
  * Laid out like Advanced Shipment Tracking's Go Pro tab: a gradient hero with
- * the plan status, a strip of four facts, the PRO features (the control and
- * safety ones first), a free-vs-PRO comparison in groups, a before/after pair
+ * the plan status, a strip of four facts, the PRO features (the new ones
+ * first), a free-vs-PRO comparison in groups, a before/after pair
  * and a closing call to action.
  *
- * Only features in a released PRO version are listed here.
+ * Only features in a released PRO version are listed here. The ones marked `new`
+ * came with Pro 2.0, so Pro 2.0 has to be out before or with this version.
  *
  * @package AiAgentOs
  */
@@ -53,28 +54,74 @@ $ai_agent_os_stats = array(
 	),
 );
 
-// The PRO features, in two sections. `new` adds the "New" label.
+// The PRO features, in two sections: new in Pro 2.0, then the rest. `new` adds the "New" label.
 $ai_agent_os_powers = array(
 	array(
-		'eyebrow' => __( 'New in PRO', 'zorem-ai-agent-connector' ),
-		'title'   => __( 'Stay in control of your AI', 'zorem-ai-agent-connector' ),
-		'sub'     => __( 'See what your agents do, and stop mistakes before they happen.', 'zorem-ai-agent-connector' ),
+		'eyebrow' => __( 'New in Pro 2.0', 'zorem-ai-agent-connector' ),
+		'title'   => __( 'Let your agents work, and keep the last word', 'zorem-ai-agent-connector' ),
+		'sub'     => __( 'Agents take care of daily work on a timetable. A job asks you before it changes anything.', 'zorem-ai-agent-connector' ),
 		'cards'   => array(
+			array(
+				'icon'   => 'calendar',
+				'tint'   => '#eff6ff',
+				'accent' => '#2563eb',
+				'title'  => __( 'Jobs on a timetable', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'An agent can work by itself, for example check for late orders every morning. Every change a job wants waits for your yes.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'book-open',
+				'tint'   => '#f5f3ff',
+				'accent' => '#7c3aed',
+				'title'  => __( 'Library of ready-made jobs', 'zorem-ai-agent-connector' ),
+				'desc'   => __( '13 recipes for Zorem plugins, such as pickup reminders, late deliveries and weekly sales by country. Set one up in a few clicks.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'plug',
+				'tint'   => '#e0f2fe',
+				'accent' => '#0284c7',
+				'title'  => __( 'Connection Center', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Connect your AI providers, email and Brevo in one place. Your keys are stored encrypted on your site.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'sparkles',
+				'tint'   => '#fce7f3',
+				'accent' => '#db2777',
+				'title'  => __( 'An AI for each agent', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Choose Claude, ChatGPT, Gemini, DeepSeek or Grok for each agent, with your own key and a daily spending limit for its jobs.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'mail',
+				'tint'   => '#fef3c7',
+				'accent' => '#d97706',
+				'title'  => __( 'Email and Brevo campaigns', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Agents write and send emails from your site email or Gmail, and draft Brevo campaigns. A campaign is sent only after you approve it.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
 			array(
 				'icon'   => 'check-circle',
 				'tint'   => '#ecfdf5',
 				'accent' => '#059669',
-				'title'  => __( 'Approvals', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'Set an agent to ask first, and deletes, cancellations and refunds wait for your yes. Everything waiting for you is in one list.', 'zorem-ai-agent-connector' ),
+				'title'  => __( 'Approvals with Undo', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Risky actions wait for your yes. Correct the details before you approve, and undo many changes for 7 days.', 'zorem-ai-agent-connector' ),
 				'new'    => true,
 			),
+		),
+	),
+	array(
+		'eyebrow' => __( 'Why Zorem Agents OS Pro', 'zorem-ai-agent-connector' ),
+		'title'   => __( 'Everything else in PRO', 'zorem-ai-agent-connector' ),
+		'sub'     => __( 'Built for sites where AI does real work every day: more agents, more tools, and a record of everything they did.', 'zorem-ai-agent-connector' ),
+		'cards'   => array(
 			array(
 				'icon'   => 'shield-check',
 				'tint'   => '#f5f3ff',
 				'accent' => '#7c3aed',
 				'title'  => __( 'Protection from hidden instructions', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'A review or order note can hide a message meant for your AI. PRO looks for these and marks the text as untrusted.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
 			array(
 				'icon'   => 'sliders-horizontal',
@@ -82,7 +129,6 @@ $ai_agent_os_powers = array(
 				'accent' => '#d97706',
 				'title'  => __( 'Change limits', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Hold any price change over 30%, or more than 20 products changed at once. You choose the limits for each agent.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
 			array(
 				'icon'   => 'bell',
@@ -90,7 +136,6 @@ $ai_agent_os_powers = array(
 				'accent' => '#dc2626',
 				'title'  => __( 'Email and Slack alerts', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Know quickly when an agent is blocked, loses its connection or nears its limit. Suspend it from the alert.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
 			array(
 				'icon'   => 'mail',
@@ -98,7 +143,6 @@ $ai_agent_os_powers = array(
 				'accent' => '#0284c7',
 				'title'  => __( 'Activity report by email', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'A weekly or monthly summary of what every agent did, with a PDF. Agencies can put their own name on it.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
 			array(
 				'icon'   => 'dashboard',
@@ -106,22 +150,13 @@ $ai_agent_os_powers = array(
 				'accent' => '#2563eb',
 				'title'  => __( 'Dashboard', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Every agent’s health score, work and blocked attempts on one screen. Suspend one agent, or all of them.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
-		),
-	),
-	array(
-		'eyebrow' => __( 'Why Agents OS PRO', 'zorem-ai-agent-connector' ),
-		'title'   => __( 'Everything else in PRO', 'zorem-ai-agent-connector' ),
-		'sub'     => __( 'Built for sites where AI does real work every day: more agents, more tools, and a record of everything they did.', 'zorem-ai-agent-connector' ),
-		'cards'   => array(
 			array(
 				'icon'   => 'chart',
 				'tint'   => '#ecfdf5',
 				'accent' => '#059669',
 				'title'  => __( 'Store sales reports', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Ask “What sold best this month?” and get sales, top products, coupons, taxes and stock levels. Needs WooCommerce.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
 			array(
 				'icon'   => 'book-open',
@@ -129,7 +164,6 @@ $ai_agent_os_powers = array(
 				'accent' => '#7c3aed',
 				'title'  => __( 'Instructions and ready-made skills', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Tell each agent its role, tone and rules, or start from a ready-made skill. Go back to any of the last 10 versions.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
 			),
 			array(
 				'icon'   => 'link',
@@ -137,7 +171,13 @@ $ai_agent_os_powers = array(
 				'accent' => '#0284c7',
 				'title'  => __( 'One link for all your apps', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Add one link to Claude, ChatGPT or Grok, then choose which agent the app works as.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
+			),
+			array(
+				'icon'   => 'store',
+				'tint'   => '#fef3c7',
+				'accent' => '#d97706',
+				'title'  => __( 'Create orders by asking', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Make a phone order, a replacement or a free order, with your own prices and subscription products.', 'zorem-ai-agent-connector' ),
 			),
 			array(
 				'icon'   => 'layers',
@@ -165,7 +205,7 @@ $ai_agent_os_powers = array(
 				'tint'   => '#fce7f3',
 				'accent' => '#db2777',
 				'title'  => __( 'Plugins, publishing and SEO', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'Install, update and switch plugins, publish and schedule posts, and set SEO titles and descriptions — by asking.', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Install, update and switch plugins, publish and schedule posts, and set SEO titles, descriptions and focus keyphrases — by asking.', 'zorem-ai-agent-connector' ),
 			),
 			array(
 				'icon'   => 'app-window',
@@ -175,9 +215,9 @@ $ai_agent_os_powers = array(
 				'desc'   => __( 'Site title and tagline, homepage, logo, site icon, header menus, templates, colours and fonts — changed by asking.', 'zorem-ai-agent-connector' ),
 			),
 			array(
-				'icon'   => 'store',
-				'tint'   => '#fef3c7',
-				'accent' => '#d97706',
+				'icon'   => 'message-square',
+				'tint'   => '#fee2e2',
+				'accent' => '#dc2626',
 				'title'  => __( 'Shopping agents', 'zorem-ai-agent-connector' ),
 				'desc'   => __( 'Approve the agents AI Assistant proposes for your customers, each with its own permissions and customer data masked.', 'zorem-ai-agent-connector' ),
 			),
@@ -187,6 +227,8 @@ $ai_agent_os_powers = array(
 
 // Icons ZUI's set does not have, drawn the same way.
 $ai_agent_os_gp_paths = array(
+	'calendar'  => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+	'plug'      => '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
 	'chart'     => '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17V5"/>',
 	'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
 	'link'      => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -200,7 +242,9 @@ $ai_agent_os_compare = array(
 			array( __( 'Connect Claude, ChatGPT, Grok and Codex', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Website Brain', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Automatic updates', 'zorem-ai-agent-connector' ), true, true ),
-			array( __( 'One shared link for all your apps', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'One shared link for all your apps', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Connection Center for AI providers, email and Brevo', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Choose the AI for each agent', 'zorem-ai-agent-connector' ), false, true, true ),
 			array( __( 'Priority email support', 'zorem-ai-agent-connector' ), false, true ),
 		),
 	),
@@ -210,11 +254,19 @@ $ai_agent_os_compare = array(
 			array( __( 'Agents', 'zorem-ai-agent-connector' ), __( '1', 'zorem-ai-agent-connector' ), __( 'Unlimited', 'zorem-ai-agent-connector' ) ),
 			array( __( 'Skills', 'zorem-ai-agent-connector' ), __( '1', 'zorem-ai-agent-connector' ), __( 'Unlimited', 'zorem-ai-agent-connector' ) ),
 			array( __( 'Ready-made agent profiles', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Permission templates', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Instructions for each agent', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Ready-made skills', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Version history for instructions and skills, with restore', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Permission templates', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Instructions for each agent', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Ready-made skills', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Version history for instructions and skills, with restore', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Agents proposed by AI Assistant', 'zorem-ai-agent-connector' ), false, true ),
+		),
+	),
+	array(
+		'title' => __( 'Jobs', 'zorem-ai-agent-connector' ),
+		'rows'  => array(
+			array( __( 'Jobs on a timetable, with a calendar', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( '13 ready-made recipes for Zorem plugins', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Limits for steps and AI spending', 'zorem-ai-agent-connector' ), false, true, true ),
 		),
 	),
 	array(
@@ -225,9 +277,12 @@ $ai_agent_os_compare = array(
 			array( __( 'Tools from your other plugins', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Plugin, publishing and SEO tools', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Site-building tools', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Store sales reports', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Manage your agents by asking', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Auto-grant new tools when a plugin adds them', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Store sales reports', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Create orders with your own prices and subscriptions', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Write and send emails from your site email or Gmail', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Brevo contacts and campaigns', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Manage your agents by asking', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Auto-grant new tools when a plugin adds them', 'zorem-ai-agent-connector' ), false, true ),
 		),
 	),
 	array(
@@ -235,13 +290,15 @@ $ai_agent_os_compare = array(
 		'rows'  => array(
 			array( __( 'Exact None / Read / Write permissions per tool', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Risk ratings, destructive switch and personal-data masking', 'zorem-ai-agent-connector' ), true, true ),
-			array( __( 'Approvals for big changes and destructive actions', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Change limits for each agent', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Protection from hidden instructions', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Dashboard with health scores', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Approvals for big changes and destructive actions', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Correct a request before you approve it', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Undo many approved changes for 7 days', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Change limits for each agent', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Protection from hidden instructions', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Dashboard with health scores', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Activity Log and CSV export', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Email and Slack alerts', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Weekly or monthly activity report by email', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Email and Slack alerts', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Weekly or monthly activity report by email', 'zorem-ai-agent-connector' ), false, true ),
 		),
 	),
 );
@@ -254,6 +311,7 @@ $ai_agent_os_outcomes = array(
 		'icon'    => 'info',
 		'items'   => array(
 			__( 'Every AI app shares the same agent and the same permissions', 'zorem-ai-agent-connector' ),
+			__( 'The agent works only while you ask it', 'zorem-ai-agent-connector' ),
 			__( 'No record of what the agent did, or what it was refused', 'zorem-ai-agent-connector' ),
 			__( 'Every agent starts from scratch, with no ready-made profiles', 'zorem-ai-agent-connector' ),
 			__( 'No plugin, publishing or SEO tools', 'zorem-ai-agent-connector' ),
@@ -264,11 +322,12 @@ $ai_agent_os_outcomes = array(
 	),
 	array(
 		'side'    => 'after',
-		'eyebrow' => __( 'Agents OS PRO', 'zorem-ai-agent-connector' ),
+		'eyebrow' => __( 'Zorem Agents OS Pro', 'zorem-ai-agent-connector' ),
 		'title'   => __( 'Every agent, every tool, on record', 'zorem-ai-agent-connector' ),
 		'icon'    => 'check-circle',
 		'items'   => array(
 			__( 'Each app or team gets its own agent and only the access it needs', 'zorem-ai-agent-connector' ),
+			__( 'Jobs run on a timetable, and ask before each change', 'zorem-ai-agent-connector' ),
 			__( 'Every call and refusal in the Activity Log, ready to export', 'zorem-ai-agent-connector' ),
 			__( 'Start agents as Store Admin, Support or Fulfillment in one click', 'zorem-ai-agent-connector' ),
 			__( 'Manage plugins, publish, schedule and set SEO by asking', 'zorem-ai-agent-connector' ),
@@ -290,17 +349,17 @@ $ai_agent_os_outcomes = array(
 		<div class="aaos-gp-hero__inner">
 			<span class="aaos-gp-hero__eyebrow">
 				<?php \Zorem\UI\icon( 'sparkles' ); ?>
-				<span><?php esc_html_e( 'Upgrade to Agents OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+				<span><?php esc_html_e( 'Upgrade to Zorem Agents OS Pro', 'zorem-ai-agent-connector' ); ?></span>
 			</span>
 			<h1 class="aaos-gp-hero__title"><?php esc_html_e( 'Run AI agents across your whole site.', 'zorem-ai-agent-connector' ); ?></h1>
 			<p class="aaos-gp-hero__lead">
-				<?php esc_html_e( 'More agents, your approval on risky actions, instant alerts, sales reports, and a full record of everything your agents do.', 'zorem-ai-agent-connector' ); ?>
+				<?php esc_html_e( 'More agents, jobs that run on a timetable, your approval on risky actions, and a full record of everything your agents do.', 'zorem-ai-agent-connector' ); ?>
 			</p>
 
 			<div class="aaos-gp-hero__actions">
 				<a class="aaos-gp-btn aaos-gp-btn--primary" href="<?php echo esc_url( $ai_agent_os_upgrade ); ?>" target="_blank" rel="noopener noreferrer">
 					<?php \Zorem\UI\icon( 'zap' ); ?>
-					<span><?php esc_html_e( 'Get Agents OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+					<span><?php esc_html_e( 'Get Zorem Agents OS Pro', 'zorem-ai-agent-connector' ); ?></span>
 				</a>
 			</div>
 
@@ -332,7 +391,7 @@ $ai_agent_os_outcomes = array(
 		<?php endforeach; ?>
 	</div>
 
-	<?php // 3) PRO features: control and safety first, then everything else. ?>
+	<?php // 3) PRO features: the new ones first, then everything else. ?>
 	<?php foreach ( $ai_agent_os_powers as $ai_agent_os_section ) : ?>
 		<div class="aaos-gp-section">
 			<div class="aaos-gp-section__head">
@@ -371,7 +430,7 @@ $ai_agent_os_outcomes = array(
 	<div class="aaos-gp-section">
 		<div class="aaos-gp-section__head">
 			<span class="aaos-gp-section__eyebrow"><?php esc_html_e( 'Compare', 'zorem-ai-agent-connector' ); ?></span>
-			<h2 class="aaos-gp-section__title"><?php esc_html_e( 'Zorem Agents OS and Agents OS PRO', 'zorem-ai-agent-connector' ); ?></h2>
+			<h2 class="aaos-gp-section__title"><?php esc_html_e( 'Zorem Agents OS and Zorem Agents OS Pro', 'zorem-ai-agent-connector' ); ?></h2>
 		</div>
 
 		<div class="aaos-gp-compare">
@@ -443,7 +502,7 @@ $ai_agent_os_outcomes = array(
 		<div class="aaos-gp-cta__content">
 			<span class="aaos-gp-cta__eyebrow"><?php \Zorem\UI\icon( 'zap' ); ?><?php esc_html_e( 'Ready when you are', 'zorem-ai-agent-connector' ); ?></span>
 			<h2 class="aaos-gp-cta__title"><?php esc_html_e( 'Unlock every agent feature for your site today', 'zorem-ai-agent-connector' ); ?></h2>
-			<p class="aaos-gp-cta__sub"><?php esc_html_e( 'Install Agents OS PRO. Your Admin Assistant, its token, MCP address and permissions are already there.', 'zorem-ai-agent-connector' ); ?></p>
+			<p class="aaos-gp-cta__sub"><?php esc_html_e( 'Install Zorem Agents OS Pro. Your Admin Assistant, its token, MCP address and permissions are already there.', 'zorem-ai-agent-connector' ); ?></p>
 		</div>
 		<div class="aaos-gp-cta__action">
 			<a class="aaos-gp-btn aaos-gp-btn--primary aaos-gp-btn--xl" href="<?php echo esc_url( $ai_agent_os_upgrade ); ?>" target="_blank" rel="noopener noreferrer">

@@ -22,12 +22,14 @@ $ai_agent_os_upgrade_rows = array(
 	array( __( 'Skills', 'zorem-ai-agent-connector' ), __( '1', 'zorem-ai-agent-connector' ), __( 'Unlimited', 'zorem-ai-agent-connector' ) ),
 	array( __( 'Connect Claude, ChatGPT, Grok and Codex', 'zorem-ai-agent-connector' ), true, true ),
 	array( __( 'WooCommerce and WordPress tools', 'zorem-ai-agent-connector' ), true, true ),
+	array( __( 'Jobs on a timetable, with ready-made recipes', 'zorem-ai-agent-connector' ), false, true ),
+	array( __( 'Choose the AI for each agent', 'zorem-ai-agent-connector' ), false, true ),
+	array( __( 'Emails and Brevo campaigns', 'zorem-ai-agent-connector' ), false, true ),
 	array( __( 'Ready-made agent profiles', 'zorem-ai-agent-connector' ), false, true ),
 	array( __( 'Activity Log and CSV export', 'zorem-ai-agent-connector' ), false, true ),
 	array( __( 'Email and Slack alerts, and activity reports', 'zorem-ai-agent-connector' ), false, true ),
-	array( __( 'Approvals for big changes', 'zorem-ai-agent-connector' ), false, true ),
-	array( __( 'Plugin, publishing and SEO tools', 'zorem-ai-agent-connector' ), false, true ),
-	array( __( 'Site-building tools', 'zorem-ai-agent-connector' ), false, true ),
+	array( __( 'Approvals for big changes, with Undo', 'zorem-ai-agent-connector' ), false, true ),
+	array( __( 'Plugin, publishing, SEO and site-building tools', 'zorem-ai-agent-connector' ), false, true ),
 	array( __( 'Priority email support', 'zorem-ai-agent-connector' ), false, true ),
 );
 $ai_agent_os_upgrade_code = 'AOS20';
@@ -52,7 +54,7 @@ $ai_agent_os_upgrade_code = 'AOS20';
 				</span>
 				<span class="aaos-upgrade__offer-text">
 					<span class="zui-upsell__offer-label aaos-upgrade__offer-label"><?php esc_html_e( 'Limited offer', 'zorem-ai-agent-connector' ); ?></span>
-					<span class="aaos-upgrade__offer-title"><?php esc_html_e( 'Save 20% on Agents OS PRO', 'zorem-ai-agent-connector' ); ?></span>
+					<span class="aaos-upgrade__offer-title"><?php esc_html_e( 'Save 20% on Zorem Agents OS Pro', 'zorem-ai-agent-connector' ); ?></span>
 					<span class="aaos-upgrade__offer-note">
 						<span data-aaos-coupon-hint><?php esc_html_e( 'Click the code to copy it, then enter it at checkout.', 'zorem-ai-agent-connector' ); ?></span>
 						<span class="aaos-upgrade__copied" data-aaos-coupon-copied role="status" hidden><?php \Zorem\UI\icon( 'check' ); ?><?php esc_html_e( 'Copied. Enter it at checkout.', 'zorem-ai-agent-connector' ); ?></span>

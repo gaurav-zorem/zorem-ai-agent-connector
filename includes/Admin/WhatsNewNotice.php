@@ -51,6 +51,11 @@ final class WhatsNewNotice {
 	 */
 	public static function highlights( string $version ): array {
 		$news = array(
+			'2.0' => array(
+				__( 'Quick start: set up your agent and connect Claude or ChatGPT in five steps', 'zorem-ai-agent-connector' ),
+				__( 'The approval popup shows which site you are connecting', 'zorem-ai-agent-connector' ),
+				__( 'Security and privacy fixes', 'zorem-ai-agent-connector' ),
+			),
 			'1.7' => array(
 				__( 'Connected AI apps see permission changes without reconnecting', 'zorem-ai-agent-connector' ),
 				__( 'The Website Brain can read your custom post types', 'zorem-ai-agent-connector' ),
@@ -153,7 +158,7 @@ final class WhatsNewNotice {
 					<?php endforeach; ?>
 				</ul>
 				<p class="zui-pnotice__text aaos-whatsnew__pro">
-					<strong><?php esc_html_e( 'Agents OS PRO adds:', 'zorem-ai-agent-connector' ); ?></strong>
+					<strong><?php esc_html_e( 'Zorem Agents OS Pro adds:', 'zorem-ai-agent-connector' ); ?></strong>
 					<?php esc_html_e( 'unlimited agents and skills, the Activity Log, email and Slack alerts, and approvals.', 'zorem-ai-agent-connector' ); ?>
 				</p>
 				<div class="zui-pnotice__actions">

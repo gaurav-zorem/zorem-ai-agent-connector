@@ -65,17 +65,27 @@ final class DeliveryTimelineNotice {
 	 * The plugin file of Zorem Delivery Timeline when installed, or an empty string.
 	 */
 	public static function installed_file(): string {
+		// get_plugins() reads every plugin's header from disk: once per request is enough.
+		static $found = null;
+
+		if ( null !== $found ) {
+			return $found;
+		}
+
 		if ( ! function_exists( 'get_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
+		$found = '';
+
 		foreach ( array_keys( get_plugins() ) as $file ) {
 			if ( 0 === strpos( (string) $file, self::SLUG . '/' ) ) {
-				return (string) $file;
+				$found = (string) $file;
+				break;
 			}
 		}
 
-		return '';
+		return $found;
 	}
 
 	/**
@@ -99,6 +109,11 @@ final class DeliveryTimelineNotice {
 	 * Whether the notice should show to the current user on this screen.
 	 */
 	public function due(): bool {
+		// Cheap checks first: most users may neither install nor activate plugins, and need no disk scan.
+		if ( ! current_user_can( 'install_plugins' ) && ! current_user_can( 'activate_plugins' ) ) {
+			return false;
+		}
+
 		if ( ! class_exists( 'WooCommerce' ) || is_network_admin() || self::on_own_screen() ) {
 			return false;
 		}

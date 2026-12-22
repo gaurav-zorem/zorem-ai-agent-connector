@@ -32,8 +32,8 @@ final class CoveredAbilities {
 	 * names, emails, phones and addresses (read from WooCommerce's
 	 * src/Internal/Abilities/Domain/; the same list as AI Agent OS PRO's, so
 	 * both mask alike). This plugin's get-users returns `display_name` and
-	 * `user_email`, and get-comments returns the commenter's `display_name`
-	 * and `email`.
+	 * `user_email`, and get-comments returns the commenter's `display_name`,
+	 * `email` and `url`.
 	 *
 	 * @var array<int, string>
 	 */
@@ -96,6 +96,9 @@ final class CoveredAbilities {
 		'comment_author_ip',
 		'ip_address',
 		'user_agent',
+		// A commenter's website.
+		'author_url',
+		'comment_author_url',
 	);
 
 	/**

@@ -90,6 +90,9 @@ final class PostReader {
 
 		if ( isset( $input['search'] ) && '' !== trim( (string) $input['search'] ) ) {
 			$args['s'] = mb_substr( sanitize_text_field( (string) $input['search'] ), 0, Limits::SEARCH_MAX );
+
+			// A search matches a password-protected item's hidden content, so such items are left out of it.
+			$args['has_password'] = false;
 		}
 
 		if ( isset( $input['author_id'] ) ) {

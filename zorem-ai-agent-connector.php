@@ -3,11 +3,11 @@
  * Plugin Name:       Zorem Agents OS – Connect Claude & ChatGPT via MCP
  * Plugin URI:        https://wordpress.org/plugins/zorem-ai-agent-connector/
  * Description:       Connect Claude, ChatGPT and other AI apps to WordPress safely: an AI agent with its own identity and exact permissions, on top of the WordPress Abilities API and the official MCP Adapter.
- * Version:           1.7
+ * Version:           2.0
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * WC requires at least: 5.0
- * WC tested up to: 11.3.1
+ * WC tested up to: 11.4.1
  * Author:            zorem
  * Author URI:        https://www.zorem.com/
  * License:           GPL-2.0-or-later
@@ -63,7 +63,7 @@ if ( defined( 'AI_AGENT_OS_FILE' ) ) {
 /** Display name. Not translated here: this file loads before text domains are. */
 define( 'AI_AGENT_OS_NAME', 'Zorem Agents OS' );
 
-define( 'AI_AGENT_OS_VERSION', '1.7' );
+define( 'AI_AGENT_OS_VERSION', '2.0' );
 define( 'AI_AGENT_OS_FILE', __FILE__ );
 define( 'AI_AGENT_OS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_AGENT_OS_URL', plugin_dir_url( __FILE__ ) );
@@ -72,8 +72,8 @@ define( 'AI_AGENT_OS_BASENAME', plugin_basename( __FILE__ ) );
 define( 'AI_AGENT_OS_MIN_PHP', '8.0' );
 define( 'AI_AGENT_OS_MIN_WP', '6.9' );
 
-/** Version of the MCP Adapter bundled as a fallback. Pinned to WooCommerce's vendored copy. */
-define( 'AI_AGENT_OS_BUNDLED_ADAPTER_VERSION', '0.1.0' );
+/** Version of the MCP Adapter bundled as a fallback. WooCommerce 11.4+ needs 0.7.2 or later. */
+define( 'AI_AGENT_OS_BUNDLED_ADAPTER_VERSION', '0.7.4' );
 
 /** Lowest bridge version this plugin's code is written against. */
 define( 'AI_AGENT_OS_MIN_BRIDGE', '1.0.0' );
@@ -96,21 +96,26 @@ require_once AI_AGENT_OS_PATH . 'includes/functions.php';
  * the answer to the usage tracking popup and nothing else: without a yes, views and
  * dismissals are not counted.
  */
-require_once AI_AGENT_OS_PATH . 'includes/zorem-notices/loader.php';
+if ( is_readable( AI_AGENT_OS_PATH . 'includes/zorem-notices/loader.php' ) ) {
+	require_once AI_AGENT_OS_PATH . 'includes/zorem-notices/loader.php';
+}
 
-\Zorem_Notices::register(
-	'agents-os-free',
-	AI_AGENT_OS_VERSION,
-	array(
-		'type'             => 'free',
-		'settings_screens' => array( 'toplevel_page_ai-agent-os' ),
-		// Banners show where the screen calls zorem_notices_banner (Admin/Screen/layout-app.php).
-		'banner'           => true,
-		'tracking'         => static function (): bool {
-			return 1 === (int) get_option( 'zorem_ai_agent_connector_enable_usage_data', 0 );
-		},
-	)
-);
+// Only when the loader is there: some hosts' malware scanners delete its files.
+if ( class_exists( 'Zorem_Notices', false ) ) {
+	\Zorem_Notices::register(
+		'agents-os-free',
+		AI_AGENT_OS_VERSION,
+		array(
+			'type'             => 'free',
+			'settings_screens' => array( 'toplevel_page_ai-agent-os' ),
+			// Banners show where the screen calls zorem_notices_banner (Admin/Screen/layout-app.php).
+			'banner'           => true,
+			'tracking'         => static function (): bool {
+				return 1 === (int) get_option( 'zorem_ai_agent_connector_enable_usage_data', 0 );
+			},
+		)
+	);
+}
 
 /**
  * Boot the plugin.

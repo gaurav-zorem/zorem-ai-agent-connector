@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace AiAgentOs\OAuth;
 
 use AiAgentOs\Core\Settings;
+use AiAgentOs\Mcp\ServerIdentity;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -55,6 +56,7 @@ final class OAuthMetadata {
 	public function protected_resource( string $code = '' ): array {
 		return array(
 			'resource'                 => OAuthEndpoints::resource( $code ),
+			'resource_name'            => ServerIdentity::name(),
 			'authorization_servers'    => array( OAuthEndpoints::issuer() ),
 			'bearer_methods_supported' => array( 'header' ),
 		);

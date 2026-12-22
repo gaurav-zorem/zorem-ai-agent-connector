@@ -14,20 +14,45 @@ use WP\MCP\Domain\Prompts\Contracts\McpPromptBuilderInterface;
 /**
  * Abstract base class for building MCP prompts.
  *
- * Extend this class to create custom prompts that can be registered
- * directly with McpServer without requiring WordPress abilities.
+ * @deprecated 0.5.0 Use {@see \WP\MCP\Domain\Prompts\McpPrompt} instead for creating prompts.
+ *
+ * The fluent API or array configuration provided by McpPrompt is simpler
+ * and more flexible than subclassing this abstract class:
+ *
+ * ```php
+ * // Fluent API (preferred)
+ * $prompt = McpPrompt::create('my-prompt')
+ *     ->title('My Prompt')
+ *     ->argument('input', 'Input text', true)
+ *     ->handler(function(array $args): array {
+ *         return ['messages' => [...]];
+ *     });
+ *
+ * // Array configuration (WordPress-style)
+ * $prompt = McpPrompt::fromArray([
+ *     'name'      => 'my-prompt',
+ *     'title'     => 'My Prompt',
+ *     'arguments' => [['name' => 'input', 'description' => 'Input text', 'required' => true]],
+ *     'handler'   => function(array $args): array { return [...]; },
+ * ]);
+ * ```
+ *
+ * This class remains functional for backward compatibility but will be
+ * removed in a future major version.
+ *
+ * @see McpPrompt For the preferred prompt creation API.
  */
 abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 
 	/**
-	 * The prompt name.
+	 * The prompt name (unique identifier).
 	 *
 	 * @var string
 	 */
-	protected string $name;
+	protected string $name = '';
 
 	/**
-	 * The prompt title.
+	 * The prompt title (human-readable display name).
 	 *
 	 * @var string|null
 	 */
@@ -43,86 +68,99 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 	/**
 	 * The prompt arguments.
 	 *
-	 * @var array
+	 * @var list<array{name: string, title?: string, description?: string, required?: bool}>
 	 */
 	protected array $arguments = array();
 
 	/**
-	 * The prompt annotations.
+	 * The prompt icons for UI display.
 	 *
-	 * @var array
+	 * @since 0.5.0
+	 *
+	 * @var list<array{src: string, mimeType?: string, sizes?: array<string>, theme?: string}>|null
 	 */
-	protected array $annotations = array();
+	protected ?array $icons = null;
 
 	/**
-	 * Build and return the MCP prompt instance.
+	 * Additional metadata for MCP clients.
 	 *
-	 * @return \WP\MCP\Domain\Prompts\McpPrompt The built prompt.
-	 * @throws \InvalidArgumentException If validation fails.
+	 * Use this to attach purpose-specific metadata that MCP clients can consume.
+	 * Key names are kept as written. {@see self::build()} emits this unless it is still
+	 * the empty default; MCP declares `_meta` an object, so a list makes the prompt
+	 * unavailable.
+	 *
+	 * @since 0.5.0
+	 *
+	 * @var array<string, mixed>
 	 */
-	public function build(): McpPrompt {
+	protected array $meta = array();
+
+	/**
+	 * Constructor - automatically configures the prompt.
+	 *
+	 * Configuration happens exactly once during construction, ensuring
+	 * idempotent behavior. Subclasses should NOT override this constructor;
+	 * instead, implement the configure() method.
+	 *
+	 * @since 0.5.0
+	 */
+	final public function __construct() {
 		$this->configure();
+	}
 
-		// Create a synthetic ability name for the prompt
-		// Use empty string if name is empty (validation will catch it)
-		$synthetic_ability = empty( $this->name ) ? 'synthetic/' : 'synthetic/' . $this->name;
+	/**
+	 * Configure the prompt properties.
+	 *
+	 * Subclasses must implement this method to set the name, title,
+	 * description, and arguments for the prompt. This method is called
+	 * exactly once during construction.
+	 *
+	 * @return void
+	 */
+	abstract protected function configure(): void;
 
-		// Create a builder-based prompt that completely bypasses abilities
-		$builder = $this;
-		$prompt  = new class(
-			$synthetic_ability,
-			$this->name,
-			$this->title,
-			$this->description,
-			$this->arguments,
-			$this->annotations,
-			$builder
-		) extends McpPrompt {
-			private McpPromptBuilderInterface $builder;
+	/**
+	 * Build and return revision-neutral Prompt data.
+	 *
+	 * This method converts the configured state into MCP Prompt data.
+	 * Safe to call multiple times - always returns fresh data based on
+	 * the current (immutable after construction) state.
+	 *
+	 * @return array<string, mixed> The built prompt data.
+	 */
+	public function build(): array {
+		$argument_data = null;
+		if ( ! empty( $this->arguments ) ) {
+			$argument_data = array_map(
+				static function ( array $arg ): array {
+					return array_filter(
+						array(
+							'name'        => $arg['name'],
+							'title'       => $arg['title'] ?? null,
+							'description' => $arg['description'] ?? null,
+							'required'    => $arg['required'] ?? null,
+						),
+						static fn( $value ): bool => null !== $value
+					);
+				},
+				$this->arguments
+			);
+		}
 
-			public function __construct(
-				string $ability,
-				string $name,
-				?string $title,
-				?string $description,
-				array $arguments,
-				array $annotations,
-				McpPromptBuilderInterface $builder
-			) {
-				parent::__construct( $ability, $name, $title, $description, $arguments, $annotations );
-				$this->builder = $builder;
-			}
+		// Icons and _meta are carried as given; the schema decides whether they fit.
+		$prompt_data = array(
+			'name'        => $this->name,
+			'title'       => $this->title,
+			'description' => $this->description,
+			'arguments'   => $argument_data,
+			'icons'       => $this->icons,
+		);
 
-			// This prompt is builder-based and doesn't need abilities
-			public function is_builder_based(): bool {
-				return true;
-			}
+		if ( array() !== $this->meta ) {
+			$prompt_data['_meta'] = $this->meta;
+		}
 
-			// Direct execution through the builder
-			public function execute_direct( array $arguments ): array {
-				return $this->builder->handle( $arguments );
-			}
-
-			// Direct permission checking through the builder
-			public function check_permission_direct( array $arguments ): bool {
-				return $this->builder->has_permission( $arguments );
-			}
-
-			/**
-			 * Fallback for ability-based execution (should not be used).
-			 *
-			 * @return \WP_Error Always returns an error as builder-based prompts don't have abilities.
-			 */
-			public function get_ability(): \WP_Error {
-				// This should not be called for builder-based prompts
-				return new \WP_Error(
-					'builder_has_no_ability',
-					esc_html__( 'Builder-based prompts do not have an associated ability.', 'zorem-ai-agent-connector' )
-				);
-			}
-		};
-
-		return $prompt;
+		return array_filter( $prompt_data, static fn( $value ): bool => null !== $value );
 	}
 
 	/**
@@ -131,10 +169,6 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 	 * @return string The prompt name.
 	 */
 	public function get_name(): string {
-		if ( empty( $this->name ) ) {
-			$this->configure();
-		}
-
 		return $this->name;
 	}
 
@@ -144,10 +178,6 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 	 * @return string|null The prompt title.
 	 */
 	public function get_title(): ?string {
-		if ( empty( $this->name ) ) {
-			$this->configure();
-		}
-
 		return $this->title;
 	}
 
@@ -157,57 +187,85 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 	 * @return string|null The prompt description.
 	 */
 	public function get_description(): ?string {
-		if ( empty( $this->name ) ) {
-			$this->configure();
-		}
-
 		return $this->description;
 	}
 
 	/**
 	 * Get the prompt arguments.
 	 *
-	 * @return array The prompt arguments.
+	 * @return list<array{name: string, title?: string, description?: string, required?: bool}> The prompt arguments.
 	 */
 	public function get_arguments(): array {
-		if ( empty( $this->name ) ) {
-			$this->configure();
-		}
-
 		return $this->arguments;
 	}
 
 	/**
-	 * Get the prompt annotations.
+	 * Get the prompt icons.
 	 *
-	 * @return array The prompt annotations.
+	 * @return list<array{src: string, mimeType?: string, sizes?: array<string>, theme?: string}> The prompt icons.
+	 * @since 0.5.0
 	 */
-	public function get_annotations(): array {
-		if ( empty( $this->name ) ) {
-			$this->configure();
-		}
-
-		return $this->annotations;
+	public function get_icons(): array {
+		return $this->icons ?? array();
 	}
 
 	/**
-	 * Configure the prompt properties.
+	 * Set the prompt icons for UI display.
 	 *
-	 * Subclasses must implement this method to set the name, title,
-	 * description, and arguments for the prompt.
+	 * Icons are carried into the prompt record as given. A list that does not fit
+	 * the selected MCP revision makes the prompt unavailable for that revision.
 	 *
-	 * @return void
+	 * Per MCP 2025-11-25:
+	 * - MUST support: image/png, image/jpeg, image/jpg
+	 * - SHOULD support: image/svg+xml, image/webp
+	 *
+	 * @param list<array{src: string, mimeType?: string, sizes?: array<string>, theme?: string}> $icons Array of icon definitions.
+	 *
+	 * @return self
+	 * @since 0.5.0
 	 */
-	abstract protected function configure(): void;
+	protected function set_icons( array $icons ): self {
+		$this->icons = $icons;
+
+		return $this;
+	}
+
+	/**
+	 * Get the additional metadata.
+	 *
+	 * @return array<string, mixed> The additional metadata.
+	 * @since 0.5.0
+	 */
+	public function get_meta(): array {
+		return $this->meta;
+	}
+
+	/**
+	 * Set additional metadata.
+	 *
+	 * Key names are kept as written. {@see self::build()} emits this unless it is still
+	 * the empty default; MCP declares `_meta` an object, so a list makes the prompt
+	 * unavailable.
+	 *
+	 * @param array<string, mixed> $meta Additional metadata key-value pairs.
+	 *
+	 * @return self
+	 * @since 0.5.0
+	 */
+	protected function set_meta( array $meta ): self {
+		$this->meta = $meta;
+
+		return $this;
+	}
 
 	/**
 	 * Handle the prompt execution when called.
 	 *
 	 * Subclasses must implement this method to handle the prompt logic.
 	 *
-	 * @param array $arguments The arguments passed to the prompt.
+	 * @param array<string, mixed> $arguments The arguments passed to the prompt.
 	 *
-	 * @return array The prompt response.
+	 * @return array<string, mixed> The prompt response.
 	 */
 	abstract public function handle( array $arguments ): array;
 
@@ -217,7 +275,7 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 	 * Default implementation allows all executions. Override this method
 	 * to implement custom permission logic.
 	 *
-	 * @param array $arguments The arguments passed to the prompt.
+	 * @param array<string, mixed> $arguments The arguments passed to the prompt.
 	 *
 	 * @return bool True if execution is allowed, false otherwise.
 	 */
@@ -228,20 +286,35 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 	}
 
 	/**
+	 * Helper method to add an argument to the prompt.
+	 *
+	 * @param string $name The argument name.
+	 * @param string|null $description Optional argument description.
+	 * @param bool $required Whether the argument is required.
+	 *
+	 * @return self
+	 */
+	protected function add_argument( string $name, ?string $description = null, bool $required = false ): self {
+		$this->arguments[] = $this->create_argument( $name, $description, $required );
+
+		return $this;
+	}
+
+	/**
 	 * Helper method to create an argument definition.
 	 *
-	 * @param string      $name The argument name.
+	 * @param string $name The argument name.
 	 * @param string|null $description Optional argument description.
-	 * @param bool        $required Whether the argument is required.
+	 * @param bool $required Whether the argument is required.
 	 *
-	 * @return array The argument definition.
+	 * @return array{name: string, description?: string, required?: true} The argument definition.
 	 */
 	protected function create_argument( string $name, ?string $description = null, bool $required = false ): array {
 		$argument = array(
 			'name' => $name,
 		);
 
-		if ( ! is_null( $description ) ) {
+		if ( null !== $description ) {
 			$argument['description'] = $description;
 		}
 
@@ -250,20 +323,5 @@ abstract class McpPromptBuilder implements McpPromptBuilderInterface {
 		}
 
 		return $argument;
-	}
-
-	/**
-	 * Helper method to add an argument to the prompt.
-	 *
-	 * @param string      $name The argument name.
-	 * @param string|null $description Optional argument description.
-	 * @param bool        $required Whether the argument is required.
-	 *
-	 * @return self
-	 */
-	protected function add_argument( string $name, ?string $description = null, bool $required = false ): self {
-		$this->arguments[] = $this->create_argument( $name, $description, $required );
-
-		return $this;
 	}
 }

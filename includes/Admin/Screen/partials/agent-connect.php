@@ -143,9 +143,12 @@ if ( ! $ai_agent_os_in_drawer ) {
  * A server that drops the Authorization header lets the whole sign-in succeed
  * and then refuses every call, so the warning sits where the admin connects.
  */
-$ai_agent_os_auth_check = ai_agent_os_service( \AiAgentOs\Mcp\AuthorizationHeaderCheck::class )->result();
+$ai_agent_os_auth_check = ai_agent_os_service( \AiAgentOs\Mcp\AuthorizationHeaderCheck::class );
+
+// The agents list's Connect drawer only shows a result already kept: a fresh check is a loopback call that can stall the page (as in PRO).
+$ai_agent_os_auth_check = $ai_agent_os_in_drawer ? $ai_agent_os_auth_check->kept() : $ai_agent_os_auth_check->result();
 ?>
-<?php if ( \AiAgentOs\Mcp\AuthorizationHeaderCheck::STATUS_STRIPPED === $ai_agent_os_auth_check['status'] ) : ?>
+<?php if ( \AiAgentOs\Mcp\AuthorizationHeaderCheck::STATUS_STRIPPED === ( $ai_agent_os_auth_check['status'] ?? '' ) ) : ?>
 	<div class="zui-notice zui-notice--danger aaos-guide__down">
 		<div class="zui-notice__body">
 			<p class="zui-notice__text"><strong><?php esc_html_e( 'This web server removes the Authorization header, so no app can use this address yet.', 'zorem-ai-agent-connector' ); ?></strong> <?php esc_html_e( 'The sign-in will appear to succeed, then every call is refused. Fix it on the server:', 'zorem-ai-agent-connector' ); ?></p>

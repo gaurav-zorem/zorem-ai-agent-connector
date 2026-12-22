@@ -97,6 +97,25 @@ final class SecretBox {
 	}
 
 	/**
+	 * Whether the salts the key is derived from are set in wp-config.php.
+	 *
+	 * When AUTH_KEY or AUTH_SALT is missing, empty or still the sample text,
+	 * wp_salt() makes its own and keeps it in the database, beside the sealed
+	 * value. A database copy alone can then open it, which the screen says.
+	 */
+	public static function salts_in_config(): bool {
+		foreach ( array( 'AUTH_KEY', 'AUTH_SALT' ) as $name ) {
+			$value = defined( $name ) ? (string) constant( $name ) : '';
+
+			if ( '' === $value || 'put your unique phrase here' === $value ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * The 32-byte key for a context.
 	 *
 	 * @param string $context The context.

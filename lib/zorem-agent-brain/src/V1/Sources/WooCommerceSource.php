@@ -289,14 +289,13 @@ final class WooCommerceSource {
 		$pages = $this->policy_pages();
 
 		/*
-		 * Union, never replacement. The merchant's own selection is theirs; a
-		 * store setting pointing at a page is a reason to add it, not a reason
-		 * to drop the four pages they ticked themselves.
+		 * Add, never replace. The merchant's own selection is theirs; a store
+		 * setting pointing at a page is a reason to add it, not a reason to drop
+		 * anything. select() would also drop a selected page that is a draft at
+		 * this moment, and it would never come back.
 		 */
 		if ( array() !== $pages ) {
-			$this->pages->select(
-				array_values( array_unique( array_merge( $this->pages->selected(), array_values( $pages ) ) ) )
-			);
+			$this->pages->add( array_values( $pages ) );
 		}
 
 		return array(

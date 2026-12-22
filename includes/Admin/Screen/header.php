@@ -36,6 +36,12 @@ $ai_agent_os_brand_info = ai_agent_os_brand();
 		</div>
 
 		<div class="zui-header-actions">
+			<?php if ( class_exists( \AiAgentOs\Admin\QuickStart::class ) && \AiAgentOs\Admin\QuickStart::is_registered() ) : ?>
+				<a class="zui-header-action zui-header-action--with-label" href="<?php echo esc_url( \AiAgentOs\Admin\QuickStart::url() ); ?>">
+					<?php \Zorem\UI\icon( 'zap' ); ?>
+					<span class="zui-header-action__label"><?php esc_html_e( 'Quick start', 'zorem-ai-agent-connector' ); ?></span>
+				</a>
+			<?php endif; ?>
 			<a class="zui-header-action zui-header-action--with-label"
 				href="https://docs.zorem.com/" target="_blank" rel="noreferrer noopener">
 				<?php \Zorem\UI\icon( 'book-open' ); ?>

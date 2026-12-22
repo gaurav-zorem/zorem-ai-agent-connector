@@ -113,13 +113,13 @@ final class PermissionRepository {
 
 		unset( $this->cache[ $agent_id ] );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- Identifier is internal; all values are bound.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
 		$result = $wpdb->query(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- See above.
-				"INSERT INTO {$this->table()} (agent_id, ability_name, grant_level, granted_by, created_at, updated_at)
+				'INSERT INTO %i (agent_id, ability_name, grant_level, granted_by, created_at, updated_at)
 				 VALUES (%d, %s, %s, %d, %s, %s)
-				 ON DUPLICATE KEY UPDATE grant_level = VALUES(grant_level), granted_by = VALUES(granted_by), updated_at = VALUES(updated_at)",
+				 ON DUPLICATE KEY UPDATE grant_level = VALUES(grant_level), granted_by = VALUES(granted_by), updated_at = VALUES(updated_at)',
+				$this->table(),
 				$agent_id,
 				$ability_name,
 				$level,
@@ -166,11 +166,11 @@ final class PermissionRepository {
 
 		unset( $this->cache[ $agent_id ] );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- Identifier is internal; values are bound.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
 		$updated = $wpdb->query(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- See above.
-				"UPDATE {$this->table()} SET grant_level = %s, granted_by = %d, updated_at = %s WHERE agent_id = %d",
+				'UPDATE %i SET grant_level = %s, granted_by = %d, updated_at = %s WHERE agent_id = %d',
+				$this->table(),
 				self::LEVEL_NONE,
 				$granted_by,
 				current_time( 'mysql', true ),

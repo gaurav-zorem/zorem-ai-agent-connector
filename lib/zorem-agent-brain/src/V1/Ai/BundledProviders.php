@@ -23,8 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * - Anthropic: AI Provider for Anthropic 1.0.6
  * - OpenAI:    AI Provider for OpenAI 1.3.0
  * - Google:    AI Provider for Google 1.3.1
+ * - DeepSeek and xAI (Grok): the kit's own, on the AI client's OpenAI-compatible classes
  *
- * All three by the WordPress AI Team (https://make.wordpress.org/ai/),
+ * The first three by the WordPress AI Team (https://make.wordpress.org/ai/),
  * GPL-2.0-or-later. The code is theirs; only the namespace
  * (`WordPress\…AiProvider` → `ZoremAgentBrain\V1\Ai\Providers\…`), the text
  * domain and the icon paths were changed, so they never collide with the
@@ -45,6 +46,8 @@ final class BundledProviders {
 		'anthropic' => Providers\Anthropic\Provider\AnthropicProvider::class,
 		'openai'    => Providers\OpenAi\Provider\OpenAiProvider::class,
 		'google'    => Providers\Google\Provider\GoogleProvider::class,
+		'deepseek'  => Providers\Compatible\DeepSeekProvider::class,
+		'xai'       => Providers\Compatible\XaiProvider::class,
 	);
 
 	/**
@@ -69,7 +72,7 @@ final class BundledProviders {
 		 *
 		 * Return an empty array to rely on provider plugins only.
 		 *
-		 * @param array<int, string> $ids e.g. array( 'anthropic', 'openai', 'google' ).
+		 * @param array<int, string> $ids e.g. array( 'anthropic', 'openai', 'google', 'deepseek', 'xai' ).
 		 */
 		$wanted = (array) apply_filters( 'zorem_agent_brain_bundled_providers', array_keys( self::PROVIDERS ) );
 		$done   = array();

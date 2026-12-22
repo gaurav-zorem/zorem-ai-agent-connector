@@ -139,6 +139,9 @@ final class Brain {
 		// The kit provides model access to both plugins (plan §8.2).
 		add_action( 'zorem_agent_bridge_register', array( self::class, 'register_bridge_providers' ) );
 
+		// Old AI model lists are refreshed in the background, never while a screen renders.
+		add_action( Ai\ModelChoice::REFRESH_EVENT, array( Ai\ModelChoice::class, 'refresh_kept' ) );
+
 		self::start_pipeline();
 	}
 

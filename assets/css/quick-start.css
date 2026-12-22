@@ -1,0 +1,286 @@
+/*
+ * The quick start page (Admin\QuickStart). ZUI supplies the card, note and
+ * buttons; this file lays out the steps beside the panel.
+ */
+
+.aaos-qs-wrap {
+	margin: 24px 24px 0 4px;
+}
+
+.zui-scope.aaos-qs {
+	max-width: 880px;
+}
+
+.zui-scope .aaos-qs__card {
+	overflow: hidden;
+}
+
+/* ---- Head ---- */
+
+.zui-scope .aaos-qs__head {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+	padding: 24px 28px;
+	border-bottom: 1px solid var(--zui-border);
+}
+
+.zui-scope .aaos-qs__logo {
+	width: 48px;
+	height: 48px;
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--zui-radius-lg);
+	background: var(--zui-primary-50);
+	color: var(--zui-primary-600);
+	font-weight: 700;
+}
+
+.zui-scope .aaos-qs__intro {
+	flex: 1;
+	min-width: 0;
+}
+
+.zui-scope .aaos-qs__title {
+	margin: 0 0 4px;
+	padding: 0;
+	font-size: 22px;
+	line-height: 1.3;
+	color: var(--zui-text-strong);
+}
+
+.zui-scope .aaos-qs__lead {
+	margin: 0;
+	color: var(--zui-text-muted);
+}
+
+.zui-scope .aaos-qs__skip {
+	flex: none;
+	white-space: nowrap;
+	color: var(--zui-text-muted);
+	text-decoration: none;
+}
+
+.zui-scope .aaos-qs__skip:hover {
+	color: var(--zui-primary-600);
+}
+
+.zui-scope .aaos-qs__note {
+	margin: 20px 28px 0;
+}
+
+.zui-scope .aaos-qs__note p {
+	margin: 0;
+}
+
+/* ---- Steps and panel ---- */
+
+.zui-scope .aaos-qs__body {
+	display: grid;
+	grid-template-columns: 250px 1fr;
+}
+
+.zui-scope .aaos-qs__steps {
+	margin: 0;
+	padding: 20px 12px;
+	list-style: none;
+	border-right: 1px solid var(--zui-border);
+}
+
+.zui-scope .aaos-qs__steps li {
+	margin: 0;
+}
+
+.zui-scope .aaos-qs__step {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: var(--zui-radius-lg);
+	background: none;
+	color: var(--zui-text-muted);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.zui-scope .aaos-qs__step:hover {
+	background: var(--zui-bg);
+}
+
+.zui-scope .aaos-qs__num {
+	width: 26px;
+	height: 26px;
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--zui-border);
+	border-radius: 50%;
+	background: var(--zui-surface);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.zui-scope .aaos-qs__step.is-current {
+	background: var(--zui-primary-50);
+	color: var(--zui-text-strong);
+	font-weight: 600;
+}
+
+.zui-scope .aaos-qs__step.is-current .aaos-qs__num {
+	border-color: var(--zui-primary-500);
+	color: var(--zui-primary-600);
+}
+
+.zui-scope .aaos-qs__step.is-done .aaos-qs__num {
+	border-color: var(--zui-success);
+	background: var(--zui-success);
+	color: #fff;
+	font-size: 0;
+}
+
+.zui-scope .aaos-qs__step.is-done .aaos-qs__num::before {
+	content: "✓";
+	font-size: 13px;
+}
+
+.zui-scope .aaos-qs__panel {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 24px 28px;
+}
+
+.zui-scope .aaos-qs__panel[hidden] {
+	display: none;
+}
+
+.zui-scope .aaos-qs__panel h2 {
+	margin: 0;
+	padding: 0;
+	font-size: 18px;
+	color: var(--zui-text-strong);
+}
+
+.zui-scope .aaos-qs__panel p,
+.zui-scope .aaos-qs__panel ul {
+	margin: 0;
+	line-height: 1.6;
+}
+
+.zui-scope .aaos-qs__panel ul {
+	padding-left: 20px;
+	list-style: disc;
+}
+
+.zui-scope .aaos-qs__panel li {
+	margin: 0 0 4px;
+}
+
+.zui-scope .aaos-qs__example {
+	padding: 14px 16px;
+	border: 1px solid var(--zui-border);
+	border-radius: var(--zui-radius-lg);
+	background: var(--zui-bg);
+	line-height: 1.6;
+}
+
+.zui-scope .aaos-qs__address {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.zui-scope .aaos-qs__address code {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	background: none;
+	padding: 0;
+	font-size: 12px;
+}
+
+.zui-scope .aaos-qs__foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 12px;
+	margin-top: 8px;
+}
+
+.zui-scope .aaos-qs__foot--center {
+	justify-content: center;
+}
+
+.zui-scope .aaos-qs__count {
+	margin-right: auto;
+	color: var(--zui-text-faint);
+	font-size: 13px;
+}
+
+.zui-scope .aaos-qs__btn {
+	flex: none;
+	white-space: nowrap;
+	text-decoration: none;
+}
+
+/* ---- Finished ---- */
+
+.zui-scope .aaos-qs__done {
+	align-items: center;
+	padding: 40px 28px;
+	text-align: center;
+}
+
+.zui-scope .aaos-qs__tick {
+	width: 48px;
+	height: 48px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--zui-success-bg);
+	color: var(--zui-success);
+	font-size: 22px;
+	font-weight: 700;
+}
+
+@media (max-width: 782px) {
+	.zui-scope .aaos-qs__body {
+		grid-template-columns: 1fr;
+	}
+
+	.zui-scope .aaos-qs__steps {
+		border-right: 0;
+		border-bottom: 1px solid var(--zui-border);
+	}
+
+	.zui-scope .aaos-qs__head,
+	.zui-scope .aaos-qs__panel {
+		padding-right: 20px;
+		padding-left: 20px;
+	}
+
+	.zui-scope .aaos-qs__note {
+		margin-right: 20px;
+		margin-left: 20px;
+	}
+
+	/* Buttons move to the next line rather than leave the card; their text never wraps. */
+	.zui-scope .aaos-qs__foot {
+		flex-wrap: wrap;
+	}
+
+	.zui-scope .aaos-qs__count {
+		flex-basis: 100%;
+	}
+
+	.zui-scope .aaos-qs__foot--center .aaos-qs__count {
+		display: none;
+	}
+}

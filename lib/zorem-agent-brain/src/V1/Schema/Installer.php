@@ -188,9 +188,13 @@ final class Installer {
 
 		self::ensure_fulltext_index();
 
-		// A new site reads every published post until the merchant switches it off; the posts it has are read by WpContentSource::maybe_reconcile().
+		/*
+		 * "Read every published post" is off on a new site (1.5.0). What the
+		 * rule reads can be quoted to every visitor, so the merchant switches it
+		 * on. A site that has the option keeps its value.
+		 */
 		if ( '' === $installed ) {
-			add_option( \ZoremAgentBrain\V1\Sources\WpContentSource::OPTION_ALL_POSTS, 1, '', false );
+			add_option( \ZoremAgentBrain\V1\Sources\WpContentSource::OPTION_ALL_POSTS, 0, '', false );
 		}
 
 		// 1.0.2: uploaded and GitHub documents move out of `manual` into their own section.

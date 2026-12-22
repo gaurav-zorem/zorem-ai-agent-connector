@@ -51,6 +51,7 @@ final class CapMapLoader {
 	private const WOOCOMMERCE_MAPS = array(
 		'11.0' => 'woocommerce-11.0.php',
 		'11.3' => 'woocommerce-11.3.php',
+		'11.4' => 'woocommerce-11.4.php',
 	);
 
 	/**
@@ -118,6 +119,49 @@ final class CapMapLoader {
 	 * @return array<int, string>|null
 	 */
 	public function resolve( \WP_Ability $ability ): ?array {
+		list( $caps, $curated, $known ) = $this->lookup( $ability );
+
+		/*
+		 * Only our own curated maps may name a capability that is never lent:
+		 * that is a decision made by reading the ability's code. A plugin's own
+		 * meta or a filter could otherwise ask for user or plugin management
+		 * just by declaring it, which the automatic mode refuses.
+		 */
+		$caps = array_values(
+			array_filter(
+				$caps,
+				static function ( string $cap ) use ( $curated ): bool {
+					return in_array( $cap, $curated, true ) || ! CapabilityBridge::is_never_lent_for( $cap, AgentContext::get() );
+				}
+			)
+		);
+
+		// A filter that supplied capabilities is as good as a declaration.
+		return $known || array() !== $caps ? $caps : null;
+	}
+
+	/**
+	 * Every capability an ability declares, before the never-lent ones are removed.
+	 *
+	 * Used to decide who may grant the ability: a capability that is never lent
+	 * is still one the ability asks for, so a person granting it must hold it
+	 * (GrantAuthority). Judging only what resolve() keeps would skip exactly the
+	 * powerful ones.
+	 *
+	 * @param \WP_Ability $ability The ability.
+	 * @return array<int, string>
+	 */
+	public function declared( \WP_Ability $ability ): array {
+		return $this->lookup( $ability )[0];
+	}
+
+	/**
+	 * Look an ability's capabilities up in every source, unfiltered.
+	 *
+	 * @param \WP_Ability $ability The ability.
+	 * @return array{0: array<int, string>, 1: array<int, string>, 2: bool} Capabilities, the curated ones among them, whether a map knows the ability.
+	 */
+	private function lookup( \WP_Ability $ability ): array {
 		$name    = $ability->get_name();
 		$meta    = $ability->get_meta();
 		$known   = true;
@@ -163,23 +207,7 @@ final class CapMapLoader {
 		$caps = (array) apply_filters( 'ai_agent_os_ability_required_caps', $caps, $ability );
 		$caps = array_values( array_unique( array_filter( array_map( 'strval', $caps ) ) ) );
 
-		/*
-		 * Only our own curated maps may name a capability that is never lent:
-		 * that is a decision made by reading the ability's code. A plugin's own
-		 * meta or a filter could otherwise ask for user or plugin management
-		 * just by declaring it, which the automatic mode refuses.
-		 */
-		$caps = array_values(
-			array_filter(
-				$caps,
-				static function ( string $cap ) use ( $curated ): bool {
-					return in_array( $cap, $curated, true ) || ! CapabilityBridge::is_never_lent_for( $cap, AgentContext::get() );
-				}
-			)
-		);
-
-		// A filter that supplied capabilities is as good as a declaration.
-		return $known || array() !== $caps ? $caps : null;
+		return array( $caps, $curated, $known );
 	}
 
 	/**

@@ -322,6 +322,38 @@ final class Screen {
 			'consent'      => Brain::get( ConsentLedger::class )->describe(),
 			'stored_key'   => Brain::get( CredentialStore::class )->describe(),
 			'providers'    => array_combine( ProviderResolver::known_providers(), array_map( array( ProviderResolver::class, 'label' ), ProviderResolver::known_providers() ) ),
+			'connections'  => self::connections(),
+			'default'      => ProviderResolver::default_provider(),
 		);
+	}
+
+	/**
+	 * Each AI: where its key comes from, its stored key, its model and the models it offers.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function connections(): array {
+		$rows = array();
+
+		foreach ( Brain::get( ProviderResolver::class )->connections() as $provider => $resolved ) {
+			$reachable = ! empty( $resolved['configured'] ) && ! empty( $resolved['client_ready'] );
+
+			// A lease hands a stored key to the AI client, so the provider can be asked for its models.
+			if ( $reachable ) {
+				Brain::get( ModelGateway::class )->lease_for( $provider, 'enrichment', ModelGateway::AUDIENCE_ADMIN );
+			}
+
+			$rows[ $provider ] = array(
+				'label'      => ProviderResolver::label( $provider ),
+				'resolved'   => $resolved,
+				'stored_key' => Brain::get( CredentialStore::class )->describe( $provider ),
+				'constants'  => ProviderResolver::constants_for( $provider ),
+				'reachable'  => $reachable,
+				'chosen'     => ModelChoice::for_provider( $provider ),
+				'models'     => $reachable ? ModelChoice::models( $provider ) : array(),
+			);
+		}
+
+		return $rows;
 	}
 }

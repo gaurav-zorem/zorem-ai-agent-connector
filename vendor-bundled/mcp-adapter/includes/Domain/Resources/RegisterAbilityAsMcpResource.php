@@ -1,4 +1,5 @@
 <?php
+
 /**
  * RegisterAbilityAsMcpResource class for converting WordPress abilities to MCP resources.
  *
@@ -9,174 +10,347 @@ declare( strict_types=1 );
 
 namespace WP\MCP\Domain\Resources;
 
-use WP\MCP\Core\McpServer;
-use WP_Ability;
+use WP\MCP\Domain\Utils\McpAbilityMeta;
+use WP\MCP\Domain\Utils\McpAnnotationMapper;
+use WP\MCP\Domain\Utils\McpValidator;
+use WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface;
+use WP_Error;
 
 /**
- * Converts WordPress abilities to MCP resources according to the specification.
+ * Converts WordPress abilities to MCP Resource metadata.
  *
- * This class extracts resource URI and other properties from ability metadata.
- * The ability meta must contain a 'uri' field with the resource URI.
+ * This class builds neutral Resource metadata for revision projection.
+ * It extracts metadata only (uri, name, title, description, mimeType, size, icons, annotations).
+ * Resource content (text/blob) is resolved separately at resources/read time.
  *
- * Example ability meta structure:
- * array(
- *     'uri' => 'WordPress://mcp-adapter/my-resource',
- *     'mimeType' => 'text/plain',
- *     'annotations' => array(...)
- * )
+ * All MCP-specific ability meta should be under 'mcp' key:
+ *
+ * Required ability meta:
+ * - 'mcp.uri' (string): The resource URI (RFC 3986 format)
+ *
+ * Optional ability meta:
+ * - 'mcp.mimeType' (string): MIME type of the resource content
+ * - 'mcp.size' (int): Size of resource content in bytes
+ * - 'mcp.annotations' (array): MCP annotations (audience, priority, lastModified)
+ * - 'mcp.icons' (array): Array of icon objects for UI display
+ * - 'mcp._meta' (array): User-provided metadata to pass through
+ *
+ * Values are carried as given; the schema decides whether they fit. A value that
+ * does not fit fails projection, so the registry does not expose the resource.
+ *
+ * Note: Top-level meta keys 'uri', 'mimeType', 'size' are deprecated as of 0.5.0.
+ * They still work for backward compatibility but will trigger a `_doing_it_wrong` notice.
+ * Use 'mcp.uri', 'mcp.mimeType', 'mcp.size' instead. Top-level 'annotations' is the
+ * location WordPress core defines, so it is read without a notice; 'mcp.annotations'
+ * overrides it.
+ *
+ * @internal
+ *
+ * @since 0.5.0
  */
 class RegisterAbilityAsMcpResource {
+
 	/**
 	 * The WordPress ability instance.
 	 *
 	 * @var \WP_Ability
 	 */
-	private WP_Ability $ability;
+	private \WP_Ability $ability;
 
 	/**
-	 * The MCP server.
+	 * Optional error handler for logging deprecation notices.
 	 *
-	 * @var \WP\MCP\Core\McpServer
+	 * @var \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface|null
 	 */
-	private McpServer $mcp_server;
-
-	/**
-	 * Make a new instance of the class.
-	 *
-	 * @param \WP_Ability            $ability    The ability.
-	 * @param \WP\MCP\Core\McpServer $mcp_server The MCP server.
-	 *
-	 * @return \WP\MCP\Domain\Resources\McpResource|\WP_Error Returns resource instance or WP_Error if validation fails.
-	 */
-	public static function make( WP_Ability $ability, McpServer $mcp_server ) {
-		$resource = new self( $ability, $mcp_server );
-
-		return $resource->get_resource();
-	}
+	private ?McpErrorHandlerInterface $error_handler;
 
 	/**
 	 * Constructor.
 	 *
-	 * @param \WP_Ability            $ability    The ability.
-	 * @param \WP\MCP\Core\McpServer $mcp_server The MCP server.
+	 * @param \WP_Ability $ability The ability.
+	 * @param \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface|null $error_handler Optional error handler.
 	 */
-	private function __construct( WP_Ability $ability, McpServer $mcp_server ) {
-		$this->mcp_server = $mcp_server;
-		$this->ability    = $ability;
+	private function __construct( \WP_Ability $ability, ?McpErrorHandlerInterface $error_handler = null ) {
+		$this->ability       = $ability;
+		$this->error_handler = $error_handler;
 	}
 
 	/**
-	 * Get the resource URI.
+	 * Build neutral Resource data and adapter metadata for internal wiring.
 	 *
-	 * @return string|\WP_Error URI string or WP_Error if not found in ability meta.
+	 * This method returns protocol-only data and provides the adapter metadata
+	 * separately. Exact validation happens independently for each schema projection.
+	 *
+	 * @param \WP_Ability $ability The ability.
+	 * @param \WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface|null $error_handler Optional error handler.
+	 *
+	 * @return array{resource_data: array<string, mixed>, adapter_meta: array<string, mixed>}|\WP_Error
+	 * @since 0.5.0
 	 */
-	public function get_uri() {
-		$ability_meta = $this->ability->get_meta();
+	public static function build( \WP_Ability $ability, ?McpErrorHandlerInterface $error_handler = null ) {
+		$resource = new self( $ability, $error_handler );
 
-		// First try to get URI from ability meta
-		if ( ! empty( $ability_meta['uri'] ) ) {
-			return $ability_meta['uri'];
+		return $resource->build_resource_data();
+	}
+
+	/**
+	 * Build Resource data and adapter metadata.
+	 *
+	 * @return array{resource_data: array<string, mixed>, adapter_meta: array<string, mixed>}|\WP_Error
+	 * @since 0.5.0
+	 */
+	private function build_resource_data() {
+		$mcp_meta = McpAbilityMeta::mcp( $this->ability );
+		if ( is_wp_error( $mcp_meta ) ) {
+			return $mcp_meta;
 		}
 
-		// If not found in meta, return error since URI should be provided in ability meta
-		return new \WP_Error(
-			'resource_uri_not_found',
-			sprintf(
-				"Resource URI not found in ability meta for '%s'. URI must be provided in ability meta data.",
-				$this->ability->get_name()
-			)
-		);
-	}
-
-	/**
-	 * Get the MCP resource data array.
-	 *
-	 * @return array<string,mixed>|\WP_Error Resource data array or WP_Error if URI is not found.
-	 */
-	private function get_data() {
 		$uri = $this->get_uri();
 		if ( is_wp_error( $uri ) ) {
 			return $uri;
 		}
 
+		$ability_meta = $this->ability->get_meta();
+
+		$name = $this->resolve_resource_name();
+		if ( is_wp_error( $name ) ) {
+			return $name;
+		}
+
+		// Label and description are carried as given; core requires both to be
+		// non-empty strings, so nothing is trimmed or suppressed here.
 		$resource_data = array(
-			'ability' => $this->ability->get_name(),
-			'uri'     => $uri,
+			'name'        => $name,
+			'uri'         => $uri,
+			'title'       => $this->ability->get_label(),
+			'description' => $this->ability->get_description(),
 		);
 
-		// Add optional name from ability label
-		$label = $this->ability->get_label();
-		if ( ! empty( $label ) ) {
-			$resource_data['name'] = $label;
+		// Optional: mimeType and size from ability meta, carried as given.
+		$mime_type = $this->get_mcp_meta( 'mimeType' );
+		if ( null !== $mime_type ) {
+			$resource_data['mimeType'] = $mime_type;
 		}
 
-		// Add optional description
-		$description = $this->ability->get_description();
-		if ( ! empty( $description ) ) {
-			$resource_data['description'] = $description;
+		$size = $this->get_mcp_meta( 'size' );
+		if ( null !== $size ) {
+			$resource_data['size'] = $size;
 		}
 
-		// Get resource content from ability
-		$content = $this->get_ability_content();
-		if ( isset( $content['text'] ) ) {
-			$resource_data['text'] = $content['text'];
-		}
-		if ( isset( $content['blob'] ) ) {
-			$resource_data['blob'] = $content['blob'];
-		}
-		if ( isset( $content['mimeType'] ) ) {
-			$resource_data['mimeType'] = $content['mimeType'];
-		}
+		// Optional: annotations. Core defines them at the top level of ability meta and
+		// fills every ability with null defaults; mcp.annotations overrides that. The
+		// mapper drops the nulls, and an empty mapped result omits the key. A value that
+		// is not an array is carried as given for the schema to reject. The one adapter
+		// check is lastModified, which the official client requires as an ISO timestamp
+		// with a time zone. A failure rejects the resource.
+		$annotations = $mcp_meta['annotations'] ?? $ability_meta['annotations'] ?? null;
+		if ( ! is_array( $annotations ) ) {
+			if ( null !== $annotations ) {
+				$resource_data['annotations'] = $annotations;
+			}
+		} else {
+			$mcp_annotations = McpAnnotationMapper::map( $annotations, 'resource' );
+			if ( ! empty( $mcp_annotations ) ) {
+				$validation_errors = McpValidator::get_annotation_validation_errors( $mcp_annotations );
+				if ( ! empty( $validation_errors ) ) {
+					return new WP_Error(
+						'resource_annotations_invalid',
+						sprintf(
+						/* translators: 1: ability name, 2: validation errors */
+							__( 'Invalid annotations for resource ability "%1$s": %2$s', 'zorem-ai-agent-connector' ),
+							$this->ability->get_name(),
+							implode( '; ', $validation_errors )
+						)
+					);
+				}
 
-		// Get annotations from ability meta
-		$ability_meta = $this->ability->get_meta();
-		if ( ! empty( $ability_meta['annotations'] ) ) {
-			$resource_data['annotations'] = $ability_meta['annotations'];
-		}
-
-		return $resource_data;
-	}
-
-	/**
-	 * Get resource content from the ability.
-	 * This method should be implemented based on how abilities provide resource content.
-	 *
-	 * @return array<string,mixed> Array with 'text', 'blob', and/or 'mimeType' keys
-	 */
-	private function get_ability_content(): array {
-		// @todo: Probably this can be improved so it will not be loaded when the resource list is called
-		$content = array();
-
-		// Check if ability has resource content methods
-		if ( method_exists( $this->ability, 'get_resource_content' ) ) {
-			$resource_content = call_user_func( array( $this->ability, 'get_resource_content' ) );
-			if ( is_array( $resource_content ) ) {
-				return $resource_content;
+				$resource_data['annotations'] = $mcp_annotations;
 			}
 		}
 
-		// Fallback: try to get content from ability description as text
-		$description = $this->ability->get_description();
-		if ( ! empty( $description ) ) {
-			$content['text']     = $description;
-			$content['mimeType'] = 'text/plain';
+		// Icons and `_meta` from ability.meta.mcp are carried as given; the schema
+		// decides whether they fit. Adapter metadata is NEVER included in protocol
+		// meta; it is returned separately in adapter_meta.
+		if ( isset( $mcp_meta['icons'] ) ) {
+			$resource_data['icons'] = $mcp_meta['icons'];
 		}
 
-		return $content;
+		if ( isset( $mcp_meta['_meta'] ) ) {
+			$resource_data['_meta'] = $mcp_meta['_meta'];
+		}
+
+		$adapter_meta = array(
+			'ability' => $this->ability->get_name(),
+		);
+
+		return array(
+			'resource_data' => $resource_data,
+			'adapter_meta'  => $adapter_meta,
+		);
 	}
 
 	/**
-	 * Get the MCP resource instance.
-	 * Uses the centralized McpResourceValidator for consistent validation.
+	 * Get the resource URI with validation.
 	 *
-	 * @return \WP\MCP\Domain\Resources\McpResource|\WP_Error Returns the MCP resource instance or WP_Error if validation fails.
+	 * @return string|\WP_Error URI string or WP_Error if not found or invalid.
 	 */
-	private function get_resource() {
-		$data = $this->get_data();
-		if ( is_wp_error( $data ) ) {
-			return $data;
+	private function get_uri() {
+		$uri = $this->get_mcp_meta( 'uri' );
+
+		if ( null === $uri ) {
+			return new WP_Error(
+				'resource_uri_not_found',
+				sprintf(
+				/* translators: %s: ability name */
+					__( "Resource URI not found in ability meta for '%s'. URI must be provided at 'mcp.uri'.", 'zorem-ai-agent-connector' ),
+					$this->ability->get_name()
+				)
+			);
 		}
 
-		return McpResource::from_array( $data, $this->mcp_server );
+		// The URI is the registry key, so it is matched as given: no trimming.
+		if ( ! is_string( $uri ) || ! McpValidator::validate_resource_uri( $uri ) ) {
+			return new WP_Error(
+				'resource_uri_invalid',
+				sprintf(
+				/* translators: 1: ability name, 2: invalid URI */
+					__( "Invalid resource URI '%2\$s' for ability '%1\$s'. URI must be RFC 3986 compliant with a scheme.", 'zorem-ai-agent-connector' ),
+					$this->ability->get_name(),
+					is_string( $uri ) ? $uri : gettype( $uri )
+				)
+			);
+		}
+
+		/**
+		 * Filters the MCP resource URI derived from an ability.
+		 *
+		 * @since 0.5.0
+		 *
+		 * @param string $uri The validated resource URI.
+		 * @param \WP_Ability $ability The source ability instance.
+		 */
+		$filtered_uri = apply_filters( 'mcp_adapter_resource_uri', $uri, $this->ability );
+
+		// Validate post-filter.
+		if ( ! is_string( $filtered_uri ) || ! McpValidator::validate_resource_uri( $filtered_uri ) ) {
+			return new WP_Error(
+				'mcp_resource_uri_filter_invalid',
+				sprintf(
+				/* translators: %s: invalid URI returned by filter */
+					__( 'Filter returned invalid MCP resource URI: %s', 'zorem-ai-agent-connector' ),
+					is_string( $filtered_uri ) ? $filtered_uri : gettype( $filtered_uri )
+				)
+			);
+		}
+
+		return $filtered_uri;
+	}
+
+	/**
+	 * Get a value from ability meta with standardized lookup.
+	 *
+	 * Looks in 'mcp' namespace first (preferred), then falls back to top-level (deprecated).
+	 * Logs deprecation notice when using top-level location. The value is returned as
+	 * set, whatever its type; the schema decides whether it fits. An explicit null
+	 * counts as not set.
+	 *
+	 * @param string $key The key to look up.
+	 *
+	 * @return mixed The value, or null when the key is not set in either location.
+	 */
+	private function get_mcp_meta( string $key ) {
+		$ability_meta = $this->ability->get_meta();
+		$mcp_meta     = $ability_meta['mcp'] ?? array();
+
+		// Preferred: Check mcp.{key} first.
+		if ( isset( $mcp_meta[ $key ] ) ) {
+			return $mcp_meta[ $key ];
+		}
+
+		// Deprecated fallback: Check top-level meta.{key}.
+		if ( isset( $ability_meta[ $key ] ) ) {
+			$this->log_deprecation(
+				__METHOD__,
+				sprintf(
+				/* translators: 1: deprecated meta key, 2: new meta key path */
+					__( 'Ability meta key "%1$s" is deprecated. Use "mcp.%1$s" instead.', 'zorem-ai-agent-connector' ),
+					$key
+				),
+				array( 'deprecated_key' => $key )
+			);
+
+			return $ability_meta[ $key ];
+		}
+
+		return null;
+	}
+
+	/**
+	 * Log a deprecation notice via both WordPress _doing_it_wrong and McpErrorHandler.
+	 *
+	 * This ensures deprecation notices are visible both as HTTP headers (WordPress REST API)
+	 * and in debug.log (McpErrorHandler).
+	 *
+	 * @param string $method The method name where deprecation occurred.
+	 * @param string $message The deprecation message.
+	 * @param array $context Additional context for error handler.
+	 *
+	 * @return void
+	 */
+	private function log_deprecation( string $method, string $message, array $context = array() ): void {
+		// WordPress standard deprecation notice (appears as X-WP-DoingItWrong header in REST API).
+		_doing_it_wrong( esc_html( $method ), esc_html( $message ), '0.5.0' );
+
+		// Also log via McpErrorHandler for debug.log visibility.
+		if ( ! $this->error_handler ) {
+			return;
+		}
+
+		$this->error_handler->log(
+			$message,
+			array_merge(
+				array( 'ability' => $this->ability->get_name() ),
+				$context
+			),
+			'warning'
+		);
+	}
+
+	/**
+	 * Resolve the MCP resource name from ability.
+	 *
+	 * Resource names have no charset restrictions (unlike Tool names), and the
+	 * schema accepts an empty name. A filter that returns anything but a string
+	 * rejects the resource, the same way the tool and prompt name filters do.
+	 *
+	 * @return string|\WP_Error The resolved resource name, or WP_Error when the filter broke it.
+	 */
+	private function resolve_resource_name() {
+		$name = $this->ability->get_name();
+
+		/**
+		 * Filters the MCP resource name derived from an ability.
+		 *
+		 * Unlike tools, resource names have no charset restrictions.
+		 *
+		 * @since 0.5.0
+		 *
+		 * @param string $name The resource name.
+		 * @param \WP_Ability $ability The source ability instance.
+		 */
+		$filtered_name = apply_filters( 'mcp_adapter_resource_name', $name, $this->ability );
+
+		if ( ! is_string( $filtered_name ) ) {
+			return new WP_Error(
+				'mcp_resource_name_filter_invalid',
+				sprintf(
+				/* translators: %s: PHP type of the value returned by the filter */
+					__( 'Filter returned invalid MCP resource name: %s', 'zorem-ai-agent-connector' ),
+					gettype( $filtered_name )
+				)
+			);
+		}
+
+		return $filtered_name;
 	}
 }

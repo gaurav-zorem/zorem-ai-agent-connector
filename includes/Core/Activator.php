@@ -32,6 +32,9 @@ final class Activator {
 	 */
 	public static function activate( bool $network_wide = false ): void {
 		self::on_each_site( $network_wide, array( self::class, 'activate_site' ) );
+
+		// The quick start opens on the next admin page.
+		\AiAgentOs\Admin\QuickStart::mark_due();
 	}
 
 	/**

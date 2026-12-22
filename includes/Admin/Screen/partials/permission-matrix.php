@@ -84,7 +84,7 @@ $ai_agent_os_tally = __( '%1$d of %2$d on', 'zorem-ai-agent-connector' );
 			// Profiles are AI Agent OS PRO: a locked control, linking to the upgrade.
 			?>
 			<a class="aaos-apply-profile aaos-locked-control" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'profiles' ) ); ?>" target="_blank" rel="noopener noreferrer"
-				title="<?php esc_attr_e( 'Ready-made profiles (Store Admin Agent, Support Agent and more) are in Agents OS PRO.', 'zorem-ai-agent-connector' ); ?>">
+				title="<?php esc_attr_e( 'Ready-made profiles (Store Admin Agent, Support Agent and more) are in Zorem Agents OS Pro.', 'zorem-ai-agent-connector' ); ?>">
 				<span class="zui-select aaos-locked-control__select"><?php esc_html_e( 'Add a profile’s permissions…', 'zorem-ai-agent-connector' ); ?></span>
 				<?php ai_agent_os_pro_badge(); ?>
 			</a>

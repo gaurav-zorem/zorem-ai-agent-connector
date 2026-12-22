@@ -65,8 +65,7 @@ if ( ! function_exists( 'ai_agent_os_popup_app' ) ) {
 	}
 }
 
-$ai_agent_os_site = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
-$ai_agent_os_site = '' !== $ai_agent_os_site ? $ai_agent_os_site : (string) wp_parse_url( home_url(), PHP_URL_HOST );
+$ai_agent_os_site = \AiAgentOs\Mcp\ServerIdentity::site_name();
 $ai_agent_os_user = wp_get_current_user();
 $ai_agent_os_app  = null;
 $ai_agent_os_host = '';
@@ -78,8 +77,8 @@ if ( $ai_agent_os_request instanceof \AiAgentOs\OAuth\AuthorizationRequest ) {
 }
 
 $ai_agent_os_title = null !== $ai_agent_os_app
-	/* translators: 1: the app, e.g. Claude; 2: the site name. */
-	? sprintf( __( 'Connect %1$s to %2$s?', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'], $ai_agent_os_site )
+	/* translators: 1: the app, e.g. Claude; 2: the connection, e.g. "Agents OS — My Store". */
+	? sprintf( __( 'Connect %1$s to %2$s?', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'], \AiAgentOs\Mcp\ServerIdentity::name() )
 	: __( 'Connect an app', 'zorem-ai-agent-connector' );
 
 nocache_headers();
@@ -108,6 +107,7 @@ if ( ! headers_sent() ) {
 	.dots { display: inline-flex; gap: 4px; } .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
 	h1 { margin: 0; text-align: center; font-size: 18px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
 	.sub { margin: 6px 0 18px; text-align: center; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+	.who { margin: 0 0 8px; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
 	.agent { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 4px; }
 	label.agent { cursor: pointer; } label.agent:has(input:checked) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
 	.agent input[type=radio] { margin: 0; accent-color: var(--blue); }
@@ -171,14 +171,15 @@ if ( ! headers_sent() ) {
 		</div>
 
 		<h1><?php echo esc_html( $ai_agent_os_title ); ?></h1>
-		<p class="sub">
+		<p class="sub"><?php echo esc_html( \AiAgentOs\Mcp\ServerIdentity::description() ); ?></p>
+		<p class="who">
 			<?php
 			echo esc_html(
 				1 === count( $ai_agent_os_cards )
 					/* translators: 1: the app, 2: its web address, e.g. claude.ai. */
-					? sprintf( __( '%1$s (%2$s) will act as this agent.', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'], $ai_agent_os_host )
+					? sprintf( __( '%1$s (%2$s) will use this agent:', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'], $ai_agent_os_host )
 					/* translators: 1: the app, 2: its web address, e.g. claude.ai. */
-					: sprintf( __( 'Choose which agent %1$s (%2$s) acts as.', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'], $ai_agent_os_host )
+					: sprintf( __( 'Choose the agent %1$s (%2$s) will use:', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'], $ai_agent_os_host )
 			);
 			?>
 		</p>
@@ -267,7 +268,7 @@ if ( ! headers_sent() ) {
 						<p class="warn">
 							<?php
 							/* translators: %s: the app, e.g. Grok. */
-							echo esc_html( sprintf( __( 'This agent can change your store. Only approve if you started this from %s yourself.', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'] ) );
+							echo esc_html( sprintf( __( 'This agent can change your site. Only approve if you started this from %s yourself.', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'] ) );
 							?>
 						</p>
 					<?php endif; ?>
@@ -332,7 +333,7 @@ if ( ! headers_sent() ) {
 						/* translators: %s: the app, e.g. Claude. */
 						echo esc_html( sprintf( __( 'Don’t ask again for %s on this agent', 'zorem-ai-agent-connector' ), $ai_agent_os_app['name'] ) );
 						?>
-						<small><?php esc_html_e( 'Next time it connects to this agent while you’re signed in, it connects straight away. Only offered for agents that can only look.', 'zorem-ai-agent-connector' ); ?></small>
+						<small><?php esc_html_e( 'Next time, you only need to click Approve. Only offered for agents that can only look.', 'zorem-ai-agent-connector' ); ?></small>
 					</span>
 				</label>
 			<?php endif; ?>

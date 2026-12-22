@@ -28,7 +28,7 @@ final class GetTermMeta {
 	public const NAME = 'ai-agent-os/get-term-meta';
 
 	/** Capabilities lent for the call. */
-	public const CAPS = array( 'edit_posts' );
+	public const CAPS = array( 'manage_categories' );
 
 	/**
 	 * The registration arguments.

@@ -70,8 +70,8 @@ final class AdminMenu {
 		$label = __( 'Agents OS', 'zorem-ai-agent-connector' );
 		$title = $label;
 
-		// A count while the agent's permission request waits for review.
-		if ( \AiAgentOs\Plugin::instance()->container()->get( \AiAgentOs\Governance\PermissionDrafts::class )->has() ) {
+		// A count while the agent's permission request waits for review. Only users who see the menu need it, so others skip the agent read.
+		if ( current_user_can( Capabilities::MANAGE ) && \AiAgentOs\Plugin::instance()->container()->get( \AiAgentOs\Governance\PermissionDrafts::class )->has() ) {
 			$title .= ' <span class="awaiting-mod"><span class="pending-count">1</span></span>';
 		}
 

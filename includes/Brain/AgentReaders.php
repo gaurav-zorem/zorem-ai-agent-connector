@@ -126,7 +126,28 @@ final class AgentReaders {
 	 * @param Agent $agent The agent.
 	 */
 	public function for_agent( Agent $agent ): Reader {
-		return new Reader( $agent->ref(), $agent->get_name(), $agent->get_acts_for(), $agent->is_active(), $this->plugin_grants( $agent ) );
+		return new Reader( $agent->ref(), $agent->get_name(), $agent->get_acts_for(), $agent->is_active(), $this->plugin_grants( $agent ), $this->reads_site_pages( $agent ) );
+	}
+
+	/**
+	 * Whether the agent may read the site's pages and posts through the Brain.
+	 *
+	 * A reader that is not the administrator needs a Posts or Pages grant, so
+	 * Posts and Pages = Off also keeps those pages out of the Brain. The kit
+	 * always lets an administrator reader read them.
+	 *
+	 * @param Agent $agent The agent.
+	 */
+	private function reads_site_pages( Agent $agent ): bool {
+		$grants = $this->permissions->get_grants( $agent->get_id() );
+
+		foreach ( array( 'ai-agent-os/get-posts', 'ai-agent-os/get-post', 'ai-agent-os/get-pages', 'ai-agent-os/get-page' ) as $ability ) {
+			if ( isset( $grants[ $ability ] ) && PermissionRepository::LEVEL_NONE !== $grants[ $ability ] ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

@@ -89,6 +89,8 @@ final class KnowledgeSummary {
 			array(
 				'per_page'           => self::LIMIT,
 				'include_superseded' => true,
+				// Titles, summaries and flags only: the content of 500 entries is not needed to count them.
+				'light'              => true,
 			)
 		);
 

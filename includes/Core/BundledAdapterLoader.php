@@ -12,20 +12,29 @@ namespace AiAgentOs\Core;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers a PSR-4 autoloader for WP\MCP\ pointing at our bundled copy.
+ * Registers a PSR-4 autoloader for WP\MCP\ and WP\McpSchema\ pointing at our bundled copies.
  *
  * The adapter ships its own Autoloader class, but that one expects the
- * standalone plugin layout (a Composer vendor/autoload.php and a WP_MCP_DIR
- * constant). Our bundled copy is just the includes/ tree, so we map the
- * namespace ourselves — WP\MCP\ => vendor-bundled/mcp-adapter/includes/, which
- * is the mapping the adapter's own composer.json declares.
+ * standalone plugin layout (a Composer vendor/autoload_packages.php and a
+ * WP_MCP_DIR constant). Our bundled copy is just the includes/ tree, so we map
+ * the namespaces ourselves, as the adapter's own composer.json and its
+ * dependency's declare them:
  *
- * This only ever runs when no other copy has already been loaded — chiefly
- * WooCommerce's vendored copy, which wins by virtue of loading first.
+ *   WP\MCP\       => vendor-bundled/mcp-adapter/includes/
+ *   WP\McpSchema\ => vendor-bundled/php-mcp-schema/src/ (needed since adapter 0.7)
+ *
+ * This only ever runs when no other copy has already been loaded, such as the
+ * MCP Adapter plugin, which then wins by virtue of loading first.
  */
 final class BundledAdapterLoader {
 
-	private const PREFIX = 'WP\\MCP\\';
+	/**
+	 * Namespace prefixes and the bundled folder each one maps to, relative to the plugin.
+	 */
+	private const MAP = array(
+		'WP\\MCP\\'       => 'vendor-bundled/mcp-adapter/includes/',
+		'WP\\McpSchema\\' => 'vendor-bundled/php-mcp-schema/src/',
+	);
 
 	/**
 	 * Whether the fallback autoloader has been registered with SPL.
@@ -62,23 +71,25 @@ final class BundledAdapterLoader {
 	}
 
 	/**
-	 * Autoload a WP\MCP\ class from the bundled copy.
+	 * Autoload a WP\MCP\ or WP\McpSchema\ class from the bundled copies.
 	 *
 	 * @param string $class_name Fully qualified class name.
 	 */
 	public static function load( string $class_name ): void {
-		if ( 0 !== strpos( $class_name, self::PREFIX ) ) {
+		foreach ( self::MAP as $prefix => $dir ) {
+			if ( 0 !== strpos( $class_name, $prefix ) ) {
+				continue;
+			}
+
+			$relative = substr( $class_name, strlen( $prefix ) );
+			$relative = str_replace( '\\', DIRECTORY_SEPARATOR, $relative );
+			$path     = AI_AGENT_OS_PATH . $dir . $relative . '.php';
+
+			if ( is_readable( $path ) ) {
+				require_once $path;
+			}
+
 			return;
 		}
-
-		$relative = substr( $class_name, strlen( self::PREFIX ) );
-		$relative = str_replace( '\\', DIRECTORY_SEPARATOR, $relative );
-		$path     = self::base_dir() . $relative . '.php';
-
-		if ( ! is_readable( $path ) ) {
-			return;
-		}
-
-		require_once $path;
 	}
 }

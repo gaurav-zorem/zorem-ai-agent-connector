@@ -64,6 +64,13 @@ final class ScreenMount {
 	private string $ai_host_url = '';
 
 	/**
+	 * The host that claimed the AI settings.
+	 *
+	 * @var string
+	 */
+	private string $ai_host = '';
+
+	/**
 	 * Ask to show the Website Brain screens under a host's menu.
 	 *
 	 * @param string $host        Host slug, one of HostRegistry::KNOWN_HOSTS.
@@ -102,9 +109,24 @@ final class ScreenMount {
 	 * @param string $url  The host screen that shows the settings.
 	 */
 	public function host_ai_settings( string $host, string $url ): void {
-		if ( isset( $this->mounts[ $host ] ) && '' !== $url ) {
-			$this->ai_host_url = $url;
+		if ( ! isset( $this->mounts[ $host ] ) || '' === $url ) {
+			return;
 		}
+
+		// AI Agent OS keeps the AI connections once it claims them (kit 1.4.0): its agents choose among them.
+		if ( 'ai-agent-os' === $this->ai_host && 'ai-agent-os' !== $host ) {
+			return;
+		}
+
+		$this->ai_host     = $host;
+		$this->ai_host_url = $url;
+	}
+
+	/**
+	 * The host whose screen shows the AI connections, '' when the Website Brain's tab does.
+	 */
+	public function ai_host(): string {
+		return $this->ai_host;
 	}
 
 	/**
@@ -254,6 +276,8 @@ final class ScreenMount {
 				'i18n'  => array(
 					'saved'     => __( 'Saved.', 'zorem-ai-agent-connector' ),
 					'ackFirst'  => __( 'Tick the acknowledgement above first, then save the key.', 'zorem-ai-agent-connector' ),
+					'testing'   => __( 'Testing…', 'zorem-ai-agent-connector' ),
+					'test'      => __( 'Test', 'zorem-ai-agent-connector' ),
 					'failed'    => __( 'That did not work.', 'zorem-ai-agent-connector' ),
 					'working'   => __( 'Working…', 'zorem-ai-agent-connector' ),
 					'confirm'   => __( 'Are you sure?', 'zorem-ai-agent-connector' ),

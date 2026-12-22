@@ -9,16 +9,32 @@ declare( strict_types=1 );
 
 namespace WP\MCP\Handlers\Tools;
 
+use WP\MCP\Abilities\ExecuteAbilityAbility;
+use WP\MCP\Core\McpRequestContext;
 use WP\MCP\Core\McpServer;
-use WP\MCP\Domain\Tools\McpTool;
+use WP\MCP\Domain\Tools\McpInputRequired;
+use WP\MCP\Domain\Tools\McpToolCallContext;
+use WP\MCP\Domain\Utils\ContentBlockHelper;
 use WP\MCP\Handlers\HandlerHelperTrait;
 use WP\MCP\Infrastructure\ErrorHandling\McpErrorFactory;
+use WP\MCP\Infrastructure\Observability\FailureReason;
+use WP\McpSchema\Record\CallToolRequest;
+use WP\McpSchema\Record\InputRequests;
+use WP\McpSchema\Record\ListToolsRequest;
+use WP\McpSchema\Schemas;
 
 /**
  * Handles tools-related MCP methods.
  */
 class ToolsHandler {
 	use HandlerHelperTrait;
+
+	/**
+	 * Default MIME type for image results when none is specified.
+	 *
+	 * @var string
+	 */
+	private const DEFAULT_IMAGE_MIME_TYPE = 'image/png';
 
 	/**
 	 * The WordPress MCP instance.
@@ -37,382 +53,368 @@ class ToolsHandler {
 	}
 
 	/**
-	 * Handle the tools/list request.
+	 * Handles the tools/list request.
 	 *
-	 * @param int|string $request_id The request ID for JSON-RPC.
+	 * Returns logical data for exact revision projection.
+	 * Tool records are protocol-only; internal adapter metadata is stored in McpTool instances and is never exposed
+	 * to MCP clients.
 	 *
-	 * @return array
+	 * @param \WP\McpSchema\Record\ListToolsRequest $request Validated request.
+	 * @param \WP\MCP\Core\McpRequestContext $request_context Exact request context.
+	 * @return array<string, mixed> Logical tools-list result.
+	 * @since 0.7.0
 	 */
-	public function list_tools( $request_id = 0 ): array {
-		$tools      = $this->mcp->get_tools();
-		$safe_tools = array();
-
-		foreach ( $tools as $tool ) {
-			$safe_tools[] = $this->sanitize_tool_data( $tool );
-		}
-
-		return array(
-			'tools'     => $safe_tools,
-			'_metadata' => array(
-				'component_type' => 'tools',
-				'tools_count'    => count( $safe_tools ),
-			),
-		);
-	}
-
-	/**
-	 * Handle the tools/list/all request.
-	 *
-	 * @param int|string $request_id The request ID for JSON-RPC.
-	 *
-	 * @return array
-	 */
-	public function list_all_tools( $request_id = 0 ): array {
-		// Return all tools with additional details.
-		$tools      = $this->mcp->get_tools();
-		$safe_tools = array();
-
-		foreach ( $tools as $tool ) {
-			$safe_tool              = $this->sanitize_tool_data( $tool );
-			$safe_tool['available'] = true;
-			$safe_tools[]           = $safe_tool;
-		}
-
-		return array(
-			'tools'     => $safe_tools,
-			'_metadata' => array(
-				'component_type' => 'tools',
-				'tools_count'    => count( $safe_tools ),
-			),
-		);
-	}
-
-	/**
-	 * Handle the tools/call request.
-	 *
-	 * @param array $message    Request message.
-	 * @param int|string $request_id The request ID for JSON-RPC.
-	 *
-	 * @return array
-	 */
-	public function call_tool( array $message, $request_id = 0 ): array {
-		// Extract parameters using helper method.
-		$request_params = $this->extract_params( $message );
-
-		if ( ! isset( $request_params['name'] ) ) {
-			return array(
-				'error'     => McpErrorFactory::missing_parameter( $request_id, 'tool name' )['error'],
-				'_metadata' => array(
-					'component_type' => 'tool',
-					'failure_reason' => 'missing_parameter',
-				),
-			);
-		}
-
-		try {
-			// Implement a tool calling logic here.
-			$result = $this->handle_tool_call( $request_params, $request_id );
-
-			// Check if the result contains an error.
-			// Distinguish between protocol errors (JSON-RPC format) and tool execution errors (isError format).
-			if ( isset( $result['error'] ) ) {
-				$failure_reason = $result['_metadata']['failure_reason'] ?? '';
-
-				// Protocol errors (keep JSON-RPC error format):
-				// - not_found (tool doesn't exist)
-				// - ability_retrieval_failed (internal error getting ability)
-				$protocol_errors = array( 'not_found', 'ability_retrieval_failed' );
-
-				if ( in_array( $failure_reason, $protocol_errors, true ) ) {
-					// Return as JSON-RPC error
-					return $result;
-				}
-
-				// Tool execution errors (convert to isError: true format):
-				// - permission_denied, permission_check_failed
-				// - wp_error, execution_failed
-				$error_message = $result['error']['message'] ?? 'An error occurred while executing the tool.';
-				$response      = array(
-					'content' => array(
-						array(
-							'type' => 'text',
-							'text' => $error_message,
-						),
-					),
-					'isError' => true,
-				);
-
-				// Preserve metadata if present.
-				if ( isset( $result['_metadata'] ) ) {
-					$response['_metadata'] = $result['_metadata'];
-				}
-
-				return $response;
-			}
-
-			// Successful tool execution - format the response.
-			$response = array(
-				'content' => array(
-					array(
-						'type' => 'text',
-					),
-				),
-			);
-
-			// Extract and store metadata before adding result to response content.
-			$response['_metadata'] = $result['_metadata'] ?? array(
-				'component_type' => 'tool',
-				'tool_name'      => $request_params['name'],
-			);
-
-			// Remove metadata from result so it doesn't appear in content or structuredContent.
-			unset( $result['_metadata'] );
-
-			// @todo: add support for EmbeddedResource schema.ts:619.
-			if ( isset( $result['type'] ) && 'image' === $result['type'] ) {
-				$response['content'][0]['type'] = 'image';
-				$response['content'][0]['data'] = base64_encode( $result['results'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-
-				// @todo: improve this ?!.
-				$response['content'][0]['mimeType'] = $result['mimeType'] ?? 'image/png';
-			} else {
-				$response['content'][0]['text'] = wp_json_encode( $result );
-				$response['structuredContent']  = $result;
-			}
-
-			return $response;
-		} catch ( \Throwable $exception ) {
-			$this->mcp->error_handler->log(
-				'Error calling tool',
-				array(
-					'tool'      => $request_params['name'],
-					'exception' => $exception->getMessage(),
-				)
-			);
-
-			return array(
-				'error'     => McpErrorFactory::internal_error( $request_id, 'Failed to execute tool' )['error'],
-				'_metadata' => array(
-					'component_type' => 'tool',
-					'tool_name'      => $request_params['name'],
-					'failure_reason' => 'exception',
-					'error_type'     => get_class( $exception ),
-				),
-			);
-		}
-	}
-
-	/**
-	 * Sanitize tool data for JSON encoding by removing callback functions and other problematic data.
-	 *
-	 * @param \WP\MCP\Domain\Tools\McpTool $tool Raw tool data.
-	 *
-	 * @return array Sanitized tool data safe for JSON encoding.
-	 */
-	private function sanitize_tool_data( McpTool $tool ): array {
-		// Convert the tool to an array representation.
-		$tool = $tool->to_array();
-		// Create a safe copy with only JSON-serializable data.
-		$safe_tool = array(
-			'name'        => $tool['name'] ?? '',
-			'description' => $tool['description'] ?? '',
-			'type'        => $tool['type'] ?? 'action',
-		);
-
-		// Include input schema if present (should be JSON-safe).
-		if ( isset( $tool['inputSchema'] ) && is_array( $tool['inputSchema'] ) ) {
-			$safe_tool['inputSchema'] = $tool['inputSchema'];
-		}
-
-		// Include output schema if present (should be JSON-safe).
-		if ( isset( $tool['outputSchema'] ) && is_array( $tool['outputSchema'] ) ) {
-			$safe_tool['outputSchema'] = $tool['outputSchema'];
-		}
-
-		// Include annotations if present.
-		if ( isset( $tool['annotations'] ) && is_array( $tool['annotations'] ) ) {
-			$safe_tool['annotations'] = $tool['annotations'];
-		}
-
-		// Note: We deliberately exclude 'callback' and 'permission_callback'
-		// as these are PHP callables that can cause circular references during JSON encoding.
-
-		return $safe_tool;
-	}
-
-	/**
-	 * Handle tool call request.
-	 *
-	 * @param array $params     The request parameters.
-	 * @param int|string $request_id The request ID for JSON-RPC.
-	 *
-	 * @return array
-	 */
-	public function handle_tool_call( array $params, $request_id = 0 ): array {
-		$tool_name = $params['name'];
-		$args      = $params['arguments'] ?? array();
-
-		// Get the tool callbacks.
-		$tool = $this->mcp->get_tool( $params['name'] );
-
-		// Check if the tool exists.
-		if ( ! $tool ) {
-			$this->mcp->error_handler->log(
-				'Tool not found',
-				array(
-					'tool' => $tool_name,
-				)
-			);
-
-			return array(
-				'error'     => McpErrorFactory::tool_not_found( $request_id, $tool_name )['error'],
-				'_metadata' => array(
-					'component_type' => 'tool',
-					'tool_name'      => $tool_name,
-					'failure_reason' => 'not_found',
-				),
-			);
-		}
+	public function list_tools( ListToolsRequest $request, McpRequestContext $request_context ): array {
+		unset( $request );
+		$schema = $request_context->schema();
+		$tools  = array_values( $this->mcp->get_tools( $schema ) );
 
 		/**
-		 * Get the ability
+		 * Filters the list of tools before returning to the client.
 		 *
-		 * @var \WP_Ability|\WP_Error $ability
+		 * Use this filter to hide tools per user/role, add dynamic tools,
+		 * or reorder the tools list.
+		 *
+		 * @since 0.5.0
+		 *
+		 * @param array<\WP\McpSchema\Record\Tool> $tools  Array of Tool records.
+		 * @param \WP\MCP\Core\McpServer                     $server The MCP server instance.
+		 * @param \WP\McpSchema\Schema                        $schema Selected schema.
 		 */
-		$ability = $tool->get_ability();
+		$tools = $this->validate_filtered_list(
+			apply_filters( 'mcp_adapter_tools_list', $tools, $this->mcp, $schema ),
+			$tools,
+			'mcp_adapter_tools_list',
+			$this->mcp->get_error_handler()
+		);
 
-		// Check if getting the ability returned an error
-		if ( is_wp_error( $ability ) ) {
-			$this->mcp->error_handler->log(
-				'Failed to get ability for tool',
-				array(
-					'tool'          => $tool_name,
-					'error_message' => $ability->get_error_message(),
-				)
-			);
+		return array( 'tools' => $tools );
+	}
 
-			return array(
-				'error'     => McpErrorFactory::internal_error( $request_id, $ability->get_error_message() )['error'],
-				'_metadata' => array(
-					'component_type' => 'tool',
-					'tool_name'      => $tool_name,
-					'failure_reason' => 'ability_retrieval_failed',
-					'error_code'     => $ability->get_error_code(),
-				),
-			);
-		}
+	/**
+	 * Handles the tools/call request.
+	 *
+	 * Returns either logical tool-result data or a protocol error array.
+	 *
+	 * The MCP spec distinguishes between:
+	 * 1. **Protocol errors** (tool not found, server error) → JSONRPCErrorResponse
+	 * 2. **Tool execution errors** (permission denied, runtime error) → CallToolResult with isError=true
+	 *
+	 * This distinction is critical for LLM self-correction - execution errors are
+	 * visible to the LLM, while protocol errors indicate infrastructure issues.
+	 *
+	 * @param \WP\McpSchema\Record\CallToolRequest $request Validated request.
+	 * @param \WP\MCP\Core\McpRequestContext $request_context Exact request context.
+	 *
+	 * @return array<string, mixed>
+	 * @since 0.7.0
+	 */
+	public function call_tool( CallToolRequest $request, McpRequestContext $request_context ): array {
+		$request_params = $request->getParams();
+		$request_id     = $request->getId();
+		$log_context    = $this->request_log_context( $this->mcp, $request_context, $request_id );
 
-		// If ability has no input schema and args is empty, pass null instead
-		$ability_input_schema = $ability->get_input_schema();
-		if ( empty( $ability_input_schema ) && empty( $args ) ) {
-			$args = null;
-		}
-
-		// Run ability Permission Callback.
 		try {
-			$has_permission = $ability->check_permissions( $args );
-			if ( true !== $has_permission ) {
-				// Extract detailed error message and code if WP_Error was returned
-				$error_message  = 'Access denied for tool: ' . $tool_name;
-				$failure_reason = 'permission_denied';
+			$tool_name = $request_params->getName();
+			$args      = $this->callback_arguments( $request_params->getArguments() );
 
-				if ( is_wp_error( $has_permission ) ) {
-					$error_message  = $has_permission->get_error_message();
-					$failure_reason = $has_permission->get_error_code(); // Use WP_Error code as failure_reason
+			$mcp_tool = $this->mcp->get_mcp_tool( $tool_name );
+			if ( ! $mcp_tool || ! $mcp_tool->is_available_for( $request_context->schema() ) ) {
+				$this->log_without_throwing(
+					$this->mcp->get_error_handler(),
+					'Tool not found',
+					array(
+						'tool_name' => $tool_name,
+					) + $log_context,
+					'warning'
+				);
+
+				return McpErrorFactory::tool_not_found( $request_id, $tool_name );
+			}
+
+			$has_continuation = $request_params->has( 'requestState' ) || $request_params->has( 'inputResponses' );
+			if ( $has_continuation && ( $mcp_tool->is_ability_backed() || Schemas::V2026_07_28 !== $request_context->revision() ) ) {
+				return McpErrorFactory::invalid_params( $request_id, 'Continuation parameters require a direct MCP 2026-07-28 tool.' );
+			}
+
+			$call_context = null;
+			if ( ! $mcp_tool->is_ability_backed() ) {
+				$responses    = $request_params->getInputResponses();
+				$call_context = new McpToolCallContext(
+					$request_context,
+					null === $responses ? new \stdClass() : json_decode( json_encode( $responses, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Preserve exact client input without normalization.
+					$request_params->getRequestState(),
+					$has_continuation
+				);
+			}
+
+			$permission = $mcp_tool->check_permission( $args );
+			if ( true !== $permission ) {
+				$error_message = __( 'Permission denied', 'zorem-ai-agent-connector' );
+				if ( is_wp_error( $permission ) ) {
+					$error_message = $permission->get_error_message();
+
+					$this->log_without_throwing(
+						$this->mcp->get_error_handler(),
+						'Tool permission check failed',
+						array(
+							'tool_name'      => $tool_name,
+							'error_code'     => $permission->get_error_code(),
+							'error_message'  => $permission->get_error_message(),
+							'error_data'     => $permission->get_error_data(),
+							'failure_reason' => FailureReason::PERMISSION_CHECK_FAILED,
+						) + $log_context
+					);
 				}
 
-				return array(
-					'error'     => McpErrorFactory::permission_denied( $request_id, $error_message )['error'],
-					'_metadata' => array(
-						'component_type' => 'tool',
-						'tool_name'      => $tool_name,
-						'ability_name'   => $ability->get_name(),
-						'failure_reason' => $failure_reason,
-					),
-				);
+				return $this->create_error_result( $error_message );
 			}
-		} catch ( \Throwable $e ) {
-			$this->mcp->error_handler->log(
-				'Error running ability permission callback',
-				array(
-					'ability'   => $ability->get_name(),
-					'exception' => $e->getMessage(),
-				)
+
+			/**
+			 * Filters tool arguments before execution, or short-circuits execution entirely.
+			 *
+			 * Return the (optionally modified) arguments array to proceed with execution,
+			 * or return a WP_Error to block execution and return an error to the client.
+			 *
+			 * @since 0.5.0
+			 *
+			 * @param array                        $args      The tool arguments.
+			 * @param string                       $tool_name The tool name being called.
+			 * @param \WP\MCP\Domain\Tools\McpTool $mcp_tool  The MCP tool instance.
+			 * @param \WP\MCP\Core\McpServer       $server    The MCP server instance.
+			 */
+			$args = apply_filters( 'mcp_adapter_pre_tool_call', $args, $tool_name, $mcp_tool, $this->mcp );
+
+			// Allow pre-filter to short-circuit execution by returning WP_Error.
+			if ( is_wp_error( $args ) ) {
+				return $this->create_error_result( $args->get_error_message() );
+			}
+
+			$result = ExecuteAbilityAbility::with_error_handler(
+				$this->mcp->get_error_handler(),
+				static fn() => $mcp_tool->execute( $args, $call_context ),
+				$log_context
 			);
 
-			return array(
-				'error'     => McpErrorFactory::internal_error( $request_id, 'Error running ability permission callback' )['error'],
-				'_metadata' => array(
-					'component_type' => 'tool',
-					'tool_name'      => $tool_name,
-					'ability_name'   => $ability->get_name(),
-					'failure_reason' => 'permission_check_failed',
-					'error_type'     => get_class( $e ),
-				),
-			);
-		}
+			/**
+			 * Filters the tool execution result before response assembly.
+			 *
+			 * Use this filter for result transformation, PII redaction,
+			 * audit logging, or content enrichment.
+			 *
+			 * @since 0.5.0
+			 * @since 0.7.0 `$result` may be a `McpInputRequired` when a direct tool requests more client input.
+			 *
+			 * @param mixed|\WP_Error|\WP\MCP\Domain\Tools\McpInputRequired $result The raw execution result (may be WP_Error or McpInputRequired).
+			 * @param array                        $args      The tool arguments used.
+			 * @param string                       $tool_name The tool name that was called.
+			 * @param \WP\MCP\Domain\Tools\McpTool $mcp_tool  The MCP tool instance.
+			 * @param \WP\MCP\Core\McpServer       $server    The MCP server instance.
+			 */
+			$result = apply_filters( 'mcp_adapter_tool_call_result', $result, $args, $tool_name, $mcp_tool, $this->mcp );
 
-		// Execute the tool callback.
-		try {
-			$result = $ability->execute( $args );
+			if ( $result instanceof McpInputRequired ) {
+				if ( null === $call_context || Schemas::V2026_07_28 !== $request_context->revision() ) {
+					return McpErrorFactory::internal_error( $request_id, 'Input-required results require a direct MCP 2026-07-28 tool.' );
+				}
+				$requests = $request_context->schema()->fromArray( InputRequests::class, $result->input_requests() );
+				$values   = json_decode( json_encode( $requests, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Inspect validated protocol values without normalization.
+				foreach ( get_object_vars( $values ) as $input_request ) {
+					if ( 'elicitation/create' !== $input_request->method ) {
+						return McpErrorFactory::internal_error( $request_id, 'Only elicitation input requests are supported.' );
+					}
+					$mode = $input_request->params->mode ?? 'form';
+					if ( ! $call_context->client_supports_elicitation( $mode ) ) {
+						$required = (object) array( 'elicitation' => (object) array( $mode => new \stdClass() ) );
+						return McpErrorFactory::create_error_response( $request_id, McpErrorFactory::MISSING_CAPABILITY, 'The client has not declared the capabilities required for this input request.', array( 'requiredCapabilities' => $required ) );
+					}
+				}
+				$data = array( 'resultType' => 'input_required' );
+				if ( array() !== $result->input_requests() ) {
+					$data['inputRequests'] = $requests;
+				}
+				if ( null !== $result->request_state() ) {
+					$data['requestState'] = $result->request_state();
+				}
+				return $data;
+			}
 
-			// Handle WP_Error objects that weren't converted by the ability.
 			if ( is_wp_error( $result ) ) {
-				$this->mcp->error_handler->log(
-					'Ability returned WP_Error object',
+				$this->log_without_throwing(
+					$this->mcp->get_error_handler(),
+					'Tool execution returned WP_Error',
 					array(
-						'ability'       => $ability->get_name(),
+						'tool_name'     => $tool_name,
 						'error_code'    => $result->get_error_code(),
 						'error_message' => $result->get_error_message(),
-					)
+						'error_data'    => $result->get_error_data(),
+					) + $log_context
 				);
 
-				// Return error for conversion to isError format by call_tool().
+				return $this->create_error_result( $result->get_error_message() );
+			}
+
+			// Expose top-level content markers before handling binary image data.
+			if ( $result instanceof \JsonSerializable ) {
+				$result = $result->jsonSerialize();
+			}
+			$structured_content = $result;
+			if ( is_object( $result ) ) {
+				$result = get_object_vars( $result );
+			} elseif ( ! is_array( $result ) ) {
+				$result             = array( 'result' => $result );
+				$structured_content = $result;
+			}
+
+			// Backward compatibility: treat `{ success: false, error: string }` as tool execution error.
+			if (
+				array_key_exists( 'success', $result )
+				&& false === $result['success']
+				&& isset( $result['error'] )
+				&& is_string( $result['error'] )
+				&& '' !== trim( $result['error'] )
+			) {
+				return $this->create_error_result( $result['error'] );
+			}
+
+			// Successful tool execution - build logical result data.
+
+			// Handle embedded resource results (MCP ContentBlock type: "resource").
+			// This allows tools to return text/blob resources using the MCP schema's EmbeddedResource content block.
+			//
+			// Two shapes are accepted, and they place `_meta` differently:
+			//
+			// - Nested `{ type, resource: { uri, text, _meta }, _meta }` maps one-to-one onto
+			//   the record tree, so the outer `_meta` belongs to the content block and the inner
+			//   one to the resource contents.
+			// - Flat `{ type, uri, mimeType, text, _meta }` is a resource-contents literal
+			//   carrying a `type` tag: every key beside `type` is a `ResourceContents` field,
+			//   and `_meta` is declared there alongside them. Its `_meta` therefore describes
+			//   the resource, which is what the same literal already means to
+			//   `ResourcesHandler::create_content_data()`. A caller who needs block-level
+			//   `_meta` writes the nested form, which exists to express that distinction.
+			if ( isset( $result['type'] ) && 'resource' === $result['type'] ) {
+				$is_nested     = isset( $result['resource'] ) && ( is_array( $result['resource'] ) || $result['resource'] instanceof \stdClass );
+				$resource_item = $is_nested ? (array) $result['resource'] : $result;
+
+				$uri       = $resource_item['uri'] ?? null;
+				$mime_type = $resource_item['mimeType'] ?? null;
+
+				if ( is_string( $uri ) ) {
+					$uri = trim( $uri );
+				}
+
+				// Only return an EmbeddedResource if we have a valid URI and some content.
+				$has_text = isset( $resource_item['text'] ) && is_string( $resource_item['text'] );
+				$has_blob = isset( $resource_item['blob'] ) && is_string( $resource_item['blob'] );
+
+				if ( is_string( $uri ) && '' !== $uri && ( $has_text || $has_blob ) ) {
+					$block_meta    = $is_nested
+						? ( $result['_meta'] ?? null )
+						: null;
+					$resource_meta = $resource_item['_meta'] ?? null;
+
+					if ( $has_text ) {
+						return array(
+							'content' => array(
+								ContentBlockHelper::embedded_text_resource(
+									$uri,
+									$resource_item['text'],
+									$mime_type,
+									null,
+									$block_meta,
+									$resource_meta
+								),
+							),
+							'isError' => false,
+						);
+					}
+
+					if ( $has_blob ) {
+						return array(
+							'content' => array(
+								ContentBlockHelper::embedded_blob_resource(
+									$uri,
+									$resource_item['blob'],
+									$mime_type,
+									null,
+									$block_meta,
+									$resource_meta
+								),
+							),
+							'isError' => false,
+						);
+					}
+				}
+			}
+
+			// Handle image results.
+			//
+			// `type` marks this result as a description of a content block rather than tool
+			// data, so its sibling `_meta` is the block's, which is the reading the `resource`
+			// branch above already applies to the same key.
+			if ( isset( $result['type'] ) && 'image' === $result['type'] && isset( $result['results'] ) ) {
+				$image_data = base64_encode( $result['results'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+				$mime_type  = $result['mimeType'] ?? self::DEFAULT_IMAGE_MIME_TYPE;
+
 				return array(
-					'error'     => array(
-						'message' => $result->get_error_message(),
-						'code'    => $result->get_error_code(),
+					'content' => array(
+						ContentBlockHelper::image(
+							$image_data,
+							$mime_type,
+							null,
+							$result['_meta'] ?? null
+						),
 					),
-					'_metadata' => array(
-						'component_type' => 'tool',
-						'tool_name'      => $tool_name,
-						'ability_name'   => $ability->get_name(),
-						'failure_reason' => 'wp_error',
-						'error_code'     => $result->get_error_code(),
-					),
+					'isError' => false,
 				);
 			}
 
-			// Successful execution - add metadata.
-			$result['_metadata'] = array(
-				'component_type' => 'tool',
-				'tool_name'      => $tool_name,
-				'ability_name'   => $ability->get_name(),
-			);
+			// The generic fallback carries no `type` marker, so every key it holds is tool
+			// data: the result is JSON-encoded into the text block and returned verbatim as
+			// `structuredContent`. Reading `_meta` off it would give one key two meanings,
+			// with nothing to tell metadata from a domain field.
 
-			return $result;
-		} catch ( \Throwable $e ) {
-			$this->mcp->error_handler->log(
-				'Tool execution failed',
-				array(
-					'tool'      => $tool_name,
-					'exception' => $e->getMessage(),
-				)
-			);
+			// Standard result - JSON-encode for text content, include as structuredContent.
+			// Throw before WordPress's repair retry can change invalid serializer output.
+			$json_text = wp_json_encode( $structured_content, JSON_THROW_ON_ERROR );
+			if ( false === $json_text ) {
+				throw new \RuntimeException( 'Tool result cannot be JSON encoded.' );
+			}
 
-			// Return error for conversion to isError format by call_tool().
+			// Reuse the encoded value so nested serializers run once and JSON objects remain objects.
 			return array(
-				'error'     => array(
-					'message' => $e->getMessage(),
-				),
-				'_metadata' => array(
-					'component_type' => 'tool',
-					'tool_name'      => $tool_name,
-					'ability_name'   => $ability->get_name(),
-					'failure_reason' => 'execution_failed',
-					'error_type'     => get_class( $e ),
-				),
+				'content'           => array( ContentBlockHelper::text( $json_text ) ),
+				'isError'           => false,
+				'structuredContent' => json_decode( $json_text, false, 512, JSON_THROW_ON_ERROR ),
 			);
+		} catch ( \Throwable $exception ) {
+			$this->log_without_throwing(
+				$this->mcp->get_error_handler(),
+				'Error calling tool',
+				array(
+					'tool'      => $request_params->getName(),
+					'exception' => $exception->getMessage(),
+				) + $log_context
+			);
+
+			return McpErrorFactory::internal_error( $request_id, 'Failed to execute tool' );
 		}
+	}
+
+	/**
+	 * Create logical tool-execution error data from a message string.
+	 *
+	 * @since 0.5.0
+	 *
+	 * @param string $message The error message.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function create_error_result( string $message ): array {
+		return array(
+			'content' => array( ContentBlockHelper::text( $message ) ),
+			'isError' => true,
+		);
 	}
 }

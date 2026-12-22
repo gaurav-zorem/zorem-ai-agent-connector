@@ -362,11 +362,15 @@ final class OAuthStore {
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE expires_at < %s', $table, current_time( 'mysql', true ) ) );
 
 		// Registered clients that never signed in, or whose credentials have all expired, after a week.
-		$clients = $this->clients();
+		$this->with_clients_lock(
+			function (): void {
+				$clients = $this->clients();
 
-		if ( array() !== $clients ) {
-			update_option( self::CLIENTS_OPTION, $this->cap_clients( $clients ), false );
-		}
+				if ( array() !== $clients ) {
+					update_option( self::CLIENTS_OPTION, $this->cap_clients( $clients ), false );
+				}
+			}
+		);
 
 		// Remembered pairs past their grace (remember_pair()); a handful at most.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No API lists options by prefix.
@@ -537,7 +541,7 @@ final class OAuthStore {
 	 */
 	public const CLIENTS_OPTION = 'ai_agent_os_oauth_clients';
 
-	/** Most registered clients kept; the oldest unused go first. */
+	/** Most registered clients without credentials kept; the oldest go first. Clients with credentials are always kept. */
 	public const CLIENTS_KEPT = 50;
 
 	/** Prefix of a registered client's id, so it never looks like a metadata document URL. */
@@ -557,8 +561,7 @@ final class OAuthStore {
 			return new \WP_Error( 'ai_agent_os_oauth_no_csprng', $e->getMessage() );
 		}
 
-		$clients               = $this->clients();
-		$clients[ $client_id ] = array(
+		$record = array(
 			'client_name'   => (string) $client['client_name'],
 			'redirect_uris' => array_values( array_map( 'strval', (array) $client['redirect_uris'] ) ),
 			'auth_method'   => (string) $client['auth_method'],
@@ -566,7 +569,15 @@ final class OAuthStore {
 			'created_at'    => time(),
 		);
 
-		update_option( self::CLIENTS_OPTION, $this->cap_clients( $clients ), false );
+		// Two registrations at once must not each save a list without the other's client.
+		$this->with_clients_lock(
+			function () use ( $client_id, $record ): void {
+				$clients               = $this->clients();
+				$clients[ $client_id ] = $record;
+
+				update_option( self::CLIENTS_OPTION, $this->cap_clients( $clients ), false );
+			}
+		);
 
 		return array(
 			'client_id'     => $client_id,
@@ -622,8 +633,39 @@ final class OAuthStore {
 	}
 
 	/**
+	 * Run a read-modify-write of the client list under a database lock.
+	 *
+	 * The lock is released afterwards. If it cannot be had within a few
+	 * seconds the change runs anyway: losing a registration is worse than the
+	 * rare race the lock prevents.
+	 *
+	 * @param callable $change The change.
+	 */
+	private function with_clients_lock( callable $change ): void {
+		global $wpdb;
+
+		$name = $wpdb->prefix . self::CLIENTS_OPTION;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A named lock, not data.
+		$locked = (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, 5 ) );
+
+		wp_cache_delete( self::CLIENTS_OPTION, 'options' );
+
+		try {
+			$change();
+		} finally {
+			if ( $locked ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A named lock, not data.
+				$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+			}
+		}
+	}
+
+	/**
 	 * Keep the list short: clients that never signed in go after a week, and
-	 * the oldest go first once there are more than CLIENTS_KEPT.
+	 * once more than CLIENTS_KEPT have no credentials, the oldest of those go
+	 * first. A client that still has credentials is never removed, so a flood
+	 * of registrations cannot push out an app that is signed in.
 	 *
 	 * @param array<string, array<string, mixed>> $clients Registered clients.
 	 * @return array<string, array<string, mixed>>
@@ -646,7 +688,19 @@ final class OAuthStore {
 			static fn( array $a, array $b ): int => (int) ( $b['created_at'] ?? 0 ) <=> (int) ( $a['created_at'] ?? 0 )
 		);
 
-		return array_slice( $clients, 0, self::CLIENTS_KEPT, true );
+		$kept   = array();
+		$unused = 0;
+
+		foreach ( $clients as $id => $row ) {
+			if ( isset( $in_use[ $id ] ) ) {
+				$kept[ $id ] = $row;
+			} elseif ( $unused < self::CLIENTS_KEPT ) {
+				$kept[ $id ] = $row;
+				++$unused;
+			}
+		}
+
+		return $kept;
 	}
 
 	/**
