@@ -56,4 +56,57 @@ final class BlockMarkup {
 
 		return array() === $open;
 	}
+
+	/**
+	 * Whether every block comment, and the settings (JSON) in it, can be read.
+	 *
+	 * WordPress drops settings it cannot read, so a quote put into one of them
+	 * would wipe the block's settings on save.
+	 *
+	 * @param string $markup Block markup.
+	 */
+	public static function has_readable_settings( string $markup ): bool {
+		$openers = preg_match_all( '#<!--\s+/?wp:#', $markup );
+		$blocks  = preg_match_all( self::COMMENT, $markup, $matches, PREG_SET_ORDER );
+
+		if ( false === $openers || false === $blocks || $openers !== $blocks ) {
+			return false;
+		}
+
+		foreach ( $matches as $match ) {
+			$settings = trim( $match[3] ?? '' );
+
+			if ( '' !== $settings && ! is_array( json_decode( $settings, true ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * The elements and attribute names in some HTML, in order: what the markup filter can remove.
+	 *
+	 * Quoting, spacing and entities are left out, because the filter only
+	 * normalises those.
+	 *
+	 * @param string $html HTML.
+	 * @return array<int, string>
+	 */
+	public static function elements( string $html ): array {
+		$tags = array();
+
+		preg_match_all( '#<(/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>#', $html, $matches, PREG_SET_ORDER );
+
+		foreach ( $matches as $match ) {
+			preg_match_all( '#([a-zA-Z_:][a-zA-Z0-9_:.-]*)\s*=#', $match[3], $attributes );
+
+			$names = array_map( 'strtolower', $attributes[1] );
+			sort( $names );
+
+			$tags[] = $match[1] . strtolower( $match[2] ) . ( array() !== $names ? ' ' . implode( ' ', $names ) : '' );
+		}
+
+		return $tags;
+	}
 }

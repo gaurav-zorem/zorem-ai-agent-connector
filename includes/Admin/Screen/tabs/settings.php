@@ -1,6 +1,6 @@
 <?php
 /**
- * The Settings tab: connections, the Activity Log (PRO, locked), and what
+ * The Settings tab: connections, the Activity Log switch, and what
  * uninstalling removes. Laid out exactly as AI Agent OS PRO's Settings tab.
  *
  * The AI provider is not here: which model a site may call is decided through
@@ -22,7 +22,7 @@
  *
  * One form, one Save button, three ZUI cards: Connections (the endpoint switch
  * in the card head, the apps it goes into),
- * Activity Log, and a danger card for deleting data on uninstall. Every input
+ * Activity Log (one switch), and a danger card for deleting data on uninstall. Every input
  * keeps its setting key as its name, so the save round-trip is unchanged.
  *
  * @package AiAgentOs
@@ -153,50 +153,18 @@ $ai_agent_os_mcp_on = ! empty( $ai_agent_os_settings['mcp_enabled'] );
 				</div>
 			</div>
 
-			<?php // Activity Log: PRO. Shown as in PRO, switched off; its controls have no name, so Save ignores them. ?>
-			<div class="zui-card aaos-settings__card aaos-locked-settings">
+			<?php // Activity Log: on or off. ?>
+			<div class="zui-card aaos-settings__card">
 				<div class="aaos-settings__head">
 					<div class="aaos-settings__titles">
-						<h3 class="zui-card__title"><?php esc_html_e( 'Activity Log', 'zorem-ai-agent-connector' ); ?></h3>
-						<p class="zui-card__sub"><?php esc_html_e( 'What your agent did on this site.', 'zorem-ai-agent-connector' ); ?></p>
+						<h3 class="zui-card__title" id="activity_log_enabled-label"><?php esc_html_e( 'Activity Log', 'zorem-ai-agent-connector' ); ?></h3>
+						<p class="zui-card__sub"><?php esc_html_e( 'Saves what your agent did on this site for 7 days, then deletes it. Customer details are never saved. Nothing is sent to Zorem.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
-					<?php ai_agent_os_pro_badge(); ?>
+					<?php $ai_agent_os_toggle( \AiAgentOs\Audit\ActivityRecorder::SETTING, 'activity_log_enabled-label' ); ?>
 				</div>
-				<div class="aaos-locked-settings__rows">
-					<div class="zui-row zui-row--inline aaos-locked-row">
-						<div class="zui-row__head">
-							<span class="zui-row__label"><?php esc_html_e( 'Keep activity for', 'zorem-ai-agent-connector' ); ?></span>
-							<p class="zui-row__desc"><?php esc_html_e( 'How long each call your agent makes is kept.', 'zorem-ai-agent-connector' ); ?></p>
-						</div>
-						<div class="zui-row__control">
-							<div class="zui-segmented" aria-disabled="true">
-								<span class="zui-segmented__item"><?php esc_html_e( '7 days', 'zorem-ai-agent-connector' ); ?></span>
-								<span class="zui-segmented__item is-active"><?php esc_html_e( '30 days', 'zorem-ai-agent-connector' ); ?></span>
-								<span class="zui-segmented__item"><?php esc_html_e( '90 days', 'zorem-ai-agent-connector' ); ?></span>
-								<span class="zui-segmented__item"><?php esc_html_e( '1 year', 'zorem-ai-agent-connector' ); ?></span>
-							</div>
-						</div>
-					</div>
-					<div class="zui-row zui-row--inline aaos-locked-row">
-						<div class="zui-row__head">
-							<span class="zui-row__label"><?php esc_html_e( 'Keep the full request and reply', 'zorem-ai-agent-connector' ); ?></span>
-							<p class="zui-row__desc"><?php esc_html_e( 'Open any entry later to see what the AI asked for and what was sent back.', 'zorem-ai-agent-connector' ); ?></p>
-						</div>
-						<div class="zui-row__control">
-							<label class="zui-toggle" aria-disabled="true">
-								<input type="checkbox" class="zui-toggle__input" disabled>
-								<span class="zui-toggle__track"><span class="zui-toggle__thumb"></span></span>
-							</label>
-						</div>
-					</div>
+				<div class="aaos-settings__pro">
+					<?php ai_agent_os_pro_note( __( 'Keep it for up to a year, with the full request and reply', 'zorem-ai-agent-connector' ), 'settings-activity' ); ?>
 				</div>
-				<p class="aaos-locked-settings__cta">
-					<button type="button" class="zui-btn zui-btn-primary" data-zui-modal-toggle="aaos-add-agent-pro"
-						data-aaos-upgrade-title="<?php esc_attr_e( 'Keep a full Activity Log with PRO', 'zorem-ai-agent-connector' ); ?>"
-						data-aaos-upgrade-sub="<?php esc_attr_e( 'Choose how long activity is kept, and open any entry to see what the AI asked for and what was sent back.', 'zorem-ai-agent-connector' ); ?>">
-						<?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?>
-					</button>
-				</p>
 			</div>
 
 			<?php // Danger: what uninstalling removes. ?>
@@ -204,7 +172,7 @@ $ai_agent_os_mcp_on = ! empty( $ai_agent_os_settings['mcp_enabled'] );
 				<div class="zui-row zui-row--inline">
 					<div class="zui-row__head">
 						<span class="zui-row__label" id="delete_data_on_uninstall-label"><?php esc_html_e( 'Delete all data when uninstalling', 'zorem-ai-agent-connector' ); ?></span>
-						<p class="zui-row__desc"><?php esc_html_e( 'Off keeps your agent and its permissions if the plugin is removed.', 'zorem-ai-agent-connector' ); ?></p>
+						<p class="zui-row__desc"><?php esc_html_e( 'Off keeps your agent, its permissions and your Knowledgebase entries if the plugin is removed. On deletes them for good. If Agents OS PRO or AI Chat Assistant is still installed, the entries are kept.', 'zorem-ai-agent-connector' ); ?></p>
 					</div>
 					<div class="zui-row__control">
 						<?php $ai_agent_os_toggle( 'delete_data_on_uninstall', 'delete_data_on_uninstall-label' ); ?>

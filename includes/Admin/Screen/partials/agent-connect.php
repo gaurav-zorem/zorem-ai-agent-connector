@@ -139,6 +139,40 @@ if ( ! $ai_agent_os_in_drawer ) {
 ?>
 
 <?php
+// Nothing here can work while connections are off, or while the agent itself is off or expired.
+$ai_agent_os_closed      = '';
+$ai_agent_os_closed_link = '';
+
+if ( ! ai_agent_os_service( \AiAgentOs\Core\Settings::class )->bool( 'mcp_enabled' ) ) {
+	$ai_agent_os_closed      = __( 'Connections are switched off, so no app can connect.', 'zorem-ai-agent-connector' );
+	$ai_agent_os_closed_link = add_query_arg(
+		array(
+			'page' => 'ai-agent-os',
+			'tab'  => 'settings',
+		),
+		admin_url( 'admin.php' )
+	);
+} elseif ( ! $ai_agent_os_agent->is_active() ) {
+	$ai_agent_os_closed = $ai_agent_os_agent->is_expired()
+		? __( 'This agent’s end date has passed, so no app can connect. Change or clear the date under Access & safety.', 'zorem-ai-agent-connector' )
+		: __( 'This agent is switched off, so no app can connect. Reactivate it under Manage agent.', 'zorem-ai-agent-connector' );
+}
+?>
+
+<?php if ( '' !== $ai_agent_os_closed ) : ?>
+	<div class="zui-notice zui-notice--warning aaos-guide__down">
+		<div class="zui-notice__body">
+			<p class="zui-notice__text">
+				<strong><?php echo esc_html( $ai_agent_os_closed ); ?></strong>
+				<?php if ( '' !== $ai_agent_os_closed_link ) : ?>
+					<a href="<?php echo esc_url( $ai_agent_os_closed_link ); ?>"><?php esc_html_e( 'Turn them on in Settings', 'zorem-ai-agent-connector' ); ?></a>
+				<?php endif; ?>
+			</p>
+		</div>
+	</div>
+<?php endif; ?>
+
+<?php
 /*
  * A server that drops the Authorization header lets the whole sign-in succeed
  * and then refuses every call, so the warning sits where the admin connects.

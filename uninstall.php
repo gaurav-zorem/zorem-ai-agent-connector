@@ -125,6 +125,13 @@ function ai_agent_os_uninstall_site(): void {
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $ai_agent_os_tokens ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall context.
 	}
 
+	// The Activity Log promises seven days, and nothing is left to keep that promise. A history Agents OS PRO wrote stays.
+	$ai_agent_os_log = \AiAgentOs\Core\Installer::table( \AiAgentOs\Core\Installer::TABLE_AUDIT );
+
+	if ( $ai_agent_os_log === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $ai_agent_os_log ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall context.
+		( new \AiAgentOs\Audit\ActivityRepository() )->clear();
+	}
+
 	$ai_agent_os_settings = get_option( \AiAgentOs\Core\Settings::OPTION, array() );
 
 	if ( ! is_array( $ai_agent_os_settings ) || empty( $ai_agent_os_settings['delete_data_on_uninstall'] ) ) {
@@ -133,6 +140,10 @@ function ai_agent_os_uninstall_site(): void {
 
 	\AiAgentOs\Core\Installer::remove_agent_users();
 	\AiAgentOs\Core\Installer::drop_tables();
+
+	// Which notices each user closed.
+	delete_metadata( 'user', 0, \AiAgentOs\Admin\WhatsNewNotice::DISMISSED_META, '', true );
+	delete_metadata( 'user', 0, \AiAgentOs\Admin\DeliveryTimelineNotice::DISMISSED_META, '', true );
 
 	/*
 	 * Options and transients by prefix rather than from a list: a list is a second

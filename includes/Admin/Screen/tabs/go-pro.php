@@ -8,7 +8,7 @@
  * and a closing call to action.
  *
  * Only features in a released PRO version are listed here. The ones marked `new`
- * came with Pro 2.0, so Pro 2.0 has to be out before or with this version.
+ * came with Pro 2.1, so Pro 2.1 has to be out before or with this version.
  *
  * @package AiAgentOs
  */
@@ -54,59 +54,59 @@ $ai_agent_os_stats = array(
 	),
 );
 
-// The PRO features, in two sections: new in Pro 2.0, then the rest. `new` adds the "New" label.
+// The PRO features, in two sections: new in Pro 2.1, then the rest. `new` adds the "New" label.
 $ai_agent_os_powers = array(
 	array(
-		'eyebrow' => __( 'New in Pro 2.0', 'zorem-ai-agent-connector' ),
-		'title'   => __( 'Let your agents work, and keep the last word', 'zorem-ai-agent-connector' ),
-		'sub'     => __( 'Agents take care of daily work on a timetable. A job asks you before it changes anything.', 'zorem-ai-agent-connector' ),
+		'eyebrow' => __( 'New in Pro 2.1', 'zorem-ai-agent-connector' ),
+		'title'   => __( 'Bring your team, and set up by asking', 'zorem-ai-agent-connector' ),
+		'sub'     => __( 'Your staff can use an agent with their own login, and your AI app can do more of the setup for you.', 'zorem-ai-agent-connector' ),
 		'cards'   => array(
 			array(
-				'icon'   => 'calendar',
+				'icon'   => 'users',
 				'tint'   => '#eff6ff',
 				'accent' => '#2563eb',
-				'title'  => __( 'Jobs on a timetable', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'An agent can work by itself, for example check for late orders every morning. Every change a job wants waits for your yes.', 'zorem-ai-agent-connector' ),
+				'title'  => __( 'Open an agent to your team', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Choose which WordPress roles may use an agent. Each person connects their own AI app from a page on your site, and can do only what their account allows.', 'zorem-ai-agent-connector' ),
 				'new'    => true,
 			),
 			array(
-				'icon'   => 'book-open',
-				'tint'   => '#f5f3ff',
-				'accent' => '#7c3aed',
-				'title'  => __( 'Library of ready-made jobs', 'zorem-ai-agent-connector' ),
-				'desc'   => __( '13 recipes for Zorem plugins, such as pickup reminders, late deliveries and weekly sales by country. Set one up in a few clicks.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
-			),
-			array(
-				'icon'   => 'plug',
-				'tint'   => '#e0f2fe',
-				'accent' => '#0284c7',
-				'title'  => __( 'Connection Center', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'Connect your AI providers, email and Brevo in one place. Your keys are stored encrypted on your site.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
-			),
-			array(
-				'icon'   => 'sparkles',
-				'tint'   => '#fce7f3',
-				'accent' => '#db2777',
-				'title'  => __( 'An AI for each agent', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'Choose Claude, ChatGPT, Gemini, DeepSeek or Grok for each agent, with your own key and a daily spending limit for its jobs.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
-			),
-			array(
-				'icon'   => 'mail',
-				'tint'   => '#fef3c7',
-				'accent' => '#d97706',
-				'title'  => __( 'Email and Brevo campaigns', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'Agents write and send emails from your site email or Gmail, and draft Brevo campaigns. A campaign is sent only after you approve it.', 'zorem-ai-agent-connector' ),
-				'new'    => true,
-			),
-			array(
-				'icon'   => 'check-circle',
+				'icon'   => 'eye',
 				'tint'   => '#ecfdf5',
 				'accent' => '#059669',
-				'title'  => __( 'Approvals with Undo', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'Risky actions wait for your yes. Correct the details before you approve, and undo many changes for 7 days.', 'zorem-ai-agent-connector' ),
+				'title'  => __( 'See who is behind each connection', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Every connected app shows the person who uses it. Disconnect one person without affecting the others.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'refresh-cw',
+				'tint'   => '#f5f3ff',
+				'accent' => '#7c3aed',
+				'title'  => __( 'Knowledgebase with GitHub', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Keep the facts your agents use in a GitHub repository, and sync them with your site.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'image',
+				'tint'   => '#fce7f3',
+				'accent' => '#db2777',
+				'title'  => __( 'Images made by your AI app', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Ask for a picture for a post. The AI app makes it, uploads it and sets it as the featured image.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'trash',
+				'tint'   => '#fee2e2',
+				'accent' => '#dc2626',
+				'title'  => __( 'Clean up your images', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Delete up to 50 images in one request. It always waits for your approval, and images found in use are skipped.', 'zorem-ai-agent-connector' ),
+				'new'    => true,
+			),
+			array(
+				'icon'   => 'settings',
+				'tint'   => '#fef3c7',
+				'accent' => '#d97706',
+				'title'  => __( 'Set up by asking', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Ask your AI app to set up skills, jobs, knowledge and settings. Important changes wait for your approval.', 'zorem-ai-agent-connector' ),
 				'new'    => true,
 			),
 		),
@@ -116,6 +116,48 @@ $ai_agent_os_powers = array(
 		'title'   => __( 'Everything else in PRO', 'zorem-ai-agent-connector' ),
 		'sub'     => __( 'Built for sites where AI does real work every day: more agents, more tools, and a record of everything they did.', 'zorem-ai-agent-connector' ),
 		'cards'   => array(
+			array(
+				'icon'   => 'calendar',
+				'tint'   => '#eff6ff',
+				'accent' => '#2563eb',
+				'title'  => __( 'Jobs on a timetable', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'An agent can work by itself, for example check for late orders every morning. Every change a job wants waits for your yes.', 'zorem-ai-agent-connector' ),
+			),
+			array(
+				'icon'   => 'book-open',
+				'tint'   => '#f5f3ff',
+				'accent' => '#7c3aed',
+				'title'  => __( 'Library of ready-made jobs', 'zorem-ai-agent-connector' ),
+				'desc'   => __( '13 recipes for Zorem plugins, such as pickup reminders, late deliveries and weekly sales by country. Set one up in a few clicks.', 'zorem-ai-agent-connector' ),
+			),
+			array(
+				'icon'   => 'plug',
+				'tint'   => '#e0f2fe',
+				'accent' => '#0284c7',
+				'title'  => __( 'Connection Center', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Connect your AI providers, email and Brevo in one place. Your keys are stored encrypted on your site.', 'zorem-ai-agent-connector' ),
+			),
+			array(
+				'icon'   => 'sparkles',
+				'tint'   => '#fce7f3',
+				'accent' => '#db2777',
+				'title'  => __( 'An AI for each agent', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Choose Claude, ChatGPT, Gemini, DeepSeek or Grok for each agent, with your own key and a daily spending limit for its jobs.', 'zorem-ai-agent-connector' ),
+			),
+			array(
+				'icon'   => 'mail',
+				'tint'   => '#fef3c7',
+				'accent' => '#d97706',
+				'title'  => __( 'Email and Brevo campaigns', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Agents write and send emails from your site email or Gmail, and draft Brevo campaigns. A campaign is sent only after you approve it.', 'zorem-ai-agent-connector' ),
+			),
+			array(
+				'icon'   => 'check-circle',
+				'tint'   => '#ecfdf5',
+				'accent' => '#059669',
+				'title'  => __( 'Approvals with Undo', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Risky actions wait for your yes. Correct the details before you approve, and undo many changes for 7 days.', 'zorem-ai-agent-connector' ),
+			),
 			array(
 				'icon'   => 'shield-check',
 				'tint'   => '#f5f3ff',
@@ -198,7 +240,7 @@ $ai_agent_os_powers = array(
 				'tint'   => '#ecfdf5',
 				'accent' => '#059669',
 				'title'  => __( 'Activity Log', 'zorem-ai-agent-connector' ),
-				'desc'   => __( 'See every call your agents make and every one that was refused, what was asked and what came back, with CSV export.', 'zorem-ai-agent-connector' ),
+				'desc'   => __( 'Up to a year of history instead of 7 days, with what was asked and what came back for every call, and CSV export.', 'zorem-ai-agent-connector' ),
 			),
 			array(
 				'icon'   => 'package',
@@ -227,6 +269,9 @@ $ai_agent_os_powers = array(
 
 // Icons ZUI's set does not have, drawn the same way.
 $ai_agent_os_gp_paths = array(
+	'users'     => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+	'image'     => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+	'trash'     => '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
 	'calendar'  => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
 	'plug'      => '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
 	'chart'     => '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17V5"/>',
@@ -241,10 +286,13 @@ $ai_agent_os_compare = array(
 		'rows'  => array(
 			array( __( 'Connect Claude, ChatGPT, Grok and Codex', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Website Brain', 'zorem-ai-agent-connector' ), true, true ),
+			array( __( 'Knowledgebase: facts your agent uses in its answers', 'zorem-ai-agent-connector' ), true, true ),
+			array( __( 'Sync the Knowledgebase with GitHub', 'zorem-ai-agent-connector' ), false, true, true ),
 			array( __( 'Automatic updates', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'One shared link for all your apps', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Connection Center for AI providers, email and Brevo', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Choose the AI for each agent', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Connection Center for AI providers, email and Brevo', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Choose the AI for each agent', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'A fallback AI when the main one does not answer', 'zorem-ai-agent-connector' ), false, true, true ),
 			array( __( 'Priority email support', 'zorem-ai-agent-connector' ), false, true ),
 		),
 	),
@@ -259,14 +307,17 @@ $ai_agent_os_compare = array(
 			array( __( 'Ready-made skills', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Version history for instructions and skills, with restore', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Agents proposed by AI Assistant', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Open an agent to WordPress roles, each person with their own login', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'A page where people connect and disconnect their AI apps', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Restore an agent you deleted', 'zorem-ai-agent-connector' ), false, true, true ),
 		),
 	),
 	array(
 		'title' => __( 'Jobs', 'zorem-ai-agent-connector' ),
 		'rows'  => array(
-			array( __( 'Jobs on a timetable, with a calendar', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( '13 ready-made recipes for Zorem plugins', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Limits for steps and AI spending', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Jobs on a timetable, with a calendar', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( '13 ready-made recipes for Zorem plugins', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Limits for steps and AI spending', 'zorem-ai-agent-connector' ), false, true ),
 		),
 	),
 	array(
@@ -277,11 +328,14 @@ $ai_agent_os_compare = array(
 			array( __( 'Tools from your other plugins', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Plugin, publishing and SEO tools', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Site-building tools', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Upload images your AI app makes', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Delete up to 50 images in one request', 'zorem-ai-agent-connector' ), false, true, true ),
 			array( __( 'Store sales reports', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Create orders with your own prices and subscriptions', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Write and send emails from your site email or Gmail', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Brevo contacts and campaigns', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Create orders with your own prices and subscriptions', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Write and send emails from your site email or Gmail', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Brevo contacts and campaigns', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Manage your agents by asking', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Set up skills, jobs, knowledge and settings by asking', 'zorem-ai-agent-connector' ), false, true, true ),
 			array( __( 'Auto-grant new tools when a plugin adds them', 'zorem-ai-agent-connector' ), false, true ),
 		),
 	),
@@ -291,12 +345,15 @@ $ai_agent_os_compare = array(
 			array( __( 'Exact None / Read / Write permissions per tool', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Risk ratings, destructive switch and personal-data masking', 'zorem-ai-agent-connector' ), true, true ),
 			array( __( 'Approvals for big changes and destructive actions', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Correct a request before you approve it', 'zorem-ai-agent-connector' ), false, true, true ),
-			array( __( 'Undo many approved changes for 7 days', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'Correct a request before you approve it', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Undo many approved changes for 7 days', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Cancel a planned change after you approved it', 'zorem-ai-agent-connector' ), false, true, true ),
+			array( __( 'See who is behind each connection, and disconnect one person', 'zorem-ai-agent-connector' ), false, true, true ),
 			array( __( 'Change limits for each agent', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Protection from hidden instructions', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Dashboard with health scores', 'zorem-ai-agent-connector' ), false, true ),
-			array( __( 'Activity Log and CSV export', 'zorem-ai-agent-connector' ), false, true ),
+			array( __( 'Activity Log', 'zorem-ai-agent-connector' ), __( '7 days', 'zorem-ai-agent-connector' ), __( 'Up to 1 year', 'zorem-ai-agent-connector' ) ),
+			array( __( 'Full request and reply, and CSV export', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Email and Slack alerts', 'zorem-ai-agent-connector' ), false, true ),
 			array( __( 'Weekly or monthly activity report by email', 'zorem-ai-agent-connector' ), false, true ),
 		),
@@ -312,7 +369,7 @@ $ai_agent_os_outcomes = array(
 		'items'   => array(
 			__( 'Every AI app shares the same agent and the same permissions', 'zorem-ai-agent-connector' ),
 			__( 'The agent works only while you ask it', 'zorem-ai-agent-connector' ),
-			__( 'No record of what the agent did, or what it was refused', 'zorem-ai-agent-connector' ),
+			__( 'A 7-day log of what the agent did, without the request and reply', 'zorem-ai-agent-connector' ),
 			__( 'Every agent starts from scratch, with no ready-made profiles', 'zorem-ai-agent-connector' ),
 			__( 'No plugin, publishing or SEO tools', 'zorem-ai-agent-connector' ),
 			__( 'Delete tools are either on or off', 'zorem-ai-agent-connector' ),
@@ -328,7 +385,7 @@ $ai_agent_os_outcomes = array(
 		'items'   => array(
 			__( 'Each app or team gets its own agent and only the access it needs', 'zorem-ai-agent-connector' ),
 			__( 'Jobs run on a timetable, and ask before each change', 'zorem-ai-agent-connector' ),
-			__( 'Every call and refusal in the Activity Log, ready to export', 'zorem-ai-agent-connector' ),
+			__( 'Up to a year of history with every request and reply, ready to export', 'zorem-ai-agent-connector' ),
 			__( 'Start agents as Store Admin, Support or Fulfillment in one click', 'zorem-ai-agent-connector' ),
 			__( 'Manage plugins, publish, schedule and set SEO by asking', 'zorem-ai-agent-connector' ),
 			__( 'The agent can ask you first, each time', 'zorem-ai-agent-connector' ),

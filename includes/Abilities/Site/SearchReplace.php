@@ -56,7 +56,7 @@ final class SearchReplace {
 	 */
 	public static function definition(): array {
 		return array(
-			'label'               => __( 'Find and replace text across the site', 'zorem-ai-agent-connector' ),
+			'label'               => __( 'Find and replace text in one item', 'zorem-ai-agent-connector' ),
 			'description'         => __( 'Replaces every occurrence of a piece of text in one post\'s, page\'s or item\'s content. The match is exact and case-sensitive. A revision is kept.', 'zorem-ai-agent-connector' ),
 			'category'            => 'ai-agent-os-site',
 			'input_schema'        => Schema::input(
@@ -151,6 +151,15 @@ final class SearchReplace {
 			);
 		}
 
+		// A quote inside a block's settings makes them unreadable, and WordPress then drops them all.
+		if ( BlockMarkup::has_readable_settings( $original ) && ! BlockMarkup::has_readable_settings( $changed ) ) {
+			return new \WP_Error(
+				'ai_agent_os_broken_block_settings',
+				__( 'This replacement would break the settings of a block (they are JSON, and the new text is not valid inside them). Use a longer search that matches only the visible text, or escape quotes as \\u0022.', 'zorem-ai-agent-connector' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		/*
 		 * Every agent write passes the markup filter. Saving the whole content
 		 * through it would also strip embeds, scripts or SVG elsewhere in the
@@ -158,10 +167,10 @@ final class SearchReplace {
 		 */
 		$clean = wp_kses_post( $changed );
 
-		if ( self::markup( $clean ) !== self::markup( $changed ) ) {
+		if ( BlockMarkup::elements( $clean ) !== BlockMarkup::elements( $changed ) ) {
 			return new \WP_Error(
 				'ai_agent_os_markup_would_be_removed',
-				self::markup( wp_kses_post( $original ) ) !== self::markup( $original )
+				BlockMarkup::elements( wp_kses_post( $original ) ) !== BlockMarkup::elements( $original )
 					? __( 'This item contains markup that agents may not save (such as embeds, scripts, forms or SVG), and saving it would remove that markup. Edit this item in WP Admin instead.', 'zorem-ai-agent-connector' )
 					: __( 'The replacement contains markup that agents may not add (such as a script, an embed or an event attribute). Use plain text or allowed HTML.', 'zorem-ai-agent-connector' ),
 				array( 'status' => 400 )
@@ -200,31 +209,5 @@ final class SearchReplace {
 			__( 'This item is password-protected, so agents cannot read or search its content. Edit it in WP Admin instead.', 'zorem-ai-agent-connector' ),
 			array( 'status' => 403 )
 		);
-	}
-
-	/**
-	 * The elements and attribute names in some HTML, in order: what the markup filter can remove.
-	 *
-	 * Quoting, spacing and entities are left out, because the filter only
-	 * normalises those.
-	 *
-	 * @param string $html HTML.
-	 * @return array<int, string>
-	 */
-	public static function markup( string $html ): array {
-		$tags = array();
-
-		preg_match_all( '#<(/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>#', $html, $matches, PREG_SET_ORDER );
-
-		foreach ( $matches as $match ) {
-			preg_match_all( '#([a-zA-Z_:][a-zA-Z0-9_:.-]*)\s*=#', $match[3], $attributes );
-
-			$names = array_map( 'strtolower', $attributes[1] );
-			sort( $names );
-
-			$tags[] = $match[1] . strtolower( $match[2] ) . ( array() !== $names ? ' ' . implode( ' ', $names ) : '' );
-		}
-
-		return $tags;
 	}
 }

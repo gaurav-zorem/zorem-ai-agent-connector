@@ -132,8 +132,8 @@ if ( \AiAgentOs\Mcp\AuthorizationHeaderCheck::STATUS_STRIPPED === $ai_agent_os_a
 $ai_agent_os_auth_value = '' === $ai_agent_os_auth['status'] ? __( 'Not checked', 'zorem-ai-agent-connector' ) : \AiAgentOs\Mcp\AuthorizationHeaderCheck::summary( $ai_agent_os_auth );
 
 /*
- * The last refused request: this plugin keeps no log, so this is the only
- * trace a failed connection leaves. The reason slug is shown beside its label.
+ * The last refused request. Kept apart from the Activity Log, so a failed
+ * connection leaves a trace here also while the log is off. The reason slug is shown beside its label.
  */
 $ai_agent_os_refusal        = is_array( $ai_agent_os_diag['last_refusal'] ?? null ) ? $ai_agent_os_diag['last_refusal'] : array();
 $ai_agent_os_refusal_reason = (string) ( $ai_agent_os_refusal['reason'] ?? '' );
@@ -181,7 +181,7 @@ $ai_agent_os_groups = array(
 				'label' => __( 'Last refused connection', 'zorem-ai-agent-connector' ),
 				'value' => $ai_agent_os_refusal_value,
 				'code'  => $ai_agent_os_refusal_reason,
-				'note'  => '' === $ai_agent_os_refusal_reason ? array() : array( __( 'Only the most recent refusal is kept. This plugin keeps no log of the agent’s calls.', 'zorem-ai-agent-connector' ) ),
+				'note'  => '' === $ai_agent_os_refusal_reason ? array() : array( __( 'Only the most recent refusal is kept here. The Activity Log tab shows the last 7 days.', 'zorem-ai-agent-connector' ) ),
 				'state' => $ai_agent_os_refusal_recent ? 'warning' : '',
 			),
 		),

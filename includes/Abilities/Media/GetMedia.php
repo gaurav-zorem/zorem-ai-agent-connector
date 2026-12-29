@@ -12,6 +12,7 @@ namespace AiAgentOs\Abilities\Media;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Limits;
+use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\Schema;
 use AiAgentOs\Governance\RiskClassifier;
 
@@ -110,7 +111,7 @@ final class GetMedia {
 
 		return array(
 			'id'          => (int) $attachment->ID,
-			'title'       => (string) get_the_title( $attachment ),
+			'title'       => PostProjection::title( $attachment ),
 			'url'         => false === $url ? '' : (string) $url,
 			'mime_type'   => (string) $attachment->post_mime_type,
 			'alt'         => (string) get_post_meta( $attachment->ID, '_wp_attachment_image_alt', true ),

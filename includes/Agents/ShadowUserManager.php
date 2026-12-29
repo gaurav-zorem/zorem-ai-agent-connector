@@ -229,7 +229,18 @@ final class ShadowUserManager {
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 
-		return (bool) wp_delete_user( $user_id, self::heir() );
+		if ( ! wp_delete_user( $user_id, self::heir() ) ) {
+			return false;
+		}
+
+		// On a network that only takes the account off this site. An agent's account belongs to one site, so there it goes too.
+		if ( ! is_multisite() || array() !== get_blogs_of_user( $user_id, true ) ) {
+			return true;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
+
+		return wpmu_delete_user( $user_id );
 	}
 
 	/**
@@ -427,7 +438,14 @@ final class ShadowUserManager {
 		 * list one row shorter.
 		 */
 		$counts = count_users();
-		$agents = count( self::agent_user_ids() );
+		$ids    = self::agent_user_ids();
+
+		// On a network the id list covers every site, and count_users() only this one.
+		if ( is_multisite() ) {
+			$ids = array_filter( $ids, static fn ( int $id ): bool => is_user_member_of_blog( $id ) );
+		}
+
+		$agents = count( $ids );
 
 		if ( $agents > 0 && isset( $views['all'] ) ) {
 			$people       = max( 0, (int) $counts['total_users'] - $agents );

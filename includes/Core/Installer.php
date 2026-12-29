@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 final class Installer {
 
 	/** Schema version. Bump with every schema change. */
-	public const DB_VERSION = '0.12.0';
+	public const DB_VERSION = '0.13.0';
 
 	/** Option holding the installed schema version. */
 	public const DB_VERSION_OPTION = 'ai_agent_os_db_version';
@@ -45,9 +45,10 @@ final class Installer {
 	public const TABLE_PERMISSIONS = 'aaos_agent_permissions';
 
 	/**
-	 * Retired in 1.0.1 (schema 0.12.0): the activity log. This plugin keeps no
-	 * record of the agent's calls, so the table is no longer created. Kept as a
-	 * name only, so a site that already has it is cleaned up on uninstall.
+	 * The Activity Log: one row per call or refusal, kept for seven days.
+	 *
+	 * Shared with Agents OS PRO, name and columns alike, so the entries carry
+	 * over on an upgrade. Gone in schema 0.12.0, back in 0.13.0.
 	 */
 	public const TABLE_AUDIT = 'aaos_audit';
 
@@ -70,7 +71,7 @@ final class Installer {
 
 	/**
 	 * Retired in 1.0.1 (schema 0.12.0): the daily roll-up of the activity log.
-	 * With no log there is nothing to roll up. Kept as a name only, so a site
+	 * Nothing here reads a roll-up; Agents OS PRO still does. Kept as a name only, so a site
 	 * that already has it is cleaned up on uninstall.
 	 */
 	public const TABLE_USAGE = 'aaos_mcp_usage_daily';
@@ -114,7 +115,7 @@ final class Installer {
 	 * @return array<int, string>
 	 */
 	public static function all_tables(): array {
-		return array( self::TABLE_AGENTS, self::TABLE_PERMISSIONS, self::TABLE_OAUTH_TOKENS );
+		return array( self::TABLE_AGENTS, self::TABLE_PERMISSIONS, self::TABLE_OAUTH_TOKENS, self::TABLE_AUDIT );
 	}
 
 	/**
@@ -129,6 +130,7 @@ final class Installer {
 		$agents          = self::table( self::TABLE_AGENTS );
 		$permissions     = self::table( self::TABLE_PERMISSIONS );
 		$oauth_tokens    = self::table( self::TABLE_OAUTH_TOKENS );
+		$audit           = self::table( self::TABLE_AUDIT );
 
 		return array(
 			"CREATE TABLE {$agents} (
@@ -191,6 +193,69 @@ final class Installer {
 				KEY grant_id (grant_id),
 				KEY expires_at (expires_at)
 			) {$charset_collate};",
+
+			// Exactly as Agents OS PRO declares it. The columns this plugin leaves empty are PRO's.
+			"CREATE TABLE {$audit} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				created_at datetime NOT NULL,
+				agent_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				agent_ref varchar(100) NOT NULL DEFAULT '',
+				actor_type varchar(10) NOT NULL DEFAULT 'agent',
+				source_plugin varchar(64) NOT NULL DEFAULT '',
+				channel varchar(32) NOT NULL DEFAULT '',
+				action varchar(191) NOT NULL DEFAULT '',
+				object_type varchar(40) NOT NULL DEFAULT '',
+				object_id varchar(191) NOT NULL DEFAULT '',
+				outcome varchar(10) NOT NULL,
+				reason varchar(64) NOT NULL DEFAULT '',
+				input_summary text DEFAULT NULL,
+				request_id varchar(64) NOT NULL DEFAULT '',
+				correlation_id varchar(64) NOT NULL DEFAULT '',
+				duration_ms int(10) unsigned NOT NULL DEFAULT 0,
+				context longtext DEFAULT NULL,
+				kind varchar(16) NOT NULL DEFAULT '',
+				asked text DEFAULT NULL,
+				client varchar(100) NOT NULL DEFAULT '',
+				person_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				connection varchar(100) NOT NULL DEFAULT '',
+				PRIMARY KEY  (id),
+				KEY agent_created (agent_id,created_at),
+				KEY person_created (person_id,created_at),
+				KEY kind_created (kind,created_at),
+				KEY outcome_created (outcome,created_at),
+				KEY action_created (action,created_at),
+				KEY request_id (request_id),
+				KEY correlation_id (correlation_id),
+				KEY created_at (created_at)
+			) {$charset_collate};",
+		);
+	}
+
+	/**
+	 * The statements this install has to run.
+	 *
+	 * An Activity Log table that already has every column is left as it is:
+	 * Agents OS PRO made it and may since have changed a column or an index,
+	 * and dbDelta() would put back what this plugin declares.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function pending_schema(): array {
+		global $wpdb;
+
+		$audit      = self::table( self::TABLE_AUDIT );
+		$suppressed = $wpdb->suppress_errors( true );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Column probe on this plugin's own table during install.
+		$complete = false !== $wpdb->query( $wpdb->prepare( 'SELECT created_at, agent_id, agent_ref, actor_type, source_plugin, channel, action, object_type, object_id, outcome, reason, input_summary, request_id, correlation_id, duration_ms, context, kind, asked, client, person_id, connection FROM %i LIMIT 0', $audit ) );
+
+		$wpdb->suppress_errors( $suppressed );
+
+		return array_values(
+			array_filter(
+				self::schema(),
+				static fn ( string $statement ): bool => ! $complete || 0 !== strpos( $statement, "CREATE TABLE {$audit} " )
+			)
 		);
 	}
 
@@ -203,7 +268,7 @@ final class Installer {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
 		$suppressed = $wpdb->suppress_errors( true );
-		dbDelta( self::schema() );
+		dbDelta( self::pending_schema() );
 		$wpdb->suppress_errors( $suppressed );
 
 		$missing = self::missing_tables();
@@ -226,7 +291,7 @@ final class Installer {
 		self::retire_wc_keys();
 		self::retire_skills();
 		self::retire_client_registration();
-		self::retire_activity_log();
+		self::retire_usage_table();
 
 		// Retired in 1.0.1 (schema 0.11.0): tool risk levels set by hand. Every tool is rated automatically.
 		delete_option( 'ai_agent_os_risk_overrides' );
@@ -255,44 +320,25 @@ final class Installer {
 	}
 
 	/**
-	 * Remove the activity log's tables, but only while they are empty.
+	 * Remove the activity log's daily roll-up table, but only while it is empty.
 	 *
-	 * This plugin keeps no record of the agent's calls. Earlier releases created
-	 * these two tables on activation and never wrote a row to either, so a site
-	 * upgrading from one is carrying empty tables for something that is not
-	 * here. Those are dropped rather than left behind: a table that exists is a
-	 * promise that something fills it.
-	 *
-	 * A table with rows is not ours to drop. AI Agent OS PRO shares these tables
-	 * and writes its Activity Log into them, and while PRO runs it records an
-	 * older schema version. When PRO is switched off and this plugin takes over
-	 * again, it sees that older version and runs this method, which used to
-	 * delete the site's whole activity history. Now the history stays, ready for
-	 * PRO when it comes back; uninstalling with "Delete all data" still removes
-	 * it.
+	 * Earlier releases created it and never wrote a row to it. One with rows
+	 * belongs to Agents OS PRO, which shares it: it stays, ready for PRO when
+	 * it comes back, and uninstalling with "Delete all data" still removes it.
 	 *
 	 * Safe to run more than once.
 	 */
-	public static function retire_activity_log(): void {
+	public static function retire_usage_table(): void {
 		global $wpdb;
 
-		$dropped_audit = false;
+		$table = self::table( self::TABLE_USAGE );
 
-		foreach ( array( self::TABLE_AUDIT, self::TABLE_USAGE ) as $basename ) {
-			if ( self::table_has_rows( self::table( $basename ) ) ) {
-				continue;
-			}
-
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- This plugin's own retired table, and empty.
-			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table( $basename ) ) );
-
-			$dropped_audit = $dropped_audit || self::TABLE_AUDIT === $basename;
+		if ( self::table_has_rows( $table ) ) {
+			return;
 		}
 
-		// The counter of rows the log could not write; it goes with the log's table.
-		if ( $dropped_audit ) {
-			delete_option( 'ai_agent_os_audit_failures' );
-		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- This plugin's own retired table, and empty.
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 	}
 
 	/**
@@ -334,11 +380,21 @@ final class Installer {
 	 *
 	 * The clients that registered themselves (`zcl_…`) can no longer be
 	 * recognised, so their tokens are deleted rather than left to fail one by
-	 * one; then the table and the hourly registration counters go. Safe to
-	 * run more than once.
+	 * one; then the table and the hourly registration counters go.
+	 *
+	 * Only while that old table is still there. Grok registers again, with the
+	 * same `zcl_` ids, and this runs on every activation: without the check,
+	 * switching the plugin off and on signed every Grok connection out.
 	 */
 	public static function retire_client_registration(): void {
 		global $wpdb;
+
+		$table = self::table( self::TABLE_OAUTH_CLIENTS );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Whether this plugin's own retired table is still there.
+		if ( $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+			return;
+		}
 
 		$suppressed = $wpdb->suppress_errors( true );
 
@@ -346,7 +402,7 @@ final class Installer {
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE client_id LIKE %s', self::table( self::TABLE_OAUTH_TOKENS ), $wpdb->esc_like( 'zcl_' ) . '%' ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- This plugin's own retired table.
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table( self::TABLE_OAUTH_CLIENTS ) ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- No API deletes options by prefix.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'ai_agent_os_dcr_' ) . '%' ) );
@@ -421,6 +477,27 @@ final class Installer {
 
 		// Once: existing agent accounts move to an address that can never receive mail.
 		\AiAgentOs\Agents\ShadowUserManager::retire_routable_emails();
+	}
+
+	/**
+	 * Bring the tables up to date without waiting for an admin page.
+	 *
+	 * After an automatic update an app can call before anyone opens WordPress
+	 * admin, and with no table its calls would not be in the Activity Log.
+	 */
+	public static function maybe_upgrade_schema(): void {
+		if ( self::DB_VERSION !== get_option( self::DB_VERSION_OPTION ) ) {
+			self::install();
+		}
+	}
+
+	/**
+	 * On a cron run, bring the tables up to date before its jobs start.
+	 */
+	public static function maybe_upgrade_on_cron(): void {
+		if ( wp_doing_cron() ) {
+			self::maybe_upgrade_schema();
+		}
 	}
 
 	/**
@@ -553,7 +630,7 @@ final class Installer {
 	public static function drop_tables(): void {
 		global $wpdb;
 
-		foreach ( array_map( array( self::class, 'table' ), array_merge( self::all_tables(), array( self::TABLE_AUDIT, self::TABLE_USAGE, self::TABLE_WC_KEYS, self::TABLE_SKILLS, self::TABLE_OAUTH_CLIENTS ) ) ) as $table ) {
+		foreach ( array_map( array( self::class, 'table' ), array_merge( self::all_tables(), array( self::TABLE_USAGE, self::TABLE_WC_KEYS, self::TABLE_SKILLS, self::TABLE_OAUTH_CLIENTS ) ) ) as $table ) {
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.WP.PreparedSQL -- Table name is $wpdb->prefix plus a class constant; identifiers cannot be bound.
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 		}

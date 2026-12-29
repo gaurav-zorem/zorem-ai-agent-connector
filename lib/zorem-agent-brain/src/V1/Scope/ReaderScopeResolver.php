@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace ZoremAgentBrain\V1\Scope;
 
+use ZoremAgentBrain\V1\Knowledgebase\ReaderAccess;
 use ZoremAgentBrain\V1\Store\KnowledgeEntry;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,14 +23,18 @@ defined( 'ABSPATH' ) || exit;
  *   1. Inactive readers read nothing.
  *   2. Drafts are invisible to every reader, through every path.
  *   3. Stale entries (a deactivated plugin's) are not served.
- *   4. An explicit **entry** rule.
+ *   4. The **Knowledgebase** is closed to every reader but the agents
+ *      (Knowledgebase\ReaderAccess). Asked before the
+ *      rules below, so none of them can open it to a shopping assistant.
+ *      Then an explicit **entry** rule.
  *   5. An explicit **section** rule, then an explicit **plugin** rule.
  *   6. Derived: the entry's plugin is among the reader's plugin grants, and
  *      the section's tier permits the reader. Or the entry is one of the
  *      **store's own pages** — a page the merchant ticked as knowledge
  *      (source `wp_content`, no plugin) in a public section — which every
  *      reader may read: ticking a page is the merchant saying "agents may
- *      quote this".
+ *      quote this". Or it is a Knowledgebase entry, and rule 4 let the
+ *      reader through.
  *
  * query_constraints() mirrors decide() exactly, for the SQL filter: any
  * divergence would show as rows a search counts but cannot open. Both ask one
@@ -44,6 +49,7 @@ final class ReaderScopeResolver {
 	public const ALLOWED_DERIVED_PUBLIC  = 'derived_public';
 	public const ALLOWED_INTERNAL_READER = 'derived_internal';
 	public const ALLOWED_STORE_PAGE      = 'store_page';
+	public const ALLOWED_KNOWLEDGEBASE   = 'knowledgebase';
 
 	/**
 	 * Sources whose public entries every reader may read: pages the merchant chose as knowledge.
@@ -57,6 +63,7 @@ final class ReaderScopeResolver {
 	public const DENIED_NO_GRANT        = 'knowledge_no_plugin_grant';
 	public const DENIED_INTERNAL_TIER   = 'knowledge_internal_section';
 	public const DENIED_READER_INACTIVE = 'knowledge_reader_inactive';
+	public const DENIED_KNOWLEDGEBASE   = 'knowledge_knowledgebase_closed';
 
 	/**
 	 * Explicit rules.
@@ -88,6 +95,7 @@ final class ReaderScopeResolver {
 			self::DENIED_NO_GRANT        => __( 'No grant on that plugin', 'zorem-ai-agent-connector' ),
 			self::DENIED_INTERNAL_TIER   => __( 'Internal section, reader does not act for an administrator', 'zorem-ai-agent-connector' ),
 			self::DENIED_READER_INACTIVE => __( 'Reader not active', 'zorem-ai-agent-connector' ),
+			self::DENIED_KNOWLEDGEBASE   => __( 'Not allowed to read the Knowledgebase', 'zorem-ai-agent-connector' ),
 		);
 	}
 
@@ -116,9 +124,16 @@ final class ReaderScopeResolver {
 			return self::denied( self::DENIED_SUPERSEDED );
 		}
 
+		// 4. The Knowledgebase's own gate, before any rule.
+		$knowledgebase = KnowledgeEntry::SOURCE_KNOWLEDGEBASE === $entry->get_source_type();
+
+		if ( $knowledgebase && ! ReaderAccess::allows( $reader ) ) {
+			return self::denied( self::DENIED_KNOWLEDGEBASE );
+		}
+
 		$rules = $this->rules_by_type( $reader );
 
-		// 4. Entry rule.
+		// Entry rule.
 		$entry_rule = $rules[ ScopeRepository::SCOPE_ENTRY ][ $entry->get_entry_key() ] ?? null;
 
 		if ( null !== $entry_rule ) {
@@ -139,7 +154,12 @@ final class ReaderScopeResolver {
 			return $plugin_rule ? self::allowed( self::ALLOWED_SCOPE_GRANT ) : self::denied( self::DENIED_SCOPE_DENY );
 		}
 
-		// 6. Derived. The store's own pages first: ticked by the merchant as knowledge, in a public section.
+		// 6. Derived. A Knowledgebase entry got this far because its gate let the reader through.
+		if ( $knowledgebase ) {
+			return self::allowed( self::ALLOWED_KNOWLEDGEBASE );
+		}
+
+		// The store's own pages: ticked by the merchant as knowledge, in a public section.
 		if ( '' === $plugin && $reader->reads_site_pages() && in_array( $entry->get_source_type(), self::STORE_PAGE_SOURCES, true ) && SectionTiers::is_public( $entry->get_section() ) ) {
 			return self::allowed( self::ALLOWED_STORE_PAGE );
 		}
@@ -181,8 +201,14 @@ final class ReaderScopeResolver {
 			}
 		}
 
+		$knowledgebase = array( KnowledgeEntry::SOURCE_KNOWLEDGEBASE );
+		$open          = ReaderAccess::allows( $reader );
+
 		return array(
 			'deny_all'         => false,
+			// The Knowledgebase: closed, or open with no other rule needed, as in decide().
+			'closed_sources'   => $open ? array() : $knowledgebase,
+			'open_sources'     => $open ? $knowledgebase : array(),
 			'reads_internal'   => $reader->reads_internal(),
 			'derived_plugins'  => $reader->plugin_grants(),
 			// Null for an administrator's reader: every section, as in decide().

@@ -1,5 +1,12 @@
 <?php
-
+/**
+ * Zorem usage tracking: one library, the same copy in every Zorem plugin.
+ *
+ * Change it only in the zorem-tracking repository, then copy the whole folder
+ * into each plugin. Nothing here may depend on the plugin it ships in.
+ *
+ * @package Zorem_Tracking
+ */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -15,7 +22,7 @@ if ( !class_exists( 'WC_Trackers' ) ) {
 		 *
 		 * @var string
 		 */
-		const VERSION = '1.1.0';
+		const VERSION = '1.2.0';
 
 		/**
 		 * URL to the AST Tracker API endpoint.
@@ -51,111 +58,169 @@ if ( !class_exists( 'WC_Trackers' ) ) {
 		}
 		
 		/**
-		 * Instance of this class.
+		 * One object per plugin, by plugin slug.
 		 *
-		 * @var object Class Instance
+		 * @var WC_Trackers[]
 		 */
-		private static $instance;
-		
+		private static $instances = array();
+
 		/**
-		 * Get the class instance
+		 * Get the object of one plugin.
 		 *
 		 * @return WC_Trackers
-		*/
+		 */
 		public static function get_instance( $plugin_name, $plugin_slug, $user_id, $setting_page_type, $setting_page_location, $parent_menu_type, $menu_slug, $plugin_id ) {
-		
-			if ( null === self::$instance ) {
-				self::$instance = new self( $plugin_name, $plugin_slug, $user_id, $setting_page_type, $setting_page_location, $parent_menu_type, $menu_slug, $plugin_id );
+
+			if ( ! isset( self::$instances[ $plugin_slug ] ) ) {
+				self::$instances[ $plugin_slug ] = new self( $plugin_name, $plugin_slug, $user_id, $setting_page_type, $setting_page_location, $parent_menu_type, $menu_slug, $plugin_id );
 			}
-		
-			return self::$instance;
+
+			return self::$instances[ $plugin_slug ];
 		}
 		/*
 		* init from parent mail class
 		*/
 		public function init() {
 			
-			//add_action( 'before_plugin_settings', array( $this, 'usage_data_signup_box' ) );
 			add_action( 'wp_ajax_' . $this->plugin_slug_with_hyphens . '_activate_usage_data', array( $this, 'ast_activate_usage_data_fun') );
 			add_action( 'wp_ajax_' . $this->plugin_slug_with_hyphens . '_skip_usage_data', array( $this, 'ast_skip_usage_data_fun') );	
 			add_action( 'zorem_usage_data_' . $this->plugin_slug_with_hyphens, array( $this, 'send_tracking_data' ) );	
-			add_action( 'admin_notices' , array( $this, 'load_admin_page' ) );
+
+			// In the footer, not as a notice: some plugins remove every notice from their screens.
+			// A plugin with a class of its own shows its own box.
+			if ( self::class === static::class ) {
+				add_action( 'admin_footer', array( $this, 'load_admin_page' ) );
+			}
 			
 			add_action( 'admin_init', array( $this, 'set_unset_usage_data_cron') );
+
+			// Wherever the choice is changed: the box, a plugin's own settings or the Zorem Data Sharing screen.
+			add_action( 'update_option_' . $this->plugin_slug_with_hyphens . '_optin_email_notification', array( $this, 'email_choice_changed' ), 10, 2 );
 		
 		}
-		public function enqueue_plugin_styles() {
-			// Enqueue your CSS file
-			wp_enqueue_style('plugin-css', plugin_dir_url(__FILE__) . 'assets/css/style.css', array(), self::VERSION);
-			wp_enqueue_script('plugin-js', plugin_dir_url(__FILE__) . 'assets/js/main.js', array( 'jquery' ), self::VERSION, true);
-			 
-			wp_localize_script('plugin-js', 'zorem_tracking_data', [
-				'plugin_slug_with_hyphens' => $this->plugin_slug_with_hyphens,
-			]);
-			
+		/**
+		 * Whether this user may answer for the store.
+		 *
+		 * @return bool
+		 */
+		private function can_answer() {
+			return current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' );
 		}
-		public function load_admin_page() {
-		
+
+		/**
+		 * Whether the box shows: this plugin's screen, not answered yet.
+		 *
+		 * @return bool
+		 */
+		private function is_box_due() {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.NonceVerification.Recommended -- Read-only admin-page check; no state change.
 			$zt_page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-			if ( $zt_page === $this->menu_slug ) {
-				if (!get_option($this->plugin_slug_with_hyphens . '_usage_data_selector')) {
-					
-					$this->usage_data_signup_box();
-				}
-				
+
+			return $zt_page === $this->menu_slug && ! get_option( $this->plugin_slug_with_hyphens . '_usage_data_selector' ) && $this->can_answer();
+		}
+
+		/**
+		 * Load the box's files, only where it shows.
+		 */
+		public function enqueue_plugin_styles() {
+			if ( ! $this->is_box_due() ) {
+				return;
+			}
+			wp_enqueue_style( 'plugin-css', plugin_dir_url( __FILE__ ) . 'assets/css/style.css', array(), self::VERSION );
+			wp_enqueue_script( 'plugin-js', plugin_dir_url( __FILE__ ) . 'assets/js/main.js', array( 'jquery' ), self::VERSION, true );
+		}
+
+		/**
+		 * Show the box.
+		 */
+		public function load_admin_page() {
+			if ( $this->is_box_due() ) {
+				$this->usage_data_signup_box();
 			}
 		}
+
 		public function usage_data_signup_box() {
 			
 			include 'views/usage_data_signup_box.php';
 		}
 	
+		/**
+		 * AJAX: Allow & Continue.
+		 */
 		public function ast_activate_usage_data_fun() {
 			check_ajax_referer( $this->plugin_slug_with_hyphens . '_usage_data_form', $this->plugin_slug_with_hyphens . '_usage_data_form_nonce' );
+			$this->refuse_others();
 
-			// Read before saving so we can detect a first-time opt-in.
-			$was_already_opted_in = (bool) get_option( $this->plugin_slug_with_hyphens . '_optin_confirmation_sent', false );
+			$usage = $this->plugin_slug_with_hyphens . '_enable_usage_data';
+			$email = $this->plugin_slug_with_hyphens . '_optin_email_notification';
 
-			if ( isset( $_POST[ $this->plugin_slug_with_hyphens . '_optin_email_notification' ] ) && 0 === (int) sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug_with_hyphens . '_optin_email_notification' ] ) ) && isset( $_POST[ 	$this->plugin_slug_with_hyphens . '_enable_usage_data' ] ) && 0 === (int) sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug_with_hyphens . '_enable_usage_data' ] ) ) ) {
-				update_option( $this->plugin_slug_with_hyphens . '_usage_data_selector', true );
-				die();
-			}
-
-			if ( isset( $_POST[ $this->plugin_slug_with_hyphens . '_optin_email_notification' ] ) ) {
-				update_option( $this->plugin_slug_with_hyphens . '_optin_email_notification', sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug_with_hyphens . '_optin_email_notification' ] ) ) );
-			}
-
-			if ( isset( $_POST[ $this->plugin_slug_with_hyphens . '_enable_usage_data' ] ) ) {
-				update_option( $this->plugin_slug_with_hyphens . '_enable_usage_data', sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug_with_hyphens . '_enable_usage_data' ] ) ) );
-			}
-
-			$this->set_unset_usage_data_cron();
-
-			update_option( $this->plugin_slug_with_hyphens . '_usage_data_selector', true );
-
-			// Send one-time opt-in confirmation email.
-			$new_optin = isset( $_POST[ $this->plugin_slug_with_hyphens . '_optin_email_notification' ] )
-				? (int) sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug_with_hyphens . '_optin_email_notification' ] ) )
-				: 0;
-
-
-			if ( 1 === $new_optin && ! $was_already_opted_in ) {
-				$this->send_optin_confirmation_email();
-				update_option( $this->plugin_slug_with_hyphens . '_optin_confirmation_sent', true );
-			}
+			$this->save_choices(
+				isset( $_POST[ $usage ] ) ? (int) sanitize_text_field( wp_unslash( $_POST[ $usage ] ) ) : 0,
+				isset( $_POST[ $email ] ) ? (int) sanitize_text_field( wp_unslash( $_POST[ $email ] ) ) : 0
+			);
+			wp_die();
 		}
-	
+
+		/**
+		 * AJAX: Skip.
+		 */
 		public function ast_skip_usage_data_fun() {
 			check_ajax_referer( $this->plugin_slug_with_hyphens . '_usage_skip_form', $this->plugin_slug_with_hyphens . '_usage_skip_form_nonce' );
-		
-			update_option( $this->plugin_slug_with_hyphens . '_usage_data_selector', true );
-			update_option( $this->plugin_slug_with_hyphens . '_optin_email_notification', 0 );
-			update_option( $this->plugin_slug_with_hyphens . '_enable_usage_data', 0 );
-		
-			$this->set_unset_usage_data_cron();
+			$this->refuse_others();
+
+			$this->save_choices( 0, 0 );
+			wp_die();
 		}
-	
+
+		/**
+		 * Stop anyone who may not answer for the store.
+		 */
+		private function refuse_others() {
+			if ( ! $this->can_answer() ) {
+				wp_die( -1, 403 );
+			}
+		}
+
+		/**
+		 * Save both choices.
+		 *
+		 * @param int $usage 1 to share usage data, 0 not to.
+		 * @param int $email 1 to get emails, 0 not to.
+		 */
+		public function save_choices( $usage, $email ) {
+			$prefix = $this->plugin_slug_with_hyphens;
+			$usage  = 1 === (int) $usage ? 1 : 0;
+			$email  = 1 === (int) $email ? 1 : 0;
+
+			update_option( $prefix . '_enable_usage_data', $usage );
+			update_option( $prefix . '_optin_email_notification', $email );
+			update_option( $prefix . '_usage_data_selector', true );
+
+			$this->set_unset_usage_data_cron();
+
+			// One-time opt-in confirmation email.
+			if ( 1 === $email && ! get_option( $prefix . '_optin_confirmation_sent', false ) ) {
+				$this->send_optin_confirmation_email();
+				update_option( $prefix . '_optin_confirmation_sent', true );
+			}
+		}
+
+		/**
+		 * Emails were switched off: tell Zorem once, now. With both choices off no
+		 * weekly report follows, so the emails would otherwise go on.
+		 *
+		 * @param mixed $old_value Choice before.
+		 * @param mixed $value     Choice now.
+		 */
+		public function email_choice_changed( $old_value, $value ) {
+			if ( 1 === (int) $old_value && 1 !== (int) $value ) {
+				// At the end of the request, once the other choice is saved too.
+				add_action( 'shutdown', array( $this, 'post_report' ) );
+				// Ask for the confirmation email again if they opt in later: it is also what turns emails back on.
+				delete_option( $this->plugin_slug_with_hyphens . '_optin_confirmation_sent' );
+			}
+		}
+
 		public function set_unset_usage_data_cron() {
 			$ast_enable_usage_data = get_option( $this->plugin_slug_with_hyphens . '_enable_usage_data', 0 );
 			$ast_optin_email_notification = get_option( $this->plugin_slug_with_hyphens . '_optin_email_notification', 0 );
@@ -183,11 +248,13 @@ if ( !class_exists( 'WC_Trackers' ) ) {
 			// Update time first before sending to ensure it is set.
 			update_option( $this->plugin_slug_with_hyphens . '_usage_tracker_last_send', time() );
 		
-			$params = $this->get_tracking_data();
-			// $content = print_r($params, true);
-			// $logger = wc_get_logger();
-			// $context = array( 'source' => 'usage_tracker_last_send' );
-			// $logger->info( "usage_tracker_last_send \n" . $content . "\n", $context );
+			$this->post_report();
+		}
+
+		/**
+		 * Send one report. Holds only what the current choices allow.
+		 */
+		public function post_report() {
 			wp_safe_remote_post(
 				self::$api_url,
 				array(
@@ -197,12 +264,12 @@ if ( !class_exists( 'WC_Trackers' ) ) {
 					'httpversion' => '1.0',
 					'blocking'    => false,
 					'headers'     => array( 'user-agent' => 'zoremTracker/' . md5( esc_url_raw( home_url( '/' ) ) ) . ';' ),
-					'body'        => wp_json_encode( $params ),
+					'body'        => wp_json_encode( $this->get_tracking_data() ),
 					'cookies'     => array(),
 				)
 			);
 		}
-	
+
 		/**
 		 * Get all the tracking data.
 		 *
@@ -250,12 +317,6 @@ if ( !class_exists( 'WC_Trackers' ) ) {
 				$data['order'] = $this->get_order_revenue();
 				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Vendored zorem-tracking library hook; the shared library owns this un-prefixed name.
 				$data['settings'] = apply_filters( 'get_settings_data', $this->option_prefix);
-				// $data['net_revenue_twelve'] = $order_revenue_data['net_revenue_twelve'];
-				// $data['orders_count_twelve'] = $order_revenue_data['orders_count_twelve'];
-				// $data['avg_order_value_twelve'] = $order_revenue_data['avg_order_value_twelve'];
-				// $data['avg_order_value_three'] = $order_revenue_data['avg_order_value_three'];
-				// $data['orders_count_three'] = $order_revenue_data['orders_count_three'];
-				// $data['net_revenue_three'] = $order_revenue_data['net_revenue_three'];
 				
 			}
 			$data = apply_filters( 'zorem_tracking_data', $data);
@@ -483,3 +544,6 @@ if ( !class_exists( 'WC_Trackers' ) ) {
 		}
 	}
 }
+
+// Outside the class check: works also when an older copy of WC_Trackers loaded first.
+require_once __DIR__ . '/class-zorem-tracking-preferences.php';

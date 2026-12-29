@@ -511,7 +511,8 @@ final class PluginAttributionResolver {
 		}
 
 		foreach ( wp_get_abilities() as $ability ) {
-			if ( ! $ability instanceof \WP_Ability ) {
+			// A resource carries one stored text: its name and label are that text's, not something the plugin can do.
+			if ( ! $ability instanceof \WP_Ability || self::is_resource( $ability ) ) {
 				continue;
 			}
 
@@ -521,6 +522,20 @@ final class PluginAttributionResolver {
 
 			$this->record( $slug, 'abilities', $name, $file, $evidence );
 		}
+	}
+
+	/**
+	 * Whether an ability only carries a resource: a Website Brain entry or a skill, for an MCP server.
+	 *
+	 * Its label is the private text's own title. Each agent may read only some
+	 * of them, so none may be copied into an entry other agents read.
+	 *
+	 * @param \WP_Ability $ability The ability.
+	 */
+	public static function is_resource( \WP_Ability $ability ): bool {
+		$mcp = $ability->get_meta_item( 'mcp', array() );
+
+		return is_array( $mcp ) && 'resource' === ( $mcp['type'] ?? '' );
 	}
 
 	/**
@@ -614,7 +629,11 @@ final class PluginAttributionResolver {
 				}
 
 				$prop = $reflection->getProperty( $property );
-				$prop->setAccessible( true );
+
+				// Needed only before PHP 8.1; deprecated from 8.5.
+				if ( PHP_VERSION_ID < 80100 ) {
+					$prop->setAccessible( true );
+				}
 
 				$callback  = $prop->getValue( $ability );
 				$seen_file = $seen_file ?? $this->callback_file( $callback );

@@ -13,11 +13,13 @@ defined( 'ABSPATH' ) || exit;
 
 use ZoremAgentBridge\V1\Security\Fence;
 use ZoremAgentBridge\V1\Security\TextRedactor;
+use ZoremAgentBrain\V1\Abilities\GetEntry;
 use ZoremAgentBrain\V1\Brain;
 use ZoremAgentBrain\V1\Store\KnowledgeEntry;
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Auth\AgentContext;
 use AiAgentOs\Brain\AgentReaders;
+use AiAgentOs\Governance\PermissionRepository;
 
 /**
  * Lets the agent's MCP client read Brain entries as resources (the same as in
@@ -45,6 +47,13 @@ final class BrainResources {
 	private AgentReaders $readers;
 
 	/**
+	 * Agents' tool permissions.
+	 *
+	 * @var PermissionRepository
+	 */
+	private PermissionRepository $permissions;
+
+	/**
 	 * Entry keys already registered, by key.
 	 *
 	 * @var array<string, string>
@@ -54,10 +63,12 @@ final class BrainResources {
 	/**
 	 * Constructor.
 	 *
-	 * @param AgentReaders $readers Agents' Brain readers.
+	 * @param AgentReaders         $readers     Agents' Brain readers.
+	 * @param PermissionRepository $permissions Agents' tool permissions.
 	 */
-	public function __construct( AgentReaders $readers ) {
-		$this->readers = $readers;
+	public function __construct( AgentReaders $readers, PermissionRepository $permissions ) {
+		$this->readers     = $readers;
+		$this->permissions = $permissions;
 	}
 
 	/**
@@ -101,6 +112,10 @@ final class BrainResources {
 		$result = Brain::gate()->query( $this->readers->for_agent( $agent ), array( 'per_page' => self::MAX_RESOURCES ) );
 
 		foreach ( $result['items'] as $entry ) {
+			if ( ! self::tool_permits( $this->permissions, $agent, $entry ) ) {
+				continue;
+			}
+
 			$name = self::ability_name( $entry->get_entry_key() );
 
 			if ( function_exists( 'wp_has_ability' ) && wp_has_ability( $name ) ) {
@@ -109,6 +124,23 @@ final class BrainResources {
 		}
 
 		return $names;
+	}
+
+	/**
+	 * Whether the agent's tool permissions let it read this entry as a resource.
+	 *
+	 * What a person wrote in the Knowledgebase is kept from an agent by one
+	 * thing: its permission for the tool that opens an article. With that tool
+	 * off, the same text must not be readable as a resource. Other entries
+	 * follow the Brain's own rules alone.
+	 *
+	 * @param PermissionRepository $permissions Agents' tool permissions.
+	 * @param Agent                $agent       The agent.
+	 * @param KnowledgeEntry       $entry       The entry.
+	 */
+	public static function tool_permits( PermissionRepository $permissions, Agent $agent, KnowledgeEntry $entry ): bool {
+		return KnowledgeEntry::SOURCE_KNOWLEDGEBASE !== $entry->get_source_type()
+			|| PermissionRepository::LEVEL_NONE !== $permissions->get_grant( $agent->get_id(), GetEntry::NAME );
 	}
 
 	/**

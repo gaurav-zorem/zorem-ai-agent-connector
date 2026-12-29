@@ -1533,28 +1533,6 @@ body:has(.zui-scope) #wpcontent {
 	margin-block: 24px;
 }
 
-.zui-scope .aaos-locked-preview {
-	overflow: hidden;
-}
-
-.zui-scope .aaos-locked-preview__bar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 12px 16px;
-	border-block-end: 1px solid var(--zui-border);
-}
-
-.zui-scope .aaos-locked-preview__title {
-	font-weight: var(--zui-fw-semibold, 600);
-}
-
-.zui-scope .aaos-locked-preview .aaos-mtable__band {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
 .zui-scope .aaos-locked-cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1599,26 +1577,6 @@ body:has(.zui-scope) #wpcontent {
 	align-items: center;
 	gap: 12px;
 }
-
-.zui-scope .aaos-locked-settings {
-	margin-block-start: 0;
-}
-
-.zui-scope .aaos-locked-settings .zui-card__head {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.zui-scope .aaos-locked-settings__cta {
-	margin: 0;
-	padding: 4px 24px 20px;
-}
-
-/* Sample outcomes in the locked Activity Log preview. */
-.zui-scope .aaos-outcome--worked { color: #059669; font-weight: 600; }
-.zui-scope .aaos-outcome--changed { color: #2563eb; font-weight: 600; }
-.zui-scope .aaos-outcome--blocked { color: #dc2626; font-weight: 600; }
 
 /* "Add agent" and "Export all agents" in the agent header open the upgrade page (PRO). */
 
@@ -2855,54 +2813,126 @@ body:has(.zui-scope) #wpcontent {
 	}
 }
 
-/* ---- Locked previews: fake controls ---- */
-.zui-scope .aaos-locked-preview__fake {
-	display: flex;
-	align-items: center;
-	min-height: 36px;
-	color: var( --zui-text-muted );
-	pointer-events: none;
+/* ---- Activity Log: 7 days (entries do not open, so rows are plain) ---- */
+.zui-scope .aaos-alog .aaos-pagehead {
+	margin: 0;
 }
 
-.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__search .aaos-locked-preview__fake {
-	padding-left: 34px;
+.zui-scope .aaos-alog .aaos-pagehead__text {
+	flex: 1 1 260px;
 }
 
-.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar > .aaos-locked-preview__fake {
-	min-width: 150px;
-}
-
-.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar {
-	flex-wrap: nowrap;
-}
-
-.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar > .aaos-locked-preview__fake {
-	flex: 0 0 170px;
-	width: 170px;
-	max-width: none;
-}
-
-.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__search .aaos-locked-preview__fake {
-	width: 100%;
+.zui-scope .aaos-alog .aaos-btn {
+	flex: none;
 	white-space: nowrap;
-	overflow: hidden;
-	max-width: none;
 }
 
-@media (max-width: 600px) {
-	.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar {
-		flex-wrap: wrap;
-	}
+.zui-scope .aaos-alog [hidden] {
+	display: none;
+}
 
-	.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__search {
-		flex: 1 1 100%;
-	}
+.zui-scope .aaos-alog .zui-notice__text {
+	margin: 0;
+}
 
-	.zui-scope .aaos-locked-preview.aaos-alog .aaos-alog__bar > .aaos-locked-preview__fake {
-		flex: 1 1 0;
-		width: auto;
-		min-width: 0;
-	}
+.zui-scope .aaos-alog__card [aria-busy="true"] {
+	opacity: 0.6;
+}
+
+.zui-scope .aaos-alog__item:last-of-type {
+	border-bottom: 0;
+}
+
+.zui-scope .aaos-alog__item + .aaos-alog__day {
+	border-top: 1px solid var(--zui-border);
+}
+
+.zui-scope .aaos-alog__row--static {
+	box-sizing: border-box;
+	cursor: default;
+}
+
+.zui-scope .aaos-alog__row--static:hover {
+	background: none;
+}
+
+.zui-scope .aaos-alog__why {
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--zui-text-soft);
+}
+
+.zui-scope .aaos-alog__meta a {
+	overflow-wrap: anywhere;
+}
+
+.zui-scope .aaos-alog__level {
+	padding: 1px 7px;
+	border: 1px solid var(--zui-border);
+	border-radius: 999px;
+	color: var(--zui-text-soft);
+}
+
+.zui-scope .aaos-alog__level--delete {
+	border-color: #f3c5c0;
+	color: var(--aaos-alog-r);
+}
+
+.zui-scope .aaos-alog__foot {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 12px 16px;
+	border-top: 1px solid var(--zui-border);
+}
+
+.zui-scope .aaos-alog__foot .aaos-btn:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.zui-scope .aaos-alog__empty {
+	padding: 44px 16px;
+	text-align: center;
+	color: var(--zui-text-soft);
+}
+
+.zui-scope .aaos-alog__empty p {
+	margin: 0 0 4px;
+}
+
+/* What PRO's log adds: the ZUI upsell, with its button in the head. */
+.zui-scope .aaos-alogpro {
+	margin: 0;
+}
+
+.zui-scope .aaos-alogpro .zui-upsell__head {
+	align-items: center;
+	flex-wrap: wrap;
+	padding: 24px 24px 16px;
+}
+
+.zui-scope .aaos-alogpro .zui-upsell__head-text {
+	flex: 1 1 260px;
+}
+
+.zui-scope .aaos-alogpro .zui-upsell__title {
+	margin: 0 0 4px;
+	font-size: 18px;
+}
+
+.zui-scope .aaos-alogpro .zui-upsell__cta {
+	flex: none;
+	white-space: nowrap;
+}
+
+.zui-scope .aaos-alogpro .zui-upsell__features {
+	margin: 0;
+	padding: 0 24px 22px;
+}
+
+.zui-scope .aaos-settings__pro {
+	padding: 14px 24px 16px;
 }
 
 /* ---- Table footer and name link (as in AI Agent OS PRO) ---- */
@@ -3131,11 +3161,6 @@ body:has(.zui-scope) #wpcontent {
 	.zui-scope .aaos-settings__apps {
 		grid-template-columns: minmax( 0, 1fr );
 	}
-}
-
-/* Locked Activity Log preview: the retention pills are not clickable. */
-.zui-scope .aaos-locked-settings .zui-segmented__item {
-	cursor: not-allowed;
 }
 
 /* Agent page: permission changes an agent requested, waiting for review. */
@@ -3666,18 +3691,37 @@ body:has(.zui-scope) #wpcontent {
 	flex: 1 1 0;
 	min-width: 0;
 	min-height: 44px;
+	padding: 8px 0;
+	box-sizing: border-box;
 	gap: 10px;
 }
 
+/* The name, with the plugin it comes from under it, so a long name keeps the width. */
+.zui-scope .aaos-nskill__text {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	min-width: 0;
+}
+
 .zui-scope .aaos-nskill__name {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1.4;
 	color: var( --zui-text-strong );
 }
 
 .zui-scope .aaos-nskill__from {
 	display: block;
-	max-width: 110px;
+	box-sizing: border-box;
+	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	text-transform: none;
@@ -4251,5 +4295,45 @@ body:has( .aaos-slideout:not( [hidden] ) ) {
 @media ( max-width: 782px ) {
 	#wpbody .aaos-app .zorem-notice--inside {
 		margin: 16px 16px 0;
+	}
+}
+
+/* The small "New" pill after a section's label. */
+.aaos-tab-new {
+	margin-left: 6px;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: #dcfce7;
+	color: #15803d;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1.5;
+	text-transform: uppercase;
+}
+
+/* ---- Confirm dialogs: ZUI spaces the body's children itself, so WordPress's paragraph margins come off. ---- */
+
+.zui-modal__body > .aaos-confirm__text {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* A long name without spaces wraps instead of pushing the page sideways. */
+.zui-scope .aaos-agenthead__title,
+.zui-scope .aaos-agenthead__name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* A name in a status card wraps too, and the card may shrink to its column. */
+.zui-scope .aaos-status__tiles > * {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Hidden tooltips near the right edge must not make a phone scroll sideways. */
+@media ( max-width: 782px ) {
+	.zui-scope.aaos-app {
+		overflow-x: clip;
 	}
 }

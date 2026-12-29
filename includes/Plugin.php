@@ -18,7 +18,9 @@ use AiAgentOs\Agents\AgentLifecycle;
 use AiAgentOs\Agents\AgentRepository;
 use AiAgentOs\Agents\ShadowUserManager;
 use AiAgentOs\Agents\TokenService;
+use AiAgentOs\Audit\ActivityPresenter;
 use AiAgentOs\Audit\ActivityRecorder;
+use AiAgentOs\Audit\ActivityRepository;
 use AiAgentOs\Audit\CallAnnotations;
 use AiAgentOs\Auth\AgentAuthenticator;
 use AiAgentOs\Auth\BearerTokenResolver;
@@ -48,6 +50,7 @@ use AiAgentOs\Mcp\TransportPermission;
 use AiAgentOs\Privacy\CoveredAbilities;
 use AiAgentOs\Privacy\CustomerDataExposure;
 use AiAgentOs\Privacy\PiiRedactor;
+use AiAgentOs\Rest\ActivityController;
 use AiAgentOs\Rest\AgentsController;
 use AiAgentOs\Rest\SettingsController;
 use AiAgentOs\Rest\SkillsController;
@@ -127,6 +130,8 @@ final class Plugin {
 		$this->booted = true;
 
 		add_action( 'admin_init', array( Installer::class, 'maybe_upgrade' ) );
+		add_action( 'rest_api_init', array( Installer::class, 'maybe_upgrade_schema' ), 0 );
+		add_action( 'init', array( Installer::class, 'maybe_upgrade_on_cron' ), 0 );
 		add_action( 'admin_init', array( $this, 'ensure_brain_host' ) );
 
 		/*
@@ -153,6 +158,8 @@ final class Plugin {
 		$this->container->get( ShadowUserManager::class )->register();
 		$this->container->get( AgentAuthenticator::class )->register();
 		$this->container->get( Mcp\NotFoundResponse::class )->register();
+		// The adapter's answers in the array form the filters on them read; runs before all of them.
+		$this->container->get( Mcp\AnswerShape::class )->register();
 		// Whether this server passes the Authorization header on: Diagnostics, Site Health, the Connection section.
 		$this->container->get( Mcp\AuthorizationHeaderCheck::class )->register();
 		// A session the site has forgotten answers 404, so the client starts a new one (MCP specification).
@@ -174,6 +181,10 @@ final class Plugin {
 		$this->container->get( OAuth\DiscoveryServer::class )->register();
 		$this->container->get( OAuth\OAuthController::class )->register();
 		$this->container->get( Cron::class )->register();
+
+		// The Activity Log: calls that never reach a tool, and the daily clean-up.
+		$this->container->get( Mcp\RequestJournal::class )->register();
+		$this->container->get( ActivityRepository::class )->register();
 
 		// Asks once for permission to share basic site details with Zorem; sends nothing without it.
 		( new Tracking\UsageTracking( $this->container->get( Settings::class ), $this->container->get( AgentRepository::class ) ) )->register();
@@ -227,7 +238,7 @@ final class Plugin {
 	 * Register the administrator REST routes. Every one needs `manage_agent_os` and the REST nonce.
 	 */
 	public function register_routes(): void {
-		$controllers = array( AgentsController::class, SettingsController::class, SkillsController::class );
+		$controllers = array( ActivityController::class, AgentsController::class, SettingsController::class, SkillsController::class );
 
 		foreach ( $controllers as $controller ) {
 			$this->container->get( $controller )->register_routes();
@@ -343,10 +354,13 @@ final class Plugin {
 
 		// The Website Brain: the agent as a reader, and its entries as MCP resources.
 		$c->set( AgentReaders::class, static fn ( Container $c ): AgentReaders => new AgentReaders( $c->get( AgentRepository::class ), $c->get( PermissionRepository::class ) ) );
-		$c->set( BrainResources::class, static fn ( Container $c ): BrainResources => new BrainResources( $c->get( AgentReaders::class ) ) );
+		$c->set( BrainResources::class, static fn ( Container $c ): BrainResources => new BrainResources( $c->get( AgentReaders::class ), $c->get( PermissionRepository::class ) ) );
 
 		// Activity and privacy.
-		$c->set( ActivityRecorder::class, static fn (): ActivityRecorder => new ActivityRecorder() );
+		$c->set( ActivityRecorder::class, static fn ( Container $c ): ActivityRecorder => new ActivityRecorder( $c->get( Settings::class ) ) );
+		$c->set( ActivityRepository::class, static fn (): ActivityRepository => new ActivityRepository() );
+		$c->set( ActivityPresenter::class, static fn ( Container $c ): ActivityPresenter => new ActivityPresenter( $c->get( AbilityInventory::class ), $c->get( AgentRepository::class ) ) );
+		$c->set( Mcp\RequestJournal::class, static fn ( Container $c ): Mcp\RequestJournal => new Mcp\RequestJournal( $c->get( ActivityRecorder::class ), $c->get( PermissionResolver::class ), $c->get( AbilityInventory::class ), $c->get( RiskClassifier::class ) ) );
 		$c->set( CallAnnotations::class, static fn (): CallAnnotations => new CallAnnotations() );
 		$c->set( Cron::class, static fn ( Container $c ): Cron => new Cron( $c->get( Settings::class ) ) );
 		$c->set( CoveredAbilities::class, static fn (): CoveredAbilities => new CoveredAbilities() );
@@ -372,10 +386,12 @@ final class Plugin {
 		$c->set( CorePermissionAuthority::class, static fn ( Container $c ): CorePermissionAuthority => new CorePermissionAuthority( $c->get( AgentRepository::class ), $c->get( PermissionResolver::class ) ) );
 
 		// The administrator's REST routes.
+		$c->set( ActivityController::class, static fn ( Container $c ): ActivityController => new ActivityController( $c ) );
 		$c->set( AgentsController::class, static fn ( Container $c ): AgentsController => new AgentsController( $c ) );
 		$c->set( SettingsController::class, static fn ( Container $c ): SettingsController => new SettingsController( $c ) );
 		$c->set( SkillsController::class, static fn ( Container $c ): SkillsController => new SkillsController( $c ) );
 
+		$c->set( Mcp\AnswerShape::class, static fn (): Mcp\AnswerShape => new Mcp\AnswerShape() );
 		$c->set( Mcp\NotFoundResponse::class, static fn (): Mcp\NotFoundResponse => new Mcp\NotFoundResponse() );
 		$c->set(
 			AdminMenu::class,

@@ -11,6 +11,7 @@ namespace ZoremAgentBrain\V1\Admin;
 
 use ZoremAgentBrain\V1\Ai\ConsentLedger;
 use ZoremAgentBrain\V1\Ai\CredentialStore;
+use ZoremAgentBrain\V1\Ai\KeyCheck;
 use ZoremAgentBrain\V1\Ai\ModelChoice;
 use ZoremAgentBrain\V1\Ai\ModelGateway;
 use ZoremAgentBrain\V1\Ai\ProviderResolver;
@@ -309,6 +310,7 @@ final class Screen {
 		$availability = Brain::get( ModelGateway::class )->availability( 'enrichment' );
 		$provider     = (string) ( $availability['provider'] ?? '' );
 		$reachable    = '' !== $provider && ! empty( $availability['configured'] ) && ! empty( $availability['client_ready'] );
+		$connections  = self::connections();
 
 		return array(
 			'availability' => $availability,
@@ -316,19 +318,23 @@ final class Screen {
 				'provider'  => $provider,
 				'reachable' => $reachable,
 				'chosen'    => '' !== $provider ? ModelChoice::for_provider( $provider ) : '',
-				'models'    => $reachable ? ModelChoice::models( $provider ) : array(),
+				'models'    => $connections[ $provider ]['models'] ?? array(),
 			),
 			'assistants'   => Brain::get( ModelGateway::class )->lease( 'storefront', ModelGateway::AUDIENCE_ADMIN ),
 			'consent'      => Brain::get( ConsentLedger::class )->describe(),
 			'stored_key'   => Brain::get( CredentialStore::class )->describe(),
 			'providers'    => array_combine( ProviderResolver::known_providers(), array_map( array( ProviderResolver::class, 'label' ), ProviderResolver::known_providers() ) ),
-			'connections'  => self::connections(),
+			'connections'  => $connections,
 			'default'      => ProviderResolver::default_provider(),
 		);
 	}
 
 	/**
 	 * Each AI: where its key comes from, its stored key, its model and the models it offers.
+	 *
+	 * Tells what is known, and never waits on a provider: `due` marks one that
+	 * should be asked now, which the screen's script does after the page is
+	 * shown (POST provider/check), and the background event does elsewhere.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
@@ -337,10 +343,18 @@ final class Screen {
 
 		foreach ( Brain::get( ProviderResolver::class )->connections() as $provider => $resolved ) {
 			$reachable = ! empty( $resolved['configured'] ) && ! empty( $resolved['client_ready'] );
+			$key_id    = $reachable ? Brain::get( ProviderResolver::class )->key_id( $provider ) : '';
 
 			// A lease hands a stored key to the AI client, so the provider can be asked for its models.
 			if ( $reachable ) {
 				Brain::get( ModelGateway::class )->lease_for( $provider, 'enrichment', ModelGateway::AUDIENCE_ADMIN );
+			}
+
+			// Having a key is not being connected: the provider says whether it accepts it.
+			$due = '' !== $key_id && ( KeyCheck::due( $provider, $key_id ) || ModelChoice::due( $provider ) );
+
+			if ( $due ) {
+				ModelChoice::refresh_soon();
 			}
 
 			$rows[ $provider ] = array(
@@ -349,6 +363,8 @@ final class Screen {
 				'stored_key' => Brain::get( CredentialStore::class )->describe( $provider ),
 				'constants'  => ProviderResolver::constants_for( $provider ),
 				'reachable'  => $reachable,
+				'key_state'  => KeyCheck::state( $provider, $key_id ),
+				'due'        => $due,
 				'chosen'     => ModelChoice::for_provider( $provider ),
 				'models'     => $reachable ? ModelChoice::models( $provider ) : array(),
 			);

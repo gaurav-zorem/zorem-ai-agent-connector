@@ -10,7 +10,7 @@
  * Connected means either of two things: an app is signed in right now (an
  * access or refresh token from the approval screen, neither used up nor
  * expired), or an app used the agent's own token in the last 24 hours
- * (Auth\TokenApps). A token has no session, so recent use is the only sign of
+ * (ai_agent_os_recent_token_apps()). A token has no session, so recent use is the only sign of
  * such an app; a test call made with one therefore also reads as connected,
  * until a day passes or the token is replaced or revoked. An earlier version
  * counted any use in the last 7 days, and a later one none at all, which showed
@@ -96,6 +96,34 @@ if ( ! function_exists( 'ai_agent_os_token_app_label' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ai_agent_os_recent_token_apps' ) ) {
+	/**
+	 * The app that used the agent's own token in the last 24 hours, if any.
+	 *
+	 * This plugin stores when the token was last used, not by which app, so
+	 * there is at most one entry and it has no name. An agent that is off or
+	 * expired has none: its token is refused.
+	 *
+	 * @param \AiAgentOs\Agents\Agent $agent The agent.
+	 * @return array<int, array{name: string, at: int}>
+	 */
+	function ai_agent_os_recent_token_apps( \AiAgentOs\Agents\Agent $agent ): array {
+		$used = (string) $agent->get_token_last_used_at();
+		$at   = '' === $used ? 0 : (int) strtotime( $used . ' UTC' );
+
+		if ( ! $agent->is_active() || $at < time() - DAY_IN_SECONDS ) {
+			return array();
+		}
+
+		return array(
+			array(
+				'name' => '',
+				'at'   => $at,
+			),
+		);
+	}
+}
+
 if ( ! function_exists( 'ai_agent_os_connected_apps' ) ) {
 	/**
 	 * The names of every app signed in as an agent, newest first, without repeats.
@@ -121,7 +149,7 @@ if ( ! function_exists( 'ai_agent_os_render_app_chips' ) ) {
 	 * rather than squeezed into the status pill.
 	 *
 	 * @param array<string, array{client_id: string, last_at: string}> $grants     One agent's entry from OAuthStore::signed_in_apps().
-	 * @param array<int, array{name: string, at: int}>                 $token_apps The agent's apps from TokenApps::recent().
+	 * @param array<int, array{name: string, at: int}>                 $token_apps From ai_agent_os_recent_token_apps().
 	 */
 	function ai_agent_os_render_app_chips( array $grants, array $token_apps = array() ): void {
 		$names = array();
@@ -159,7 +187,7 @@ if ( ! function_exists( 'ai_agent_os_agent_status' ) ) {
 	 *
 	 * @param \AiAgentOs\Agents\Agent                  $agent     The agent.
 	 * @param array<int, true>                         $signed_in Agent ids an app is signed in as (OAuthStore::signed_in_agent_ids()).
-	 * @param array<int, array{name: string, at: int}> $token_apps The agent's apps from TokenApps::recent().
+	 * @param array<int, array{name: string, at: int}> $token_apps From ai_agent_os_recent_token_apps().
 	 * @return array{key: string, label: string, title: string}
 	 */
 	function ai_agent_os_agent_status( \AiAgentOs\Agents\Agent $agent, array $signed_in, array $token_apps = array() ): array {
@@ -204,6 +232,15 @@ if ( ! function_exists( 'ai_agent_os_agent_status' ) ) {
 					'label' => __( 'Turned down', 'zorem-ai-agent-connector' ),
 					'title' => __( 'You turned down this proposed agent.', 'zorem-ai-agent-connector' ),
 				);
+		}
+
+		// "Allow agents to connect" is off in Settings: every call is refused, whoever is signed in.
+		if ( ! ai_agent_os_service( \AiAgentOs\Core\Settings::class )->bool( 'mcp_enabled' ) ) {
+			return array(
+				'key'   => 'suspended',
+				'label' => __( 'Connections off', 'zorem-ai-agent-connector' ),
+				'title' => __( 'Connections are switched off for the whole site, so no app can use this agent. Turn them on under Settings.', 'zorem-ai-agent-connector' ),
+			);
 		}
 
 		if ( isset( $signed_in[ $agent->get_id() ] ) ) {

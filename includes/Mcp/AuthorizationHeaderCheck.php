@@ -112,8 +112,8 @@ final class AuthorizationHeaderCheck {
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function answer( \WP_REST_Request $request ): \WP_REST_Response {
-		$probe = get_transient( self::PROBE_TRANSIENT );
 		$token = $this->bearer->presented_token( $request );
+		$probe = null !== $token ? get_transient( self::probe_key( $token ) ) : false;
 
 		$received = is_string( $probe ) && '' !== $probe && null !== $token && hash_equals( $probe, $token );
 
@@ -171,7 +171,7 @@ final class AuthorizationHeaderCheck {
 		$checked_at = gmdate( 'Y-m-d H:i:s' );
 		$probe      = wp_generate_password( 40, false );
 
-		set_transient( self::PROBE_TRANSIENT, $probe, MINUTE_IN_SECONDS );
+		set_transient( self::probe_key( $probe ), $probe, MINUTE_IN_SECONDS );
 
 		try {
 			$response = wp_remote_post(
@@ -187,7 +187,7 @@ final class AuthorizationHeaderCheck {
 				)
 			);
 		} finally {
-			delete_transient( self::PROBE_TRANSIENT );
+			delete_transient( self::probe_key( $probe ) );
 		}
 
 		if ( is_wp_error( $response ) ) {
@@ -203,6 +203,15 @@ final class AuthorizationHeaderCheck {
 		}
 
 		return self::outcome( true === $body['received'] ? self::STATUS_PASSED : self::STATUS_STRIPPED, '', $checked_at );
+	}
+
+	/**
+	 * Where one probe is kept. Each check has its own, so two at the same moment do not overwrite each other.
+	 *
+	 * @param string $probe The probe.
+	 */
+	private static function probe_key( string $probe ): string {
+		return self::PROBE_TRANSIENT . '_' . substr( hash( 'sha256', $probe ), 0, 32 );
 	}
 
 	/**

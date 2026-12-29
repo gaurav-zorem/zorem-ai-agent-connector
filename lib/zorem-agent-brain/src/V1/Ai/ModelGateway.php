@@ -100,6 +100,62 @@ final class ModelGateway implements ModelAccessInterface {
 	}
 
 	/**
+	 * Ask a provider for its model list, to see whether it accepts a key. Costs nothing.
+	 *
+	 * With `$key` the key being entered is tried, for this request only and
+	 * without storing it; without, the configured key is tried and the answer
+	 * is remembered (KeyCheck).
+	 *
+	 * @param string $provider Provider id.
+	 * @param string $key      A key to try, or '' for the configured one.
+	 * @return string One of the KeyCheck states.
+	 */
+	public function check_key( string $provider, string $key = '' ): string {
+		if ( ! ProviderResolver::client_ready( $provider ) ) {
+			return KeyCheck::UNKNOWN;
+		}
+
+		if ( '' !== $key ? ! $this->install_key( $provider, $key ) : ! $this->lease_for( $provider, 'enrichment', self::AUDIENCE_ADMIN )->is_ok() ) {
+			return KeyCheck::UNKNOWN;
+		}
+
+		// A screen or a Save click waits for this, so not for as long as a chat would.
+		$hurry = static function ( $args ) {
+			$args['timeout'] = min( 8, (float) ( $args['timeout'] ?? 8 ) );
+
+			return $args;
+		};
+
+		add_filter( 'http_request_args', $hurry, 99 );
+
+		try {
+			$class     = \WordPress\AiClient\AiClient::defaultRegistry()->getProviderClassName( $provider );
+			$directory = $class::modelMetadataDirectory();
+
+			// The client keeps the list per provider, not per key: another key's list would pass for this one's.
+			if ( method_exists( $directory, 'invalidateCaches' ) ) {
+				$directory->invalidateCaches();
+			}
+
+			$directory->listModelMetadata();
+
+			$state = KeyCheck::ACCEPTED;
+		} catch ( \Throwable $e ) {
+			$state = KeyCheck::classify( $e );
+		} finally {
+			remove_filter( 'http_request_args', $hurry, 99 );
+		}
+
+		if ( '' === $key ) {
+			KeyCheck::record( $provider, $this->resolver->key_id( $provider ), $state );
+		} else {
+			$this->restore_key( $provider );
+		}
+
+		return $state;
+	}
+
+	/**
 	 * Send one tiny prompt to a provider to see whether its key and model work.
 	 *
 	 * With `$key` the key being entered is tried, for this request only and
@@ -115,6 +171,16 @@ final class ModelGateway implements ModelAccessInterface {
 			return array(
 				'ok'      => false,
 				'message' => __( 'Unknown AI provider.', 'zorem-ai-agent-connector' ),
+				'ms'      => 0,
+			);
+		}
+
+		$state = $this->check_key( $provider, $key );
+
+		if ( KeyCheck::REJECTED === $state ) {
+			return array(
+				'ok'      => false,
+				'message' => self::rejected_message( $provider ),
 				'ms'      => 0,
 			);
 		}
@@ -158,18 +224,17 @@ final class ModelGateway implements ModelAccessInterface {
 
 		// A key tried and not stored must not stay with the AI client for the rest of the request.
 		if ( '' !== $key ) {
-			$stored = $this->credentials->get( $provider );
-
-			if ( null !== $stored ) {
-				$this->install_key( $provider, $stored );
-			}
+			$this->restore_key( $provider );
 		}
 
 		if ( is_wp_error( $text ) ) {
 			$message = $text->get_error_message();
 
-			// The AI client reports a refused key as "no models found": the model list could not be read.
-			if ( false !== stripos( $message, 'no models found' ) ) {
+			// The AI client says "no models found" when the model list could not be read or lacks the model.
+			if ( false !== stripos( $message, 'no models found' ) && KeyCheck::UNKNOWN === $state ) {
+				/* translators: %s: AI name, such as "DeepSeek". */
+				$message = sprintf( __( '%s could not be reached to check the key. Try again in a few minutes.', 'zorem-ai-agent-connector' ), ProviderResolver::label( $provider ) );
+			} elseif ( false !== stripos( $message, 'no models found' ) ) {
 				$message = '' !== $model
 					/* translators: %s: model id. */
 					? sprintf( __( 'The key was not accepted, or this AI has no model called %s. Check both and try again.', 'zorem-ai-agent-connector' ), $model )
@@ -330,6 +395,29 @@ final class ModelGateway implements ModelAccessInterface {
 				'stored_key'    => $this->credentials->describe(),
 			)
 		);
+	}
+
+	/**
+	 * What to tell an administrator whose key was refused.
+	 *
+	 * @param string $provider Provider id.
+	 */
+	public static function rejected_message( string $provider ): string {
+		/* translators: %s: AI name, such as "DeepSeek". */
+		return sprintf( __( '%s did not accept this key. Copy the whole key, as it is shown once when you create it, not its ID or its shortened form.', 'zorem-ai-agent-connector' ), ProviderResolver::label( $provider ) );
+	}
+
+	/**
+	 * Put the stored key back with the AI client after another one was tried.
+	 *
+	 * @param string $provider Provider id.
+	 */
+	private function restore_key( string $provider ): void {
+		$stored = $this->credentials->get( $provider );
+
+		if ( null !== $stored ) {
+			$this->install_key( $provider, $stored );
+		}
 	}
 
 	/**

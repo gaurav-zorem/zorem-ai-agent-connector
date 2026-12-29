@@ -140,6 +140,22 @@ final class AbilityGate {
 	}
 
 	/**
+	 * How much damage a call can do, for its log entry: read, write or destructive.
+	 *
+	 * @param \WP_Ability|null $ability The ability.
+	 * @param mixed            $input   The call's input: an edit that cancels or deletes counts as deleting.
+	 */
+	private function risk_of( ?\WP_Ability $ability, $input ): string {
+		if ( ! $ability instanceof \WP_Ability || ! $this->risk instanceof RiskClassifier ) {
+			return '';
+		}
+
+		$risk = $this->risk->classify( $ability );
+
+		return RiskClassifier::RISK_WRITE === $risk && RiskClassifier::input_is_destructive( $input ) ? RiskClassifier::RISK_DESTRUCTIVE : $risk;
+	}
+
+	/**
 	 * Whether a call looks things up or changes something, for the activity log's filters.
 	 *
 	 * From the ability's risk: read is a look-up, write and destructive change
@@ -407,6 +423,7 @@ final class AbilityGate {
 					array(
 						'stage' => 'permission',
 						'kind'  => $this->kind( $ability ),
+						'risk'  => $this->risk_of( $ability, $input ),
 					)
 				);
 
@@ -440,6 +457,7 @@ final class AbilityGate {
 							'stage'         => 'permission',
 							'caps_withheld' => $report['withheld'],
 							'kind'          => $this->kind( $ability ),
+							'risk'          => $this->risk_of( $ability, $input ),
 						)
 					);
 
@@ -462,6 +480,7 @@ final class AbilityGate {
 					array(
 						'stage' => 'permission',
 						'kind'  => $this->kind( $ability ),
+						'risk'  => $this->risk_of( $ability, $input ),
 					)
 				);
 			}
@@ -513,6 +532,7 @@ final class AbilityGate {
 					array(
 						'stage' => 'execute',
 						'kind'  => $this->kind( $ability ),
+						'risk'  => $this->risk_of( $ability, $input ),
 					)
 				);
 
@@ -539,12 +559,12 @@ final class AbilityGate {
 				);
 			} catch ( \Throwable $thrown ) {
 				/*
-				 * The call still gets its row. The client gets a generic error:
+				 * The client gets a generic error:
 				 * an exception message can carry paths, SQL or customer data.
 				 */
 				$result = new \WP_Error(
 					'ai_agent_os_ability_failed',
-					__( 'The tool failed while running. The details are in the site’s activity log.', 'zorem-ai-agent-connector' ),
+					__( 'The tool failed while running. Try once more; if it fails again, tell the site’s administrator which tool it was.', 'zorem-ai-agent-connector' ),
 					array(
 						'status'    => 500,
 						'exception' => get_class( $thrown ),
@@ -575,6 +595,7 @@ final class AbilityGate {
 						// The reply as the agent got it, masked if it masks; the recorder cleans and bounds it.
 						'output' => $result,
 						'kind'   => $this->kind( $ability ),
+						'risk'   => $this->risk_of( $ability, $input ),
 					)
 				)
 			);

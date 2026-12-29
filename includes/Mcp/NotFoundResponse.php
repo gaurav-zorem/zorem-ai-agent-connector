@@ -27,6 +27,10 @@ defined( 'ABSPATH' ) || exit;
  * any other error code, and anything on another route pass through as they
  * came, so however an adapter version reports a session that really has
  * expired, the client still hears it.
+ *
+ * Since 0.7 the adapter reports a missing tool as invalid parameters instead,
+ * already with a status that does not end the session. There only the message
+ * is replaced; the code and the status stay as the adapter sent them.
  */
 final class NotFoundResponse {
 
@@ -41,6 +45,11 @@ final class NotFoundResponse {
 	 * The adapter's code for a tool that is not on the server.
 	 */
 	private const TOOL_NOT_FOUND = -32003;
+
+	/**
+	 * The code adapter 0.7 and later uses for it, and for every other mistake in a call's parameters.
+	 */
+	private const INVALID_PARAMS = -32602;
 
 	/**
 	 * Hook the rewrite.
@@ -65,11 +74,21 @@ final class NotFoundResponse {
 		}
 
 		// The agent's MCP address.
-		if ( 404 !== $response->get_status() || ! Routes::is_mcp_route( $request->get_route() ) ) {
+		if ( ! Routes::is_mcp_route( $request->get_route() ) ) {
 			return $response;
 		}
 
 		$data = $response->get_data();
+
+		if ( $this->is_missing_tool( $data, $request ) ) {
+			$response->set_data( $this->explain( $data ) );
+
+			return $response;
+		}
+
+		if ( 404 !== $response->get_status() ) {
+			return $response;
+		}
 
 		if ( ! is_array( $data ) ) {
 			return $response;
@@ -95,6 +114,32 @@ final class NotFoundResponse {
 	}
 
 	/**
+	 * Whether an answer is adapter 0.7's "Tool not found" for the tool this request called.
+	 *
+	 * Its code covers other mistakes too, so the message has to match, in the site's language or in English.
+	 *
+	 * @param mixed            $message One JSON-RPC message.
+	 * @param \WP_REST_Request $request The request.
+	 */
+	private function is_missing_tool( $message, \WP_REST_Request $request ): bool {
+		if ( ! is_array( $message ) || ! isset( $message['jsonrpc'] ) || ! is_array( $message['error'] ?? null ) || self::INVALID_PARAMS !== (int) ( $message['error']['code'] ?? 0 ) ) {
+			return false;
+		}
+
+		$body = $request->get_json_params();
+		$tool = is_array( $body ) && 'tools/call' === ( $body['method'] ?? '' ) ? ( $body['params']['name'] ?? '' ) : '';
+
+		if ( ! is_string( $tool ) || '' === $tool ) {
+			return false;
+		}
+
+		/* translators: %s: tool name. */
+		$local = sprintf( __( 'Tool not found: %s', 'zorem-ai-agent-connector' ), $tool );
+
+		return in_array( (string) ( $message['error']['message'] ?? '' ), array( $local, 'Tool not found: ' . $tool ), true );
+	}
+
+	/**
 	 * Whether a message is a JSON-RPC not-found error.
 	 *
 	 * @param mixed $message One JSON-RPC message.
@@ -113,7 +158,7 @@ final class NotFoundResponse {
 	 * @return array<string, mixed>
 	 */
 	private function explain( array $message ): array {
-		if ( self::TOOL_NOT_FOUND !== (int) $message['error']['code'] ) {
+		if ( ! in_array( (int) $message['error']['code'], array( self::TOOL_NOT_FOUND, self::INVALID_PARAMS ), true ) ) {
 			return $message;
 		}
 

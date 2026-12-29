@@ -76,9 +76,9 @@ if ( ! function_exists( 'ai_agent_os_confirm_modal' ) ) {
 				</div>
 
 				<div class="zui-modal__body">
-					<p><?php echo esc_html( (string) ( $args['body'] ?? '' ) ); ?></p>
+					<p class="aaos-confirm__text"><?php echo esc_html( (string) ( $args['body'] ?? '' ) ); ?></p>
 					<?php if ( ! empty( $args['note'] ) ) : ?>
-						<p class="aaos-muted"><?php echo esc_html( (string) $args['note'] ); ?></p>
+						<p class="aaos-confirm__text aaos-muted"><?php echo esc_html( (string) $args['note'] ); ?></p>
 					<?php endif; ?>
 
 					<?php
@@ -91,7 +91,7 @@ if ( ! function_exists( 'ai_agent_os_confirm_modal' ) ) {
 					 * one describing something nobody is about to do.
 					 */
 					?>
-					<p class="aaos-confirm__subject" data-aaos-confirm-subject hidden></p>
+					<p class="aaos-confirm__text aaos-confirm__subject" data-aaos-confirm-subject hidden></p>
 				</div>
 
 				<div class="zui-modal__foot">

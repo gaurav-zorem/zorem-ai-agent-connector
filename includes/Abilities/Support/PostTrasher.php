@@ -52,7 +52,7 @@ final class PostTrasher {
 		return array(
 			'id'     => (int) $post->ID,
 			'type'   => (string) $post->post_type,
-			'title'  => (string) get_the_title( $post ),
+			'title'  => PostProjection::title( $post ),
 			'status' => 'trash',
 		);
 	}

@@ -24,6 +24,7 @@ if ( ! function_exists( 'ai_agent_os_render_sidebar' ) ) {
 	 * Render the section nav.
 	 *
 	 * Entry shape: section key => array( 'label' => string, 'icon' => string ).
+	 * `'new' => true` adds a small "New" pill after the label.
 	 * The first entry is active unless one carries `'active' => true`.
 	 *
 	 * @param array<string, array<string, mixed>> $sections Section definitions.
@@ -83,7 +84,11 @@ if ( ! function_exists( 'ai_agent_os_render_sidebar' ) ) {
 						<?php if ( ! empty( $ai_agent_os_section['icon'] ) ) : ?>
 							<span class="zui-sidebar__icon"><?php \Zorem\UI\icon( (string) $ai_agent_os_section['icon'] ); ?></span>
 						<?php endif; ?>
-						<span class="zui-sidebar__label"><?php echo esc_html( (string) $ai_agent_os_section['label'] ); ?></span>
+						<span class="zui-sidebar__label"><?php echo esc_html( (string) $ai_agent_os_section['label'] ); ?>
+							<?php if ( ! empty( $ai_agent_os_section['new'] ) ) : ?>
+								<span class="aaos-tab-new"><?php esc_html_e( 'New', 'zorem-ai-agent-connector' ); ?></span>
+							<?php endif; ?>
+						</span>
 						<?php if ( isset( $ai_agent_os_section['badge'] ) && '' !== $ai_agent_os_section['badge'] ) : ?>
 							<span class="zui-sidebar__badge"><?php echo esc_html( (string) $ai_agent_os_section['badge'] ); ?></span>
 						<?php endif; ?>

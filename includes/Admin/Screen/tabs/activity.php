@@ -1,82 +1,117 @@
 <?php
 /**
- * The Activity Log tab: a locked preview of AI Agent OS PRO's log.
+ * The Activity Log tab: what the agent did in the last seven days.
  *
- * The free plugin records nothing. The preview is PRO's own screen — the four
- * boxes and the feed grouped by day, with the same classes and styles — filled
- * with sample rows, so what is shown is what PRO looks like.
+ * Shown to administrators only (layout-app.php leaves the tab out for anyone
+ * else). The filter, the pages and "Clear log" repaint the list through the
+ * /activity route; the first page is printed here by the same partial.
  *
  * @package AiAgentOs
  */
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../partials/services.php';
 require_once __DIR__ . '/../partials/locked.php';
+require_once __DIR__ . '/../partials/modal.php';
+require_once __DIR__ . '/../partials/activity-feed.php';
 
-$ai_agent_os_tiles = array(
-	array( 'all', 'clipboard-list', '24', __( 'Everything · last 7 days', 'zorem-ai-agent-connector' ) ),
-	array( 'changed', 'edit', '6', __( 'Changes made', 'zorem-ai-agent-connector' ) ),
-	array( 'problem', 'alert-circle', '1', __( 'Didn’t work', 'zorem-ai-agent-connector' ) ),
-	array( 'blocked', 'lock', '3', __( 'Blocked', 'zorem-ai-agent-connector' ) ),
+$ai_agent_os_log     = ai_agent_os_service( \AiAgentOs\Audit\ActivityRepository::class )->page( 'all', 1 );
+$ai_agent_os_log_on  = ai_agent_os_service( \AiAgentOs\Core\Settings::class )->bool( \AiAgentOs\Audit\ActivityRecorder::SETTING );
+$ai_agent_os_log_any = array() !== $ai_agent_os_log['rows'];
+
+$ai_agent_os_results = array(
+	'all'     => __( 'All', 'zorem-ai-agent-connector' ),
+	'done'    => __( 'Done', 'zorem-ai-agent-connector' ),
+	'refused' => __( 'Refused', 'zorem-ai-agent-connector' ),
+	'failed'  => __( 'Failed', 'zorem-ai-agent-connector' ),
 );
 
-// Day, tone, icon, title, time, app, badge.
-$ai_agent_os_samples = array(
-	array( __( 'Today', 'zorem-ai-agent-connector' ), 'changed', 'edit', __( '“Change the Summer sale post back to draft”', 'zorem-ai-agent-connector' ), '10:42', 'Claude', __( 'Changed', 'zorem-ai-agent-connector' ) ),
-	array( '', 'worked', 'check', __( '“Which pages mention shipping?”', 'zorem-ai-agent-connector' ), '10:35', 'ChatGPT', __( 'Viewed', 'zorem-ai-agent-connector' ) ),
-	array( '', 'problem', 'alert-circle', __( '“Delete last week’s test posts and reply to new comments”', 'zorem-ai-agent-connector' ), '10:28', 'Claude', __( 'Partly done', 'zorem-ai-agent-connector' ) ),
-	array( __( 'Yesterday', 'zorem-ai-agent-connector' ), 'blocked', 'lock', __( 'Grok couldn’t connect (3 times)', 'zorem-ai-agent-connector' ), '18:02', '', __( 'Blocked', 'zorem-ai-agent-connector' ) ),
-	array( '', 'changed', 'edit', __( '“Reply to the comment on Welcome”', 'zorem-ai-agent-connector' ), '16:20', 'Claude', __( 'Changed', 'zorem-ai-agent-connector' ) ),
+$ai_agent_os_log_pro = array(
+	__( 'Keep history for up to a year', 'zorem-ai-agent-connector' ),
+	__( 'See the full request and reply', 'zorem-ai-agent-connector' ),
+	__( 'Download the log as CSV', 'zorem-ai-agent-connector' ),
+	__( 'Email and Slack alerts', 'zorem-ai-agent-connector' ),
+	__( 'Approve changes before they happen', 'zorem-ai-agent-connector' ),
+	__( 'Undo what the AI changed', 'zorem-ai-agent-connector' ),
 );
 ?>
-<div class="aaos-locked-block aaos-locked-block--bare">
-	<?php ai_agent_os_pro_note( __( 'Sample of PRO’s Activity Log', 'zorem-ai-agent-connector' ), 'activity-note' ); ?>
-	<div class="zui-lock-section__preview aaos-locked-preview aaos-alog" aria-hidden="true" inert>
+<div class="zui-layout zui-layout--full">
+	<div class="zui-content zui-content--full">
+		<div class="aaos-activity aaos-alog" data-aaos-activity>
 
-		<div class="aaos-alog__tiles">
-			<?php foreach ( $ai_agent_os_tiles as $ai_agent_os_i => $ai_agent_os_tile ) : ?>
-				<span class="aaos-alog__tile aaos-alog__tile--<?php echo esc_attr( $ai_agent_os_tile[0] ); ?><?php echo esc_attr( 0 === $ai_agent_os_i ? ' is-active' : '' ); ?>">
-					<span class="aaos-alog__tileicon"><?php \Zorem\UI\icon( $ai_agent_os_tile[1] ); ?></span>
-					<span>
-						<span class="aaos-alog__tilenum"><?php echo esc_html( $ai_agent_os_tile[2] ); ?></span>
-						<span class="aaos-alog__tilelabel"><?php echo esc_html( $ai_agent_os_tile[3] ); ?></span>
-					</span>
-				</span>
-			<?php endforeach; ?>
-		</div>
-
-		<div class="aaos-alog__card">
-			<div class="aaos-alog__bar">
-				<span class="aaos-alog__search">
-					<span class="aaos-alog__searchicon"><?php \Zorem\UI\icon( 'search' ); ?></span>
-					<span class="zui-input aaos-locked-preview__fake"><?php esc_html_e( 'Search what the AI was asked, an order number…', 'zorem-ai-agent-connector' ); ?></span>
-				</span>
-				<span class="zui-select aaos-locked-preview__fake"><?php esc_html_e( 'All agents', 'zorem-ai-agent-connector' ); ?></span>
-				<span class="zui-select aaos-locked-preview__fake"><?php esc_html_e( 'Last 7 days', 'zorem-ai-agent-connector' ); ?></span>
+			<div class="zui-card aaos-pagehead">
+				<div class="aaos-pagehead__text">
+					<h2 class="aaos-pagehead__title"><?php esc_html_e( 'Activity Log', 'zorem-ai-agent-connector' ); ?></h2>
+					<p class="aaos-pagehead__sub"><?php esc_html_e( 'What your agent did in the last 7 days, newest first. Customer details are never saved here.', 'zorem-ai-agent-connector' ); ?></p>
+				</div>
+				<button type="button" class="aaos-btn aaos-btn--ghost" data-zui-modal-toggle="aaos-clear-activity" data-aaos-activity-clear<?php echo esc_attr( $ai_agent_os_log_any ? '' : ' hidden' ); ?>>
+					<?php \Zorem\UI\icon( 'trash-2' ); ?>
+					<span><?php esc_html_e( 'Clear log', 'zorem-ai-agent-connector' ); ?></span>
+				</button>
 			</div>
 
-			<?php foreach ( $ai_agent_os_samples as $ai_agent_os_sample ) : ?>
-				<?php if ( '' !== $ai_agent_os_sample[0] ) : ?>
-					<p class="aaos-alog__day"><?php echo esc_html( $ai_agent_os_sample[0] ); ?></p>
-				<?php endif; ?>
-				<div class="aaos-alog__item">
-					<div class="aaos-alog__row">
-						<span class="aaos-alog__dot aaos-alog__dot--<?php echo esc_attr( $ai_agent_os_sample[1] ); ?>"><?php \Zorem\UI\icon( $ai_agent_os_sample[2] ); ?></span>
-						<span class="aaos-alog__main">
-							<span class="aaos-alog__rtitle"><?php echo esc_html( $ai_agent_os_sample[3] ); ?></span>
-							<span class="aaos-alog__meta">
-								<?php if ( '' !== $ai_agent_os_sample[5] ) : ?>
-									<strong><?php esc_html_e( 'Admin Assistant', 'zorem-ai-agent-connector' ); ?></strong>
-									<span class="aaos-alog__app"><?php echo esc_html( $ai_agent_os_sample[5] ); ?></span>
-								<?php endif; ?>
-								<span><?php echo esc_html( $ai_agent_os_sample[4] ); ?></span>
-							</span>
-						</span>
-						<span class="aaos-alog__pill aaos-alog__pill--<?php echo esc_attr( $ai_agent_os_sample[1] ); ?>"><?php echo esc_html( $ai_agent_os_sample[6] ); ?></span>
-						<span class="aaos-alog__chev"><?php \Zorem\UI\icon( 'chevron-down' ); ?></span>
+			<div class="zui-notice zui-notice--warning" data-aaos-activity-off<?php echo esc_attr( $ai_agent_os_log_on ? ' hidden' : '' ); ?>>
+				<div class="zui-notice__body">
+					<p class="zui-notice__text">
+						<?php esc_html_e( 'The Activity Log is off, so nothing new is saved.', 'zorem-ai-agent-connector' ); ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=ai-agent-os&tab=settings' ) ); ?>" data-aaos-activity-settings><?php esc_html_e( 'Turn it on in Settings', 'zorem-ai-agent-connector' ); ?></a>
+					</p>
+				</div>
+			</div>
+
+			<div class="aaos-alog__card">
+				<div class="aaos-alog__bar">
+					<div class="zui-segmented" role="group" aria-label="<?php esc_attr_e( 'Result', 'zorem-ai-agent-connector' ); ?>">
+						<?php foreach ( $ai_agent_os_results as $ai_agent_os_key => $ai_agent_os_label ) : ?>
+							<button type="button" class="zui-segmented__item<?php echo esc_attr( 'all' === $ai_agent_os_key ? ' is-active' : '' ); ?>"
+								data-aaos-activity-result="<?php echo esc_attr( $ai_agent_os_key ); ?>"
+								aria-pressed="<?php echo esc_attr( 'all' === $ai_agent_os_key ? 'true' : 'false' ); ?>"><?php echo esc_html( $ai_agent_os_label ); ?></button>
+						<?php endforeach; ?>
 					</div>
 				</div>
-			<?php endforeach; ?>
+
+				<div data-aaos-activity-feed aria-live="polite">
+					<?php echo ai_agent_os_activity_feed( $ai_agent_os_log['rows'], 'all' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.XSS.EscapeOutput -- Escaped where it is built. ?>
+				</div>
+
+				<div class="aaos-alog__foot" data-aaos-activity-pages<?php echo esc_attr( $ai_agent_os_log['more'] ? '' : ' hidden' ); ?>>
+					<button type="button" class="aaos-btn aaos-btn--ghost aaos-btn--sm" data-aaos-activity-page="-1" disabled><?php esc_html_e( 'Newer', 'zorem-ai-agent-connector' ); ?></button>
+					<button type="button" class="aaos-btn aaos-btn--ghost aaos-btn--sm" data-aaos-activity-page="1"><?php esc_html_e( 'Older', 'zorem-ai-agent-connector' ); ?></button>
+				</div>
+			</div>
+
+			<section class="zui-upsell aaos-alogpro" aria-labelledby="aaos-alogpro-title">
+				<header class="zui-upsell__head">
+					<span class="zui-upsell__emblem" aria-hidden="true"><?php \Zorem\UI\icon( 'clipboard-list' ); ?></span>
+					<div class="zui-upsell__head-text">
+						<h3 class="zui-upsell__title" id="aaos-alogpro-title"><?php esc_html_e( 'Need more than 7 days?', 'zorem-ai-agent-connector' ); ?></h3>
+						<p class="zui-upsell__sub"><?php esc_html_e( 'Agents OS PRO keeps the whole story and lets you step in.', 'zorem-ai-agent-connector' ); ?></p>
+					</div>
+					<a class="zui-upsell__cta" href="<?php echo esc_url( ai_agent_os_upgrade_url( 'activity-log' ) ); ?>" target="_blank" rel="noopener noreferrer">
+						<?php esc_html_e( 'Upgrade to PRO', 'zorem-ai-agent-connector' ); ?> <span aria-hidden="true">&rarr;</span>
+					</a>
+				</header>
+				<ul class="zui-upsell__features">
+					<?php foreach ( $ai_agent_os_log_pro as $ai_agent_os_feature ) : ?>
+						<li class="zui-upsell__feature">
+							<span class="zui-upsell__check" aria-hidden="true"><?php \Zorem\UI\icon( 'check' ); ?></span>
+							<span class="zui-upsell__label"><?php echo esc_html( $ai_agent_os_feature ); ?></span>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			</section>
+
 		</div>
 	</div>
 </div>
+<?php
+ai_agent_os_confirm_modal(
+	array(
+		'id'      => 'aaos-clear-activity',
+		'title'   => __( 'Clear the Activity Log?', 'zorem-ai-agent-connector' ),
+		'body'    => __( 'All entries are deleted for good. Your agent, its permissions and its connections stay as they are, and new activity is saved as before.', 'zorem-ai-agent-connector' ),
+		'confirm' => __( 'Clear log', 'zorem-ai-agent-connector' ),
+		'action'  => 'clear-activity',
+	)
+);

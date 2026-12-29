@@ -80,9 +80,9 @@ final class BridgeRegistration {
 		$registry->claim( PermissionAuthorityInterface::class, $this->container->get( CorePermissionAuthority::class ), self::OWNER );
 
 		/*
-		 * No audit sink and no skill catalogue: this plugin keeps no record of
-		 * the agent's calls, so other plugins keep their own records and the
-		 * bridge answers with its fallbacks.
+		 * No audit sink and no skill catalogue: the Activity Log here holds the
+		 * agent's own calls and nothing from other plugins, which keep their own
+		 * records, and the bridge answers with its fallbacks.
 		 */
 
 		/*

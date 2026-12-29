@@ -48,6 +48,11 @@ final class RiskClassifier {
 	public const DESTRUCTIVE_STATUSES = array( 'cancelled', 'refunded', 'failed', 'trash' );
 
 	/**
+	 * Words that make an `action` in a call's input irreversible in effect.
+	 */
+	private const DESTRUCTIVE_ACTIONS = array( 'delete', 'destroy', 'remove', 'trash', 'cancel', 'refund', 'purge', 'erase', 'wipe', 'void', 'truncate', 'uninstall', 'revoke' );
+
+	/**
 	 * Words implying a read-only ability, matched as whole words of the name.
 	 */
 	private const READ_WORDS = array(
@@ -361,12 +366,34 @@ final class RiskClassifier {
 	 *
 	 * Risk is rated per ability, but an order status update that sets
 	 * `cancelled` or `refunded` does what the cancel and refund abilities do,
-	 * and must pass the same destructive gate.
+	 * and must pass the same destructive gate. So does a tool that edits and
+	 * deletes, when the call asks it to delete: in its `action` (or
+	 * `operation`), or in that of any entry of its `operations` (or `actions`).
 	 *
 	 * @param mixed $input The call's input.
 	 */
 	public static function input_is_destructive( $input ): bool {
-		if ( ! is_array( $input ) || ! isset( $input['status'] ) || ! is_string( $input['status'] ) ) {
+		if ( is_object( $input ) ) {
+			$input = get_object_vars( $input );
+		}
+
+		if ( ! is_array( $input ) ) {
+			return false;
+		}
+
+		if ( self::action_is_destructive( $input ) ) {
+			return true;
+		}
+
+		foreach ( array( 'operations', 'actions' ) as $key ) {
+			foreach ( is_array( $input[ $key ] ?? null ) ? $input[ $key ] : array() as $entry ) {
+				if ( self::action_is_destructive( is_object( $entry ) ? get_object_vars( $entry ) : $entry ) ) {
+					return true;
+				}
+			}
+		}
+
+		if ( ! isset( $input['status'] ) || ! is_string( $input['status'] ) ) {
 			return false;
 		}
 
@@ -377,6 +404,29 @@ final class RiskClassifier {
 		}
 
 		return in_array( $status, self::DESTRUCTIVE_STATUSES, true );
+	}
+
+	/**
+	 * Whether one set of input names an irreversible action.
+	 *
+	 * @param mixed $input The call's input, or one entry of its operations.
+	 */
+	private static function action_is_destructive( $input ): bool {
+		foreach ( array( 'action', 'operation' ) as $key ) {
+			$value = is_array( $input ) ? ( $input[ $key ] ?? null ) : null;
+
+			if ( ! is_string( $value ) ) {
+				continue;
+			}
+
+			$words = preg_split( '/[^a-z]+/', strtolower( (string) preg_replace( '/([a-z])([A-Z])/', '$1_$2', $value ) ) );
+
+			if ( array() !== array_intersect( is_array( $words ) ? $words : array(), self::DESTRUCTIVE_ACTIONS ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

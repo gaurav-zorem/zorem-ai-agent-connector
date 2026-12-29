@@ -82,7 +82,7 @@ final class KnowledgeSummary {
 	/**
 	 * The summary.
 	 *
-	 * @return array{readable: int, superseded: int, drafts: int, complete: bool, store: array<int, array<string, string>>, plugins: array<string, array<string, mixed>>, technical: int}
+	 * @return array{readable: int, superseded: int, drafts: int, complete: bool, store: array<int, array<string, string>>, plugins: array<string, array<string, mixed>>, technical: int, knowledgebase: int}
 	 */
 	public function build(): array {
 		$result = $this->repository->query(
@@ -100,14 +100,15 @@ final class KnowledgeSummary {
 		$labels = self::section_labels();
 
 		$summary = array(
-			'readable'   => 0,
-			'superseded' => 0,
-			'drafts'     => 0,
+			'readable'      => 0,
+			'superseded'    => 0,
+			'drafts'        => 0,
 			// Rule 5: a count from a capped read says so.
-			'complete'   => $total <= count( $items ),
-			'store'      => array(),
-			'plugins'    => array(),
-			'technical'  => 0,
+			'complete'      => $total <= count( $items ),
+			'store'         => array(),
+			'plugins'       => array(),
+			'technical'     => 0,
+			'knowledgebase' => 0,
 		);
 
 		$sections = array();
@@ -128,6 +129,12 @@ final class KnowledgeSummary {
 			}
 
 			$source = $entry->get_source_type();
+
+			if ( KnowledgeEntry::SOURCE_KNOWLEDGEBASE === $source ) {
+				++$summary['readable'];
+				++$summary['knowledgebase'];
+				continue;
+			}
 
 			// The store's own words: its pages, its WooCommerce settings, and what was written here by hand.
 			if ( in_array( $source, array( KnowledgeEntry::SOURCE_WP_CONTENT, KnowledgeEntry::SOURCE_STORE_SETTINGS, KnowledgeEntry::SOURCE_MANUAL ), true ) ) {

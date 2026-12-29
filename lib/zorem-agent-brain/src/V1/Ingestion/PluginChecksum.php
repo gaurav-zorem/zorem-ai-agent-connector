@@ -34,6 +34,13 @@ defined( 'ABSPATH' ) || exit;
 final class PluginChecksum {
 
 	/**
+	 * How plugins are read. Raise it when that changes, and every plugin is read again.
+	 *
+	 * 2 (kit 1.8.1): abilities that carry a resource are left out.
+	 */
+	private const READING = '2';
+
+	/**
 	 * Fingerprint one plugin.
 	 *
 	 * @param string               $slug Plugin slug.
@@ -55,6 +62,7 @@ final class PluginChecksum {
 			implode(
 				'|',
 				array(
+					self::READING,
 					$slug,
 					(string) ( $data['Version'] ?? '' ),
 					(string) ( $data['TextDomain'] ?? '' ),

@@ -12,7 +12,7 @@ namespace AiAgentOs\Abilities\Cpt;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Access;
-
+use AiAgentOs\Abilities\Support\OwnTools;
 use AiAgentOs\Abilities\Support\PostReader;
 use AiAgentOs\Abilities\Support\PostTrasher;
 use AiAgentOs\Abilities\Support\Schema;
@@ -66,6 +66,9 @@ final class DeleteCptItem {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function execute( $input = null ) {
-		return PostTrasher::trash( absint( is_array( $input ) ? ( $input['id'] ?? 0 ) : 0 ), array() );
+		$id      = absint( is_array( $input ) ? ( $input['id'] ?? 0 ) : 0 );
+		$refused = OwnTools::refusal_for( $id, OwnTools::DELETE );
+
+		return null !== $refused ? $refused : PostTrasher::trash( $id, array() );
 	}
 }

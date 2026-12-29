@@ -27,7 +27,7 @@ $zorem_agent_brain_action  = admin_url( 'admin.php' );
 			<select class="zui-select" name="source" aria-label="<?php esc_attr_e( 'Source', 'zorem-ai-agent-connector' ); ?>">
 				<option value=""><?php esc_html_e( 'All sources', 'zorem-ai-agent-connector' ); ?></option>
 				<?php foreach ( $zorem_agent_brain['kinds'] as $zorem_agent_brain_kind ) : ?>
-					<option value="<?php echo esc_attr( $zorem_agent_brain_kind ); ?>" <?php selected( $zorem_agent_brain_filters['source'], $zorem_agent_brain_kind ); ?>><?php echo esc_html( $zorem_agent_brain_kind ); ?></option>
+					<option value="<?php echo esc_attr( $zorem_agent_brain_kind ); ?>" <?php selected( $zorem_agent_brain_filters['source'], $zorem_agent_brain_kind ); ?>><?php echo esc_html( KnowledgeEntry::source_label( $zorem_agent_brain_kind ) ); ?></option>
 				<?php endforeach; ?>
 			</select>
 			<span class="zui-select-chevron"><?php function_exists( 'Zorem\UI\icon' ) && \Zorem\UI\icon( 'chevron-down' ); ?></span>
@@ -72,7 +72,7 @@ $zorem_agent_brain_action  = admin_url( 'admin.php' );
 			</div>
 		<?php else : ?>
 			<div class="zui-table-scroll">
-				<table class="zui-table">
+				<table class="zui-table zorem-brain__entries">
 					<thead>
 						<tr>
 							<th><?php esc_html_e( 'Entry', 'zorem-ai-agent-connector' ); ?></th>
@@ -90,7 +90,7 @@ $zorem_agent_brain_action  = admin_url( 'admin.php' );
 									<strong><?php echo esc_html( $zorem_agent_brain_entry['title'] ); ?></strong>
 									<small><?php echo esc_html( '' !== $zorem_agent_brain_entry['plugin'] ? $zorem_agent_brain_entry['plugin'] . ' · ' . $zorem_agent_brain_entry['entry_key'] : $zorem_agent_brain_entry['entry_key'] ); ?></small>
 								</td>
-								<td><span class="zui-badge zui-badge--outline"><?php echo esc_html( $zorem_agent_brain_entry['source'] ); ?></span></td>
+								<td><span class="zui-badge zui-badge--outline"><?php echo esc_html( KnowledgeEntry::source_label( (string) $zorem_agent_brain_entry['source'] ) ); ?></span></td>
 								<td><?php echo esc_html( $zorem_agent_brain_entry['section'] ); ?></td>
 								<td>
 									<?php if ( KnowledgeEntry::TRUST_DRAFT === $zorem_agent_brain_entry['trust'] ) : ?>

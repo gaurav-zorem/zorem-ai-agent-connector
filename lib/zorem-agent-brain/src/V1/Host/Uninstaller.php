@@ -86,6 +86,7 @@ final class Uninstaller {
 		delete_option( \ZoremAgentBrain\V1\Ai\CredentialStore::OPTION );
 		delete_option( \ZoremAgentBrain\V1\Ai\CredentialStore::KEYS_OPTION );
 		delete_option( \ZoremAgentBrain\V1\Ai\ProviderResolver::DEFAULT_OPTION );
+		delete_option( \ZoremAgentBrain\V1\Ai\KeyCheck::OPTION );
 
 		/*
 		 * AI Agent OS (legacy)'s own copy, which the import read and left alone so the
@@ -115,12 +116,13 @@ final class Uninstaller {
 	}
 
 	/**
-	 * Drop the tables, then every option and transient under the Brain's prefix.
+	 * Delete the Knowledgebase, drop the tables, then every option and transient under the Brain's prefix.
 	 */
 	private function remove_everything(): void {
 		global $wpdb;
 
 		\ZoremAgentBrain\V1\Ingestion\IngestionScheduler::unschedule();
+		\ZoremAgentBrain\V1\Knowledgebase\Entries::delete_everything();
 		Installer::drop_tables();
 
 		foreach ( array( 'zorem_agent_brain_', '_transient_zorem_agent_brain_', '_transient_timeout_zorem_agent_brain_' ) as $prefix ) {

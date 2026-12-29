@@ -11,6 +11,7 @@ namespace AiAgentOs\Auth;
 
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Agents\AgentRepository;
+use AiAgentOs\Audit\CallingApp;
 use AiAgentOs\Governance\Decision;
 use AiAgentOs\Mcp\Routes;
 use AiAgentOs\OAuth\OAuthEndpoints;
@@ -102,6 +103,9 @@ final class OAuthAccessTokenResolver implements AgentResolverInterface {
 
 			return null;
 		}
+
+		// Known even when the token is refused below: the log says which app has to connect again.
+		CallingApp::set( $this->store->app_name( (string) $row['client_id'] ) );
 
 		$expires = strtotime( (string) $row['expires_at'] . ' UTC' );
 

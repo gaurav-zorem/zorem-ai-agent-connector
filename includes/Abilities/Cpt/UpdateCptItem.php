@@ -12,7 +12,7 @@ namespace AiAgentOs\Abilities\Cpt;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Access;
-
+use AiAgentOs\Abilities\Support\OwnTools;
 use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\PostWriter;
 use AiAgentOs\Abilities\Support\Schema;
@@ -60,6 +60,9 @@ final class UpdateCptItem {
 	public static function execute( $input = null ) {
 		$input = is_array( $input ) ? $input : array();
 
-		return PostWriter::update( absint( $input['id'] ?? 0 ), array(), $input );
+		$id      = absint( $input['id'] ?? 0 );
+		$refused = OwnTools::refusal_for( $id, OwnTools::UPDATE );
+
+		return null !== $refused ? $refused : PostWriter::update( $id, array(), $input );
 	}
 }

@@ -11,6 +11,7 @@ namespace AiAgentOs\OAuth;
 
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Agents\TokenService;
+use AiAgentOs\Audit\CallingApp;
 use AiAgentOs\Core\Cron;
 use AiAgentOs\Core\Installer;
 
@@ -44,11 +45,6 @@ final class OAuthStore {
 	 * use stays connected on one approval. There is deliberately no overall limit.
 	 */
 	public const REFRESH_TTL = 30 * DAY_IN_SECONDS;
-
-	/**
-	 * Spent time given to a refresh token whose one replay has been used.
-	 */
-	public const GRACE_SPENT = '1970-01-01 00:00:01';
 
 	/**
 	 * Prefix of the options that remember a rotated pair for the reuse grace.
@@ -250,29 +246,6 @@ final class OAuthStore {
 		$changed = $wpdb->query(
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- See above.
 			$wpdb->prepare( 'UPDATE %i SET consumed_at = %s WHERE id = %d AND consumed_at IS NULL', $table, current_time( 'mysql', true ), $id )
-		);
-
-		return 1 === $changed;
-	}
-
-	/**
-	 * Use up a spent refresh token's one replay inside the reuse grace, atomically.
-	 *
-	 * Moves its spent time to the epoch, so it is outside the grace from now
-	 * on. Only the request that still sees the original spent time wins.
-	 *
-	 * @param int    $id          Row id.
-	 * @param string $consumed_at The spent time the caller read.
-	 */
-	public function spend_grace( int $id, string $consumed_at ): bool {
-		global $wpdb;
-
-		$table = $this->table();
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- Identifier is internal; values are bound.
-		$changed = $wpdb->query(
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.PreparedSQL -- See above.
-			$wpdb->prepare( 'UPDATE %i SET consumed_at = %s WHERE id = %d AND consumed_at = %s', $table, self::GRACE_SPENT, $id, $consumed_at )
 		);
 
 		return 1 === $changed;
@@ -609,6 +582,24 @@ final class OAuthStore {
 			'auth_method'   => (string) ( $row['auth_method'] ?? 'none' ),
 			'secret_hash'   => isset( $row['secret_hash'] ) ? (string) $row['secret_hash'] : null,
 		);
+	}
+
+	/**
+	 * The name people know a signed-in app by (Claude, ChatGPT, Grok), '' when it has none.
+	 *
+	 * @param string $client_id OAuth client id: an https address, or the id of an app that registered itself.
+	 */
+	public function app_name( string $client_id ): string {
+		$registered = $this->find_client( $client_id );
+
+		if ( null === $registered ) {
+			return CallingApp::label( $client_id );
+		}
+
+		// Only Grok may register (RegistrationPolicy), so one without a name is Grok.
+		$name = CallingApp::label( (string) $registered['client_name'] );
+
+		return '' === $name ? 'Grok' : $name;
 	}
 
 	/**

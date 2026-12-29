@@ -44,6 +44,8 @@ use ZoremAgentBrain\V1\Ingestion\FullRebuild;
 use ZoremAgentBrain\V1\Ingestion\IngestionOrchestrator;
 use ZoremAgentBrain\V1\Ingestion\IngestionScheduler;
 use ZoremAgentBrain\V1\Ingestion\PluginChecksum;
+use ZoremAgentBrain\V1\Knowledgebase\Categories;
+use ZoremAgentBrain\V1\Knowledgebase\Entries;
 use ZoremAgentBrain\V1\Scope\ReaderRegistry;
 use ZoremAgentBrain\V1\Scope\ReaderScopeResolver;
 use ZoremAgentBrain\V1\Scope\ScopeRepository;
@@ -111,6 +113,8 @@ final class Services {
 			// Sources.
 			WpContentSource::class           => static fn ( callable $get ) => new WpContentSource( $get( KnowledgeRepository::class ) ),
 			WooCommerceSource::class         => static fn ( callable $get ) => new WooCommerceSource( $get( KnowledgeRepository::class ), $get( WpContentSource::class ) ),
+			Categories::class                => static fn () => new Categories(),
+			Entries::class                   => static fn ( callable $get ) => new Entries( $get( KnowledgeRepository::class ), $get( Categories::class ) ),
 			SourceRepository::class          => static fn () => new SourceRepository(),
 
 			// The one source that leaves the server; off until the merchant turns it on.
@@ -141,7 +145,8 @@ final class Services {
 				$get( CuratedSync::class ),
 				$get( WpContentSource::class ),
 				$get( KnowledgeRepository::class ),
-				$get( Precedence::class )
+				$get( Precedence::class ),
+				$get( Entries::class )
 			),
 		);
 	}

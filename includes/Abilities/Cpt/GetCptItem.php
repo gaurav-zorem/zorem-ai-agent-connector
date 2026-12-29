@@ -12,7 +12,7 @@ namespace AiAgentOs\Abilities\Cpt;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Access;
-
+use AiAgentOs\Abilities\Support\OwnTools;
 use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\PostReader;
 use AiAgentOs\Abilities\Support\Schema;
@@ -67,6 +67,11 @@ final class GetCptItem {
 	 */
 	public static function execute( $input = null ) {
 		$post = PostReader::find( absint( is_array( $input ) ? ( $input['id'] ?? 0 ) : 0 ) );
+
+		if ( ! $post instanceof \WP_Error ) {
+			$refused = OwnTools::refusal( (string) $post->post_type, OwnTools::READ );
+			$post    = null !== $refused ? $refused : $post;
+		}
 
 		return $post instanceof \WP_Error ? $post : PostProjection::full( $post );
 	}

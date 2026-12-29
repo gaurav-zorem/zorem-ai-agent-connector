@@ -54,8 +54,13 @@ $ai_agent_os_diag_request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' 
 $ai_agent_os_diag_response = rest_do_request( $ai_agent_os_diag_request );
 $ai_agent_os_diagnostics   = $ai_agent_os_diag_response->is_error() ? array() : (array) $ai_agent_os_diag_response->get_data();
 
+// Switched off under Settings, or unreachable because the MCP Adapter is missing.
+$ai_agent_os_mcp_on = ai_agent_os_service( \AiAgentOs\Core\Settings::class )->bool( 'mcp_enabled' )
+	&& $ai_agent_os_requirements->has_mcp_adapter();
+
 // Everything that needs a look, counted once for the Health tile.
 $ai_agent_os_problems = count( $ai_agent_os_warnings )
+	+ ( ! $ai_agent_os_mcp_on ? 1 : 0 )
 	+ ( 'ok' !== $ai_agent_os_store['state'] ? 1 : 0 )
 	+ ( empty( $ai_agent_os_diagnostics ) ? 1 : 0 )
 	+ ( ! empty( $ai_agent_os_diagnostics['salt_rotated'] ) ? 1 : 0 )
@@ -94,10 +99,6 @@ if ( ! $ai_agent_os_agent instanceof \AiAgentOs\Agents\Agent ) {
 		'accent' => 'warning',
 	);
 }
-
-// Switched off under Settings, or unreachable because the MCP Adapter is missing.
-$ai_agent_os_mcp_on = ai_agent_os_service( \AiAgentOs\Core\Settings::class )->bool( 'mcp_enabled' )
-	&& $ai_agent_os_requirements->has_mcp_adapter();
 
 $ai_agent_os_tiles = array(
 	array(
@@ -179,13 +180,24 @@ $ai_agent_os_tiles = array(
 		<?php endforeach; ?>
 	</div>
 
-	<?php if ( array() !== $ai_agent_os_warnings || 'ok' !== $ai_agent_os_store['state'] ) : ?>
+	<?php if ( ! $ai_agent_os_mcp_on || array() !== $ai_agent_os_warnings || 'ok' !== $ai_agent_os_store['state'] ) : ?>
 		<section class="zui-card aaos-status__attention">
 			<div class="zui-card__head">
 				<h3 class="zui-card__title"><?php \Zorem\UI\icon( 'alert-circle' ); ?><span><?php esc_html_e( 'Needs attention', 'zorem-ai-agent-connector' ); ?></span></h3>
 			</div>
 			<div class="zui-card__body">
 				<ul class="aaos-warnings">
+					<?php if ( ! $ai_agent_os_mcp_on ) : ?>
+						<li>
+							<?php
+							echo esc_html(
+								$ai_agent_os_requirements->has_mcp_adapter()
+									? __( 'Connections are switched off under Settings, so no AI app can use this site.', 'zorem-ai-agent-connector' )
+									: __( 'The part that AI apps connect to (the MCP Adapter) is missing, so no AI app can use this site.', 'zorem-ai-agent-connector' )
+							);
+							?>
+						</li>
+					<?php endif; ?>
 					<?php if ( 'ok' !== $ai_agent_os_store['state'] ) : ?>
 						<li>
 							<?php

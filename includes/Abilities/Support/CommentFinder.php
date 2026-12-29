@@ -43,6 +43,8 @@ final class CommentFinder {
 
 		$allowed = $comment instanceof \WP_Comment
 			&& $post instanceof \WP_Post
+			// As in get-comments: a protected item's comments are as hidden as its content.
+			&& '' === (string) $post->post_password
 			&& ContentTypes::is_supported( (string) $post->post_type )
 			&& in_array( $type, self::TYPES, true )
 			&& 'trash' !== wp_get_comment_status( $comment )

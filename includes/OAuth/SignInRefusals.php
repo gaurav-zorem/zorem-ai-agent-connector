@@ -19,8 +19,8 @@ use AiAgentOs\Mcp\LastRefusal;
  *
  * Without it a refused sign-in left no trace: the app said "problem
  * connecting" and the administrator had nothing to go on (found while
- * connecting Grok). This plugin keeps no Activity Log, so the reason goes
- * to the same "last refused connection" note a bad token does; LastRefusal
+ * connecting Grok). The Activity Log is about the agent, and no agent is
+ * known yet, so the reason goes to the same "last refused connection" note a bad token does; LastRefusal
  * rate-limits it, since anyone can post a bad registration.
  */
 final class SignInRefusals {

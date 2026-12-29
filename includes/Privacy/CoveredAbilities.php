@@ -63,6 +63,7 @@ final class CoveredAbilities {
 	private const FIELDS = array(
 		'first_name',
 		'last_name',
+		'full_name',
 		'email',
 		'billing_email',
 		'_billing_email',

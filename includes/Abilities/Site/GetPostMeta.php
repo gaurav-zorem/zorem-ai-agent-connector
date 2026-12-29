@@ -78,6 +78,11 @@ final class GetPostMeta {
 			return PostWriter::forbidden();
 		}
 
+		// Its content is hidden from agents (PostProjection), and custom fields can hold just as much of it.
+		if ( '' !== (string) $post->post_password ) {
+			return SearchReplace::protected_refusal();
+		}
+
 		$key = mb_substr( (string) ( $input['key'] ?? '' ), 0, Limits::KEY_MAX );
 
 		return array( 'id' => (int) $post->ID ) + MetaReader::read( 'post', $key, (array) get_post_meta( $post->ID ) );

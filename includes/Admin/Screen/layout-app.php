@@ -52,7 +52,6 @@ $ai_agent_os_tabs = apply_filters(
 		'activity' => array(
 			'label'  => __( 'Activity Log', 'zorem-ai-agent-connector' ),
 			'source' => __DIR__ . '/tabs/activity.php',
-			'pro'    => true,
 		),
 		'settings' => array(
 			'label'  => __( 'Settings', 'zorem-ai-agent-connector' ),
@@ -68,6 +67,11 @@ $ai_agent_os_tabs = apply_filters(
 		),
 	)
 );
+
+// What the agent did is for administrators; a Shop Manager may manage the agent without being one.
+if ( ! current_user_can( 'manage_options' ) ) {
+	unset( $ai_agent_os_tabs['activity'] );
+}
 
 /*
  * Read-only view state. Nonce-free on purpose: which tab is showing changes

@@ -25,6 +25,9 @@ defined( 'ABSPATH' ) || exit;
  * inspects and corrects the Brain, not a way for a reader to read it.
  * Content is still shown with secrets redacted: extraction reads settings,
  * and a key that ended up in an entry must not be put on screen.
+ *
+ * The one exception is the Knowledgebase: only a site administrator reads it,
+ * so its copies in the store are left out for anyone else, as if not there.
  */
 final class KnowledgeController extends Controller {
 
@@ -101,7 +104,7 @@ final class KnowledgeController extends Controller {
 	 * @return \WP_REST_Response
 	 */
 	public function status() {
-		$coverage = Brain::repository()->coverage();
+		$coverage = self::visible_coverage();
 		$totals   = array(
 			'entries' => 0,
 			'drafts'  => 0,
@@ -151,6 +154,10 @@ final class KnowledgeController extends Controller {
 			'include_superseded' => true,
 		);
 
+		if ( ! self::reads_knowledgebase() ) {
+			$args['not_source_type'] = KnowledgeEntry::SOURCE_KNOWLEDGEBASE;
+		}
+
 		foreach ( array(
 			'source'  => 'source_type',
 			'section' => 'section',
@@ -184,7 +191,7 @@ final class KnowledgeController extends Controller {
 	public function entry( \WP_REST_Request $request ) {
 		$entry = Brain::repository()->find_by_id( (int) $request['id'] );
 
-		if ( ! $entry instanceof KnowledgeEntry ) {
+		if ( ! $entry instanceof KnowledgeEntry || ( KnowledgeEntry::SOURCE_KNOWLEDGEBASE === $entry->get_source_type() && ! self::reads_knowledgebase() ) ) {
 			return new \WP_Error( 'zorem_agent_brain_not_found', __( 'No such entry.', 'zorem-ai-agent-connector' ), array( 'status' => 404 ) );
 		}
 
@@ -207,7 +214,25 @@ final class KnowledgeController extends Controller {
 	 * @return \WP_REST_Response
 	 */
 	public function coverage() {
-		return rest_ensure_response( array( 'rows' => Brain::repository()->coverage() ) );
+		return rest_ensure_response( array( 'rows' => self::visible_coverage() ) );
+	}
+
+	/**
+	 * Whether the current user may read the Knowledgebase, the same rule as its own screen.
+	 */
+	private static function reads_knowledgebase(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Coverage, without the Knowledgebase for someone who may not read it.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function visible_coverage(): array {
+		$rows = Brain::repository()->coverage();
+
+		return self::reads_knowledgebase() ? $rows : array_values( array_filter( $rows, static fn ( array $row ): bool => KnowledgeEntry::SOURCE_KNOWLEDGEBASE !== $row['source'] ) );
 	}
 
 	/**

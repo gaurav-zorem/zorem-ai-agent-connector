@@ -11,6 +11,9 @@ namespace ZoremAgentBrain\V1\Admin;
 
 use ZoremAgentBrain\V1\Brain;
 use ZoremAgentBrain\V1\Host\HostRegistry;
+use ZoremAgentBrain\V1\Knowledgebase\Categories;
+use ZoremAgentBrain\V1\Knowledgebase\Entries;
+use ZoremAgentBrain\V1\Rest\KnowledgebaseController;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,9 +24,8 @@ defined( 'ABSPATH' ) || exit;
  * decides, once, on `admin_menu`:
  *
  * - **One host** — the screen appears under that host's menu.
- * - **Both** — it appears once, under AI Agent OS's menu, and Agent OS
- *   Experiences' menu gets a "Website Brain" item that links there. One
- *   editor, never two copies of the same settings drifting apart.
+ * - **Both** — it appears once, under AI Agent OS's menu only. The other
+ *   host's menu has no item for it (since kit 1.5.2; it used to link there).
  *
  * The kit is a library: it ships no design system of its own. A host passes
  * the location of its bundled ZUI copy, and the kit loads it on its page.
@@ -32,13 +34,16 @@ final class ScreenMount {
 
 	public const PAGE_SLUG = 'zorem-agent-brain';
 
+	/** The Knowledgebase's own menu item. */
+	public const KNOWLEDGEBASE_SLUG = 'zorem-agent-knowledgebase';
+
 	/** ZUI components the screens use that zui.css does not import yet. */
 	public const EXTRA_COMPONENTS = array( 'badge', 'filter-bar', 'note', 'table', 'pagination', 'actions-menu' );
 
 	/**
 	 * Mount requests by host slug.
 	 *
-	 * @var array<string, array{parent: string, zui_dir: string, zui_url: string}>
+	 * @var array<string, array{parent: string, zui_dir: string, zui_url: string, after: string}>
 	 */
 	private array $mounts = array();
 
@@ -48,6 +53,13 @@ final class ScreenMount {
 	 * @var string
 	 */
 	private string $hook_suffix = '';
+
+	/**
+	 * The Knowledgebase page's hook suffix, once added.
+	 *
+	 * @var string
+	 */
+	private string $knowledgebase_suffix = '';
 
 	/**
 	 * Whether the admin hooks are registered.
@@ -77,8 +89,9 @@ final class ScreenMount {
 	 * @param string $parent_slug The host's top-level menu slug.
 	 * @param string $zui_dir     Absolute path of the host's bundled ZUI copy (with trailing slash).
 	 * @param string $zui_url     URL of the same copy (with trailing slash).
+	 * @param string $after       Submenu slug the Knowledgebase comes right after, '' for last.
 	 */
-	public function mount( string $host, string $parent_slug, string $zui_dir, string $zui_url ): void {
+	public function mount( string $host, string $parent_slug, string $zui_dir, string $zui_url, string $after = '' ): void {
 		if ( ! isset( HostRegistry::KNOWN_HOSTS[ $host ] ) || '' === $parent_slug ) {
 			return;
 		}
@@ -87,6 +100,7 @@ final class ScreenMount {
 			'parent'  => $parent_slug,
 			'zui_dir' => trailingslashit( $zui_dir ),
 			'zui_url' => trailingslashit( $zui_url ),
+			'after'   => $after,
 		);
 
 		if ( ! $this->registered ) {
@@ -161,7 +175,7 @@ final class ScreenMount {
 	/**
 	 * Every mount request.
 	 *
-	 * @return array<string, array{parent: string, zui_dir: string, zui_url: string}>
+	 * @return array<string, array{parent: string, zui_dir: string, zui_url: string, after: string}>
 	 */
 	public function mounts(): array {
 		return $this->mounts;
@@ -179,7 +193,7 @@ final class ScreenMount {
 	}
 
 	/**
-	 * Add the page under the owner, and a link under every other host.
+	 * Add the page under the owner's menu, and nowhere else.
 	 */
 	public function add_pages(): void {
 		$owner = $this->owner();
@@ -199,21 +213,45 @@ final class ScreenMount {
 			array( $this, 'render' )
 		);
 
-		global $admin_page_hooks;
-
-		foreach ( $this->mounts as $host => $mount ) {
-			/*
-			 * A link only under a host with its own top-level menu, and not one
-			 * that shares the owner's menu (which already holds the one
-			 * Website Brain item).
-			 */
-			if ( $host === $owner || ! isset( $admin_page_hooks[ $mount['parent'] ] ) || $mount['parent'] === $this->mounts[ $owner ]['parent'] ) {
-				continue;
-			}
-
-			// A slug with ".php" in it is a link: this item opens the one editor.
-			add_submenu_page( $mount['parent'], $label, $label, Brain::CAPABILITY, 'admin.php?page=' . self::PAGE_SLUG );
+		if ( ! $this->has_knowledgebase() ) {
+			return;
 		}
+
+		$label = __( 'Knowledgebase', 'zorem-ai-agent-connector' );
+
+		$this->knowledgebase_suffix = (string) add_submenu_page(
+			$this->mounts[ $owner ]['parent'],
+			$label,
+			$label,
+			'manage_options',
+			self::KNOWLEDGEBASE_SLUG,
+			array( $this, 'render_knowledgebase' ),
+			$this->position_after( $this->mounts[ $owner ]['parent'], $this->mounts[ $owner ]['after'] )
+		);
+	}
+
+	/**
+	 * The place right after a submenu item, or null for last.
+	 *
+	 * @param string $parent_slug Top-level menu slug.
+	 * @param string $slug        Submenu slug.
+	 */
+	private function position_after( string $parent_slug, string $slug ): ?int {
+		global $submenu;
+
+		$at = array_search( $slug, array_column( (array) ( $submenu[ $parent_slug ] ?? array() ), 2 ), true );
+
+		return false === $at ? null : $at + 1;
+	}
+
+	/**
+	 * Whether this site shows the Knowledgebase: only where Agents OS runs.
+	 *
+	 * Its agents are the only readers it can be opened to. With AI Shopping
+	 * Assistant alone, nothing could ever read an entry.
+	 */
+	public function has_knowledgebase(): bool {
+		return isset( $this->mounts['ai-agent-os'] );
 	}
 
 	/**
@@ -222,6 +260,15 @@ final class ScreenMount {
 	 * @param string $hook_suffix Current admin page.
 	 */
 	public function enqueue( string $hook_suffix ): void {
+		if ( '' !== $this->knowledgebase_suffix && $hook_suffix === $this->knowledgebase_suffix ) {
+			$zui_url = $this->mounts[ $this->owner() ]['zui_url'];
+
+			self::enqueue_assets( $zui_url );
+			$this->enqueue_knowledgebase( $zui_url );
+
+			return;
+		}
+
 		if ( '' === $this->hook_suffix || $hook_suffix !== $this->hook_suffix ) {
 			return;
 		}
@@ -289,6 +336,48 @@ final class ScreenMount {
 	}
 
 	/**
+	 * The Knowledgebase screen's own style, script and data.
+	 *
+	 * @param string $zui_url The owner's ZUI URL.
+	 */
+	private function enqueue_knowledgebase( string $zui_url ): void {
+		$kit = self::kit_url();
+		$dir = trailingslashit( dirname( __DIR__, 3 ) ) . 'assets/';
+
+		wp_enqueue_style( 'zui-textarea', $zui_url . 'css/components/textarea.css', array( 'zui' ), Brain::version() );
+		wp_enqueue_style( 'zorem-agent-knowledgebase', $kit . 'assets/knowledgebase.css', array( 'zorem-agent-brain-admin', 'zui-textarea' ), Brain::version() . '.' . (int) @filemtime( $dir . 'knowledgebase.css' ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A missing file falls back to the kit version.
+		wp_enqueue_script( 'zorem-agent-knowledgebase', $kit . 'assets/knowledgebase.js', array( 'zui' ), Brain::version() . '.' . (int) @filemtime( $dir . 'knowledgebase.js' ), true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A missing file falls back to the kit version.
+
+		$data = array(
+			'root'  => esc_url_raw( rest_url( \ZoremAgentBrain\V1\Rest\Controller::NAMESPACE . '/knowledgebase' ) ),
+			'nonce' => wp_create_nonce( 'wp_rest' ),
+			'max'   => array(
+				'title'    => Entries::MAX_TITLE,
+				'content'  => Entries::MAX_CONTENT,
+				'note'     => Entries::MAX_NOTE,
+				'category' => Categories::MAX_NAME,
+			),
+			'state' => current_user_can( 'manage_options' ) ? KnowledgebaseController::state() : null,
+			'i18n'  => KnowledgebaseText::all(),
+		);
+
+		// Entry titles are typed by people: the HEX flags keep "</script>" in one from ending the script.
+		wp_add_inline_script( 'zorem-agent-knowledgebase', 'window.zoremAgentKb = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	}
+
+	/**
+	 * Render the Knowledgebase.
+	 */
+	public function render_knowledgebase(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( Brain::CAPABILITY ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage the Knowledgebase.', 'zorem-ai-agent-connector' ), 403 );
+		}
+
+		$this->load_icons();
+		Screen::view( 'knowledgebase', array() );
+	}
+
+	/**
 	 * Render the screen for the owner.
 	 */
 	public function render(): void {
@@ -296,19 +385,26 @@ final class ScreenMount {
 			wp_die( esc_html__( 'You do not have permission to manage the Website Brain.', 'zorem-ai-agent-connector' ), 403 );
 		}
 
-		$mount = $this->mounts[ $this->owner() ] ?? null;
-
-		if ( null !== $mount && is_readable( $mount['zui_dir'] . 'icons.php' ) ) {
-			require_once $mount['zui_dir'] . 'icons.php';
-		}
+		$this->load_icons();
 
 		( new Screen() )->render( isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab selection.
 	}
 
 	/**
+	 * Load the icons of the owner's ZUI copy.
+	 */
+	private function load_icons(): void {
+		$mount = $this->mounts[ $this->owner() ] ?? null;
+
+		if ( null !== $mount && is_readable( $mount['zui_dir'] . 'icons.php' ) ) {
+			require_once $mount['zui_dir'] . 'icons.php';
+		}
+	}
+
+	/**
 	 * The URL of the loaded kit copy (inside whichever host bundled it).
 	 */
-	private static function kit_url(): string {
+	public static function kit_url(): string {
 		$dir = defined( 'ZOREM_AGENT_BRAIN_DIR' ) ? (string) ZOREM_AGENT_BRAIN_DIR : trailingslashit( dirname( __DIR__, 3 ) );
 
 		return trailingslashit( plugins_url( '', $dir . 'brain.php' ) );

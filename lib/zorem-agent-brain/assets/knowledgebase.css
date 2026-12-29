@@ -1,0 +1,533 @@
+/**
+ * The Knowledgebase screen: only what the ZUI library has no component for.
+ */
+
+.zui-scope.zorem-kb {
+	min-height: 100%;
+	background: var(--zui-bg);
+	font-family: var(--zui-font);
+	font-size: 14px;
+	color: var(--zui-text);
+}
+
+.zui-scope.zorem-kb * {
+	box-sizing: border-box;
+}
+
+.zui-scope.zorem-kb p,
+.zui-scope.zorem-kb h2 {
+	margin: 0;
+}
+
+.zui-scope.zorem-kb button {
+	font-family: inherit;
+}
+
+.zui-scope.zorem-kb [hidden] {
+	display: none !important;
+}
+
+.zui-scope .zorem-kb__body {
+	padding: 24px;
+	display: grid;
+	gap: 24px;
+}
+
+.zui-scope .zorem-kb__btn {
+	white-space: nowrap;
+	flex: none;
+}
+
+.zui-scope .zorem-kb__lock {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.zui-scope .zorem-kb__lock svg {
+	flex: none;
+}
+
+.zui-scope .zorem-kb__cols {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.zui-scope .zorem-kb__cats {
+	padding: 20px 16px;
+	display: grid;
+	gap: 4px;
+}
+
+.zui-scope .zorem-kb__cats h2,
+.zui-scope .zorem-kb__sidecard h2 {
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.zui-scope .zorem-kb__cats h2 {
+	padding: 0 10px 8px;
+}
+
+.zui-scope .zorem-kb__catbtn {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 9px 10px;
+	border: 0;
+	background: none;
+	border-radius: 8px;
+	font-size: 13px;
+	color: var(--zui-text-soft);
+	cursor: pointer;
+	text-align: start;
+}
+
+.zui-scope .zorem-kb__catbtn:hover {
+	background: var(--zui-bg);
+}
+
+.zui-scope .zorem-kb__catbtn.is-on {
+	background: var(--zui-primary-50);
+	color: var(--zui-primary-600);
+	font-weight: 600;
+}
+
+.zui-scope .zorem-kb__catbtn span {
+	color: #64748b;
+	font-weight: 500;
+}
+
+.zui-scope .zorem-kb__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	padding: 16px;
+	border-bottom: 1px solid var(--zui-border);
+}
+
+.zui-scope.zorem-kb .zui-segmented__item {
+	white-space: nowrap;
+	color: #64748b;
+}
+
+.zui-scope.zorem-kb .zui-segmented__item.is-active {
+	color: var(--zui-primary-600);
+}
+
+.zui-scope .zorem-kb__search {
+	position: relative;
+	flex: 1 1 180px;
+	display: block;
+}
+
+.zui-scope .zorem-kb__search svg {
+	position: absolute;
+	inset-inline-start: 12px;
+	top: 12px;
+	color: #64748b;
+}
+
+.zui-scope .zorem-kb__search .zui-input {
+	max-width: none;
+	padding-inline-start: 36px;
+}
+
+.zui-scope .zorem-kb__hint {
+	padding: 10px 16px;
+	font-size: 12px;
+	color: #566074;
+	background: var(--zui-bg);
+}
+
+.zui-scope .zorem-kb__row {
+	display: grid;
+	grid-template-columns: 18px minmax(0, 1.4fr) minmax(90px, 0.4fr) 92px 140px 30px;
+	align-items: center;
+	gap: 14px;
+	padding: 14px 16px;
+	border-top: 1px solid var(--zui-divider);
+}
+
+.zui-scope .zorem-kb__row:first-child {
+	border-top: 0;
+}
+
+/* With the host's own status beside Published or Draft. */
+.zui-scope .zorem-kb__row--more {
+	grid-template-columns: 18px minmax(0, 1.4fr) minmax(80px, 0.4fr) 88px 130px 140px 30px;
+}
+
+.zui-scope .zorem-kb__row:hover {
+	background: var(--zui-bg);
+}
+
+.zui-scope .zorem-kb__row.is-drag {
+	opacity: 0.4;
+}
+
+.zui-scope .zorem-kb__row.is-over {
+	box-shadow: inset 0 2px 0 var(--zui-primary);
+}
+
+.zui-scope .zorem-kb__grip {
+	color: #94a3b8;
+	cursor: grab;
+	display: flex;
+}
+
+.zui-scope .zorem-kb__grip.is-off {
+	visibility: hidden;
+}
+
+.zui-scope .zorem-kb__main {
+	display: grid;
+	gap: 4px;
+}
+
+.zui-scope .zorem-kb__main p {
+	font-size: 12px;
+	color: #566074;
+}
+
+.zui-scope .zorem-kb__title {
+	border: 0;
+	background: none;
+	padding: 0;
+	text-align: start;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--zui-text);
+	cursor: pointer;
+}
+
+.zui-scope .zorem-kb__title:hover {
+	color: var(--zui-primary);
+}
+
+.zui-scope .zorem-kb__ver {
+	display: inline-block;
+	padding: 1px 7px;
+	border: 1px solid var(--zui-border);
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #475569;
+	background: #fff;
+	margin-inline-end: 4px;
+}
+
+.zui-scope .zorem-kb__cat,
+.zui-scope .zorem-kb__by {
+	font-size: 12px;
+	color: #475569;
+}
+
+.zui-scope .zorem-kb__by small {
+	display: block;
+	color: #64748b;
+	font-size: 12px;
+	margin-block-start: 2px;
+}
+
+.zui-scope .zorem-kb__none,
+.zui-scope .zorem-kb__empty {
+	padding: 48px 24px;
+	text-align: center;
+	display: grid;
+	gap: 8px;
+	justify-items: center;
+}
+
+.zui-scope .zorem-kb__empty {
+	gap: 14px;
+	padding: 72px 24px;
+}
+
+.zui-scope .zorem-kb__empty h2 {
+	font-size: 20px;
+}
+
+.zui-scope .zorem-kb__empty p {
+	max-width: 52ch;
+	color: #566074;
+	line-height: 1.5;
+}
+
+.zui-scope .zorem-kb__empty .zorem-kb__lock {
+	font-size: 12px;
+	max-width: none;
+}
+
+.zui-scope .zorem-kb__emptyicon {
+	display: grid;
+	place-items: center;
+	width: 56px;
+	height: 56px;
+	border-radius: 16px;
+	background: #dbeafe;
+	color: #2563eb;
+}
+
+.zui-scope .zorem-kb__edithead {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.zui-scope .zorem-kb__editcols {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	gap: 24px;
+	align-items: start;
+}
+
+.zui-scope .zorem-kb__editor {
+	padding: 24px;
+	display: grid;
+	gap: 20px;
+}
+
+.zui-scope .zorem-kb__editor .zui-input,
+.zui-scope .zorem-kb__side .zui-input {
+	max-width: none;
+}
+
+.zui-scope .zorem-kb__mdbar {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.zui-scope .zorem-kb__mdbar .zui-segmented {
+	margin-inline-start: auto;
+}
+
+.zui-scope .zorem-kb__tools {
+	display: flex;
+	gap: 4px;
+}
+
+.zui-scope .zorem-kb__tools button {
+	min-width: 32px;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid var(--zui-border);
+	background: #fff;
+	border-radius: 8px;
+	font-size: 12px;
+	color: #475569;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.zui-scope .zorem-kb__textarea {
+	min-height: 340px;
+	padding: 14px;
+	font-size: 13px;
+	line-height: 1.6;
+}
+
+.zui-scope .zorem-kb__preview {
+	min-height: 340px;
+	padding: 14px 18px;
+	border: 1px solid var(--zui-border);
+	border-radius: 8px;
+	line-height: 1.6;
+}
+
+.zui-scope .zorem-kb__preview h2 {
+	font-size: 17px;
+	margin: 14px 0 6px;
+}
+
+.zui-scope .zorem-kb__preview h2:first-child {
+	margin-block-start: 0;
+}
+
+.zui-scope .zorem-kb__preview p {
+	margin: 0 0 10px;
+}
+
+.zui-scope .zorem-kb__preview ul {
+	margin: 0 0 10px;
+	padding-inline-start: 22px;
+	list-style: disc;
+}
+
+.zui-scope.zorem-kb .zui-note svg {
+	flex: none;
+	margin-block-start: 2px;
+	color: #b45309;
+}
+
+.zui-scope .zorem-kb__side {
+	display: grid;
+	gap: 24px;
+}
+
+.zui-scope .zorem-kb__sidecard {
+	padding: 20px;
+	display: grid;
+	gap: 14px;
+}
+
+.zui-scope .zorem-kb__small {
+	font-size: 12px;
+	color: #566074;
+	line-height: 1.5;
+}
+
+.zui-scope .zorem-kb__sidebtns {
+	display: flex;
+	gap: 8px;
+}
+
+.zui-scope .zorem-kb__sidebtns .zorem-kb__btn {
+	flex: 1 1 auto;
+	justify-content: center;
+}
+
+.zui-scope.zorem-kb .zui-select-wrap,
+.zui-scope.zorem-kb .zui-select {
+	max-width: none;
+}
+
+.zui-scope .zorem-kb__catrows {
+	display: grid;
+	gap: 8px;
+}
+
+.zui-scope .zorem-kb__catrows > div {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 62px auto;
+	gap: 10px;
+	align-items: center;
+	font-size: 12px;
+	color: #566074;
+}
+
+.zui-scope .zorem-kb__catrows .zorem-kb__btn {
+	padding: 9px 11px;
+}
+
+.zui-scope .zorem-kb__catrows button:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.zui-scope .zorem-kb__addcat {
+	display: flex;
+	gap: 10px;
+}
+
+@media ( max-width: 1100px ) {
+	.zui-scope .zorem-kb__cols,
+	.zui-scope .zorem-kb__editcols {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media ( max-width: 700px ) {
+	.zui-scope .zorem-kb__row {
+		grid-template-columns: 18px minmax(0, 1fr) auto 30px;
+	}
+
+	/* The host's status says more here than Published or Draft. */
+	.zui-scope .zorem-kb__row--more .zorem-kb__status {
+		display: none;
+	}
+
+	.zui-scope .zorem-kb__cat,
+	.zui-scope .zorem-kb__by {
+		display: none;
+	}
+}
+
+.zui-scope .zorem-kb__lock .zui-icon {
+	width: 13px;
+	height: 13px;
+}
+
+.zui-scope .zorem-kb__row:nth-last-child(-n+3) .zui-actions-menu {
+	bottom: 100%;
+	margin-block: 0 4px;
+}
+
+.zui-scope .zorem-kb__row:first-child .zui-actions-menu,
+.zui-scope .zorem-kb__row:nth-child(2) .zui-actions-menu {
+	bottom: auto;
+	margin-block: 4px 0;
+}
+
+.zui-scope .zorem-kb__link {
+	justify-self: start;
+	align-self: flex-start;
+	border: 0;
+	background: none;
+	padding: 0;
+	font-size: 12px;
+	color: var(--zui-primary-600);
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+.zui-scope .zorem-kb__addcat .zui-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.zui-scope .zorem-kb__cats > .zorem-kb__btn {
+	margin-block-start: 12px;
+	justify-content: center;
+}
+
+/* The line an entry lands on when it is dropped. */
+.zui-scope .zorem-kb__rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.zui-scope .zorem-kb__row {
+	margin: 0;
+}
+
+.zui-scope .zorem-kb__row.is-above {
+	box-shadow: inset 0 2px 0 var(--zui-primary);
+}
+
+.zui-scope .zorem-kb__row.is-below {
+	box-shadow: inset 0 -2px 0 var(--zui-primary);
+}
+
+.zui-scope .zorem-kb__title,
+.zui-scope .zorem-kb__main p,
+.zui-scope .zorem-kb__by,
+.zui-scope .zorem-kb__cat,
+.zui-scope .zorem-kb__preview {
+	overflow-wrap: anywhere;
+}
+
+.zui-scope .zorem-kb__edithead h2 {
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.zui-scope .zorem-kb__sidecard .zui-btn-danger {
+	justify-self: start;
+}
+
+.zui-scope.zorem-kb [aria-busy="true"] {
+	cursor: progress;
+}
+
+@media ( max-width: 782px ) {
+	.zui-scope .zorem-kb__body {
+		padding: 16px;
+	}
+}

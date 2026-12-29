@@ -1,13 +1,7 @@
-jQuery( ".ud-checkbox li" ).on("click", function (e) { 
-    // alert(zorem_tracking_data.plugin_slug_with_hyphens);
-    var slug = zorem_tracking_data.plugin_slug_with_hyphens
-	var ast_optin_email_notification = jQuery("#" + slug + "_optin_email_notification").prop("checked");
-    var ast_enable_usage_data = jQuery("#" + slug + "_enable_usage_data").prop("checked");
-	if ( false == ast_optin_email_notification && false == ast_enable_usage_data ) {
-		jQuery('.submit_usage_data').prop("disabled", true);
-	} else {
-		jQuery('.submit_usage_data').prop("disabled", false);
-	}
+/* Allow & Continue works only with a tick. Reads the box itself, so several Zorem plugins can share this file. */
+jQuery(document).on("change", ".ud-checkbox input[type=checkbox]", function(){
+	var box = jQuery(this).closest(".ud-box-container");
+	box.find(".submit_usage_data").prop("disabled", 0 === box.find(".ud-checkbox input[type=checkbox]:checked").length);
 });
 
 /**

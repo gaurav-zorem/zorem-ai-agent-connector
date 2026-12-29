@@ -44,7 +44,7 @@ final class AuthorizationRequest {
 	 * refuses the request unless each one is a value this server can act on.
 	 * The two that are only ever handed back to the client — `redirect_uri`,
 	 * matched against what the client published, and `state`, round-tripped
-	 * verbatim — are cleaned the same way as the rest.
+	 * verbatim — lose only what may never be in a header (clean_state()).
 	 *
 	 * @var array<string, string>
 	 */
@@ -60,7 +60,7 @@ final class AuthorizationRequest {
 		 * refused every correct request and broke sign-in outright.
 		 */
 		'code_challenge_method' => 'sanitize_text_field',
-		'state'                 => 'sanitize_text_field',
+		'state'                 => array( self::class, 'clean_state' ),
 		'resource'              => 'sanitize_url',
 	);
 
@@ -73,6 +73,11 @@ final class AuthorizationRequest {
 	 * in a form and write into a redirect.
 	 */
 	private const MAX_LENGTH = 1024;
+
+	/**
+	 * The longest `state` accepted. Some apps keep a signed bundle in it, and a shortened one never matches.
+	 */
+	private const STATE_MAX_LENGTH = 4096;
 
 	/**
 	 * The resolved client.
@@ -118,7 +123,7 @@ final class AuthorizationRequest {
 				$value     = (string) call_user_func( $sanitizer, $value );
 			}
 
-			$params[ $key ] = mb_substr( $value, 0, self::MAX_LENGTH );
+			$params[ $key ] = mb_substr( $value, 0, 'state' === $key ? self::STATE_MAX_LENGTH : self::MAX_LENGTH );
 		}
 
 		$client = $resolver->resolve( $params['client_id'] );
@@ -130,9 +135,10 @@ final class AuthorizationRequest {
 		/*
 		 * Exact string match against what the client published (S7). No
 		 * prefix match, no normalisation: a redirect URI that differs by one
-		 * character is a different destination.
+		 * character is a different destination. The one exception is the port
+		 * of this computer's own address; see is_published_redirect().
 		 */
-		if ( '' === $params['redirect_uri'] || ! in_array( $params['redirect_uri'], $client['redirect_uris'], true ) ) {
+		if ( '' === $params['redirect_uri'] || ! self::is_published_redirect( $params['redirect_uri'], $client['redirect_uris'] ) ) {
 			return new \WP_Error(
 				'ai_agent_os_oauth_invalid_redirect',
 				__( 'The client asked to be sent back to an address it has not published. Nothing was sent.', 'zorem-ai-agent-connector' )
@@ -159,6 +165,68 @@ final class AuthorizationRequest {
 		}
 
 		return $request;
+	}
+
+	/**
+	 * Keep `state` as the app sent it.
+	 *
+	 * The app compares it with the value it kept, so it goes back unchanged.
+	 * sanitize_text_field() would strip `%2B` and anything tag-like. Only
+	 * characters RFC 6749 does not allow in it (control characters, anything
+	 * outside printable ASCII) are removed; it is escaped where it is printed
+	 * and encoded where it goes into an address.
+	 *
+	 * @param mixed $value The value as received, unslashed.
+	 */
+	public static function clean_state( $value ): string {
+		return is_scalar( $value ) ? (string) preg_replace( '/[^\x20-\x7E]/', '', (string) $value ) : '';
+	}
+
+	/**
+	 * Whether the client published this redirect address.
+	 *
+	 * Compared character by character, except that the port may differ when
+	 * the address is this computer's own (localhost, 127.0.0.1, ::1): a desktop
+	 * app listens on whichever port is free, and RFC 8252 §7.3 says any port
+	 * must be accepted there.
+	 *
+	 * @param string             $asked     The address asked for.
+	 * @param array<int, string> $published The client's addresses.
+	 */
+	private static function is_published_redirect( string $asked, array $published ): bool {
+		if ( in_array( $asked, $published, true ) ) {
+			return true;
+		}
+
+		$asked = self::without_loopback_port( $asked );
+
+		if ( null === $asked ) {
+			return false;
+		}
+
+		foreach ( $published as $uri ) {
+			if ( self::without_loopback_port( $uri ) === $asked ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * A plain-http address of this computer with its port taken out, or null for any other address.
+	 *
+	 * The pattern allows no user name in front of the host, so
+	 * `http://localhost:1@example.com` is not one.
+	 *
+	 * @param string $uri Redirect address.
+	 */
+	private static function without_loopback_port( string $uri ): ?string {
+		if ( ! preg_match( '#^http://(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?((?:[/?][^\#]*)?)$#', $uri, $parts ) ) {
+			return null;
+		}
+
+		return 'http://' . $parts[1] . $parts[2];
 	}
 
 	/**
@@ -242,12 +310,11 @@ final class AuthorizationRequest {
 		}
 
 		/*
-		 * `add_query_arg()` encodes what it is given. Encoding first as well
-		 * sent the client `state=a%2Bb` for a state of `a+b` — a value that no
-		 * longer matches the one it generated, which is the whole use of
-		 * `state` as a CSRF defence.
+		 * `add_query_arg()` does not encode the values it is given, so each is
+		 * encoded here, once. Unencoded, a state of `a+b==` reached the client
+		 * as `a b==`, which no longer matches the one it generated.
 		 */
-		return add_query_arg( $args, $this->params['redirect_uri'] );
+		return add_query_arg( array_map( 'rawurlencode', $args ), $this->params['redirect_uri'] );
 	}
 
 	/**

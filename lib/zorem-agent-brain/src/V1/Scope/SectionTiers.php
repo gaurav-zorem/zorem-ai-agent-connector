@@ -63,6 +63,7 @@ final class SectionTiers {
 		KnowledgeEntry::SECTION_HOOKS,
 		KnowledgeEntry::SECTION_REST,
 		KnowledgeEntry::SECTION_CPTS,
+		KnowledgeEntry::SECTION_KNOWLEDGEBASE,
 	);
 
 	/**

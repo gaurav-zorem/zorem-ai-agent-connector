@@ -12,7 +12,7 @@ namespace AiAgentOs\Abilities\Cpt;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Access;
-
+use AiAgentOs\Abilities\Support\OwnTools;
 use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\PostWriter;
 use AiAgentOs\Abilities\Support\Schema;
@@ -60,6 +60,9 @@ final class CreateCptItem {
 	public static function execute( $input = null ) {
 		$input = is_array( $input ) ? $input : array();
 
-		return PostWriter::create( sanitize_key( (string) ( $input['post_type'] ?? '' ) ), $input );
+		$post_type = sanitize_key( (string) ( $input['post_type'] ?? '' ) );
+		$refused   = OwnTools::refusal( $post_type, OwnTools::CREATE );
+
+		return null !== $refused ? $refused : PostWriter::create( $post_type, $input );
 	}
 }

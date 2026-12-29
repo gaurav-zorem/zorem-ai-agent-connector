@@ -11,6 +11,7 @@ namespace ZoremAgentBrain\V1\Rest;
 
 use ZoremAgentBrain\V1\Ai\ConsentLedger;
 use ZoremAgentBrain\V1\Ai\CredentialStore;
+use ZoremAgentBrain\V1\Ai\KeyCheck;
 use ZoremAgentBrain\V1\Ai\ModelChoice;
 use ZoremAgentBrain\V1\Ai\ModelGateway;
 use ZoremAgentBrain\V1\Ai\ProviderResolver;
@@ -105,6 +106,18 @@ final class ReviewController extends Controller {
 				'model'    => array(
 					'type'      => 'string',
 					'maxLength' => 120,
+				),
+			)
+		);
+		$this->route(
+			'/provider/check',
+			\WP_REST_Server::CREATABLE,
+			array( $this, 'check' ),
+			array(
+				'provider' => array(
+					'type'     => 'string',
+					'enum'     => ProviderResolver::known_providers(),
+					'required' => true,
 				),
 			)
 		);
@@ -241,15 +254,59 @@ final class ReviewController extends Controller {
 	}
 
 	/**
-	 * Store the site's key. Answers with its description, never the key.
+	 * Store the site's key, once its provider accepts it. Answers with its description, never the key.
+	 *
+	 * A refused key is not stored, so the one that was there keeps working. When
+	 * the provider cannot be asked, the key is stored and `notice` says so.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function store_key( \WP_REST_Request $request ) {
-		$stored = Brain::get( CredentialStore::class )->store( (string) $request['provider'], (string) $request['key'], get_current_user_id() );
+		$provider = (string) $request['provider'];
+		$key      = trim( (string) $request['key'] );
+		$store    = Brain::get( CredentialStore::class );
+		$refused  = $store->refuses( $provider, $key );
 
-		return $this->respond( is_wp_error( $stored ) ? $stored : Brain::get( CredentialStore::class )->describe( (string) $request['provider'] ) );
+		if ( null !== $refused ) {
+			return $this->respond( $refused );
+		}
+
+		$state = Brain::get( ModelGateway::class )->check_key( $provider, $key );
+
+		if ( KeyCheck::REJECTED === $state ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_key_rejected', ModelGateway::rejected_message( $provider ) . ' ' . __( 'It was not saved.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
+		}
+
+		$before = Brain::get( ProviderResolver::class )->resolve();
+		$stored = $store->store( $provider, $key, get_current_user_id() );
+
+		if ( is_wp_error( $stored ) ) {
+			return $this->respond( $stored );
+		}
+
+		Brain::get( ProviderResolver::class )->keep( $before );
+
+		// Remembered for the key in use, which is another one when wp-config.php or Connectors has a key too.
+		if ( ProviderResolver::SOURCE_BRAIN === Brain::get( ProviderResolver::class )->resolve_for( $provider )['source'] ) {
+			KeyCheck::record( $provider, Brain::get( ProviderResolver::class )->key_id( $provider ), $state );
+		}
+
+		ModelChoice::flush( $provider );
+
+		// The click waits for the list, so the screen that follows has it.
+		if ( KeyCheck::ACCEPTED === $state ) {
+			ModelChoice::ask( $provider );
+		}
+
+		$answer = $store->describe( $provider );
+
+		if ( KeyCheck::UNKNOWN === $state ) {
+			/* translators: %s: AI name, such as "DeepSeek". */
+			$answer['notice'] = sprintf( __( 'Saved, but %s could not be reached to check the key. Click Test in a few minutes.', 'zorem-ai-agent-connector' ), ProviderResolver::label( $provider ) );
+		}
+
+		return $this->respond( $answer );
 	}
 
 	/**
@@ -265,6 +322,7 @@ final class ReviewController extends Controller {
 		$provider = (string) $request['provider'];
 
 		Brain::get( CredentialStore::class )->forget( $provider );
+		ModelChoice::flush( $provider );
 
 		$default = ProviderResolver::default_provider();
 
@@ -288,9 +346,38 @@ final class ReviewController extends Controller {
 			return new \WP_Error( 'zorem_agent_brain_ai_not_connected', __( 'Connect this AI first.', 'zorem-ai-agent-connector' ), array( 'status' => 400 ) );
 		}
 
+		if ( KeyCheck::REJECTED === KeyCheck::state( $provider, Brain::get( ProviderResolver::class )->key_id( $provider ) ) ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_key_rejected', ModelGateway::rejected_message( $provider ), array( 'status' => 400 ) );
+		}
+
 		$saved = ProviderResolver::set_default( $provider );
 
 		return $this->respond( is_wp_error( $saved ) ? $saved : array( 'default' => $provider ) );
+	}
+
+	/**
+	 * Ask a provider about the key in use and its models, for a screen that is already shown.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return \WP_REST_Response
+	 */
+	public function check( \WP_REST_Request $request ) {
+		$provider = (string) $request['provider'];
+		$key_id   = Brain::get( ProviderResolver::class )->key_id( $provider );
+		$known    = static fn (): array => array( KeyCheck::state( $provider, $key_id ), ModelChoice::models( $provider ) );
+		$before   = $known();
+
+		// Another tab, or the background event, may have asked since the screen was made.
+		if ( '' !== $key_id && ( KeyCheck::due( $provider, $key_id ) || ModelChoice::due( $provider ) ) ) {
+			ModelChoice::ask( $provider );
+		}
+
+		return rest_ensure_response(
+			array(
+				'state'   => KeyCheck::state( $provider, $key_id ),
+				'changed' => $known() !== $before,
+			)
+		);
 	}
 
 	/**
@@ -306,6 +393,15 @@ final class ReviewController extends Controller {
 			$model = '';
 		}
 
-		return rest_ensure_response( Brain::get( ModelGateway::class )->test( (string) $request['provider'], trim( (string) $request['key'] ), $model ) );
+		$provider = (string) $request['provider'];
+		$key      = trim( (string) $request['key'] );
+		$key_id   = Brain::get( ProviderResolver::class )->key_id( $provider );
+		$before   = KeyCheck::state( $provider, $key_id );
+		$result   = Brain::get( ModelGateway::class )->test( $provider, $key, $model );
+
+		// The key in use turned out to work, or to have stopped working: the screen shows something else now.
+		$result['changed'] = '' === $key && KeyCheck::state( $provider, $key_id ) !== $before;
+
+		return rest_ensure_response( $result );
 	}
 }

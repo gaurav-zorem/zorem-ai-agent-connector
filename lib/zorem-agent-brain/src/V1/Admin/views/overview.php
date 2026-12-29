@@ -42,6 +42,14 @@ $zorem_agent_brain_tiles = array(
 	array( (int) $zorem_agent_brain_status['totals']['tokens'], __( 'Approximate size, in tokens', 'zorem-ai-agent-connector' ), '' ),
 );
 
+// Where the Knowledgebase is shown its tile takes the place of the size, which says little to a merchant.
+$zorem_agent_brain_kb = \ZoremAgentBrain\V1\Brain::screens()->has_knowledgebase();
+
+if ( $zorem_agent_brain_kb ) {
+	array_pop( $zorem_agent_brain_tiles );
+	array_splice( $zorem_agent_brain_tiles, 3, 0, array( array( (int) $zorem_agent_brain_summary['knowledgebase'], __( 'Knowledgebase entries', 'zorem-ai-agent-connector' ), '' ) ) );
+}
+
 /*
  * Items shown before "Show all" (12 fills rows of 2, 3 or 4): a store that chose many pages (78 on one live
  * store) would otherwise push everything below off the screen.
@@ -149,6 +157,27 @@ foreach ( \ZoremAgentBrain\V1\Brain::hosts()->all() as $zorem_agent_brain_host_i
 			<?php endforeach; ?>
 		</div>
 	</div>
+
+	<?php if ( $zorem_agent_brain_kb && current_user_can( 'manage_options' ) ) : ?>
+		<div class="zui-card zorem-brain__card">
+			<div class="zui-card__body zorem-brain__cardhead zorem-brain__kb">
+				<div>
+					<h2 class="zui-card__title"><?php esc_html_e( 'Knowledgebase', 'zorem-ai-agent-connector' ); ?></h2>
+					<p class="zorem-brain__cardsub">
+						<?php
+						if ( (int) $zorem_agent_brain_summary['knowledgebase'] > 0 ) {
+							/* translators: %s: number of entries. */
+							echo esc_html( sprintf( _n( '%s published entry every agent can read. Drafts are not included.', '%s published entries every agent can read. Drafts are not included.', (int) $zorem_agent_brain_summary['knowledgebase'], 'zorem-ai-agent-connector' ), number_format_i18n( (int) $zorem_agent_brain_summary['knowledgebase'] ) ) );
+						} else {
+							esc_html_e( 'Facts you write yourself, for your agents to look up. No entry is published yet.', 'zorem-ai-agent-connector' );
+						}
+						?>
+					</p>
+				</div>
+				<a class="zui-btn-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=' . ScreenMount::KNOWLEDGEBASE_SLUG ) ); ?>"><?php esc_html_e( 'Open Knowledgebase', 'zorem-ai-agent-connector' ); ?></a>
+			</div>
+		</div>
+	<?php endif; ?>
 
 	<?php /* ---- The shared store, in one line of facts. ---- */ ?>
 	<div class="zui-card zorem-brain__card">

@@ -63,7 +63,8 @@ final class Cron {
 
 	/**
 	 * The scheduled events and how often each runs: the daily clean-up, where
-	 * the sign-in store removes expired tokens (OAuthStore).
+	 * the sign-in store removes expired tokens (OAuthStore) and the Activity Log
+	 * its entries older than seven days (ActivityRepository).
 	 *
 	 * @return array<string, string> Event => recurrence.
 	 */

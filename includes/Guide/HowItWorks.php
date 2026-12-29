@@ -36,7 +36,7 @@ final class HowItWorks {
 				'text'    => __( 'Agents OS sits between your AI app and your site. The AI app never gets your password. It works through an agent, and the agent can only use the tools you allowed.', 'zorem-ai-agent-connector' ),
 				'example' => __( 'You ask Claude “Which orders are unpaid?”. Claude asks your site through the Admin Assistant; the site checks it may read orders, then answers.', 'zorem-ai-agent-connector' ),
 				'points'  => array(
-					__( 'In Pro: every action is saved in the Activity Log.', 'zorem-ai-agent-connector' ),
+					__( 'The Activity Log shows what the agent did in the last 7 days, without customer details. In Pro: up to a year, with the full request and reply.', 'zorem-ai-agent-connector' ),
 				),
 			),
 			array(
@@ -63,7 +63,7 @@ final class HowItWorks {
 			array(
 				'key'     => 'skills',
 				'title'   => __( 'Skills & Website Brain', 'zorem-ai-agent-connector' ),
-				'text'    => __( 'Skills are short instructions that tell an agent how you like things done. The Website Brain is what agents know about your store: your products, pages and policies.', 'zorem-ai-agent-connector' ),
+				'text'    => __( 'Skills are short instructions that tell an agent how you like things done. The Website Brain is what agents know about your site: the pages you choose, your store’s policies and settings, and your plugins. Products and orders are looked up live with the agent’s tools.', 'zorem-ai-agent-connector' ),
 				'example' => __( 'A skill says “Reply in a friendly tone and sign as the Support team”. The Website Brain answers “Do you ship to Canada?” from your shipping page.', 'zorem-ai-agent-connector' ),
 				'points'  => array(
 					__( 'You can write one skill; edit it any time.', 'zorem-ai-agent-connector' ),

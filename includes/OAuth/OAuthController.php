@@ -301,7 +301,7 @@ final class OAuthController {
 			}
 		}
 
-		$method = (string) ( $body['token_endpoint_auth_method'] ?? 'none' );
+		$method = self::text( $body, 'token_endpoint_auth_method', 'none' );
 
 		/*
 		 * Basic is answered with post. WordPress core treats a Basic header as
@@ -322,7 +322,7 @@ final class OAuthController {
 
 		foreach ( (array) ( $body['grant_types'] ?? array() ) as $grant_type ) {
 			if ( ! in_array( $grant_type, array( 'authorization_code', 'refresh_token' ), true ) ) {
-				$this->refusals->record( Decision::OAUTH_REGISTRATION_INVALID, $name, $first, 'Unsupported grant type: ' . mb_substr( (string) $grant_type, 0, 60 ) . '.' );
+				$this->refusals->record( Decision::OAUTH_REGISTRATION_INVALID, $name, $first, 'Unsupported grant type: ' . mb_substr( is_string( $grant_type ) ? $grant_type : 'not a string', 0, 60 ) . '.' );
 
 				return $this->oauth_error( 'invalid_client_metadata', 'Unsupported grant type.' );
 			}
@@ -378,7 +378,7 @@ final class OAuthController {
 
 		$body  = $request->get_body_params();
 		$body  = array() !== $body ? $body : (array) $request->get_json_params();
-		$grant = (string) ( $body['grant_type'] ?? '' );
+		$grant = self::text( $body, 'grant_type' );
 
 		if ( 'authorization_code' === $grant ) {
 			return $this->log_token_refusal( $this->exchange_code( $body ), $body );
@@ -410,14 +410,14 @@ final class OAuthController {
 			return $response;
 		}
 
-		$client_id = (string) ( $body['client_id'] ?? '' );
+		$client_id = self::text( $body, 'client_id' );
 		$known     = $this->store->find_client( $client_id );
 
 		$this->refusals->record(
 			Decision::OAUTH_INVALID_REQUEST,
 			null !== $known && '' !== $known['client_name'] ? $known['client_name'] : $client_id,
-			(string) ( $body['redirect_uri'] ?? '' ),
-			'At the token endpoint (' . (string) ( $body['grant_type'] ?? '' ) . '): ' . (string) ( $data['error'] ?? '' ) . ' — ' . (string) ( $data['error_description'] ?? '' )
+			self::text( $body, 'redirect_uri' ),
+			'At the token endpoint (' . self::text( $body, 'grant_type' ) . '): ' . (string) ( $data['error'] ?? '' ) . ' — ' . (string) ( $data['error_description'] ?? '' )
 		);
 
 		return $response;
@@ -429,7 +429,7 @@ final class OAuthController {
 	 * @param array<string, mixed> $body Body parameters.
 	 */
 	private function exchange_code( array $body ): \WP_REST_Response {
-		$row = $this->store->find( (string) ( $body['code'] ?? '' ), OAuthStore::TYPE_CODE );
+		$row = $this->store->find( self::text( $body, 'code' ), OAuthStore::TYPE_CODE );
 
 		if ( null === $row ) {
 			return $this->oauth_error( 'invalid_grant', 'Unknown authorization code.' );
@@ -460,15 +460,15 @@ final class OAuthController {
 			return $this->oauth_error( 'invalid_grant', 'This code was issued to a different client.' );
 		}
 
-		if ( (string) ( $body['redirect_uri'] ?? '' ) !== (string) $row['redirect_uri'] ) {
+		if ( self::text( $body, 'redirect_uri' ) !== (string) $row['redirect_uri'] ) {
 			return $this->oauth_error( 'invalid_grant', 'redirect_uri does not match the authorization request.' );
 		}
 
-		if ( ! $this->verify_pkce( (string) ( $body['code_verifier'] ?? '' ), (string) $row['code_challenge'] ) ) {
+		if ( ! $this->verify_pkce( self::text( $body, 'code_verifier' ), (string) $row['code_challenge'] ) ) {
 			return $this->oauth_error( 'invalid_grant', 'The PKCE code_verifier does not match.' );
 		}
 
-		$resource = (string) ( $body['resource'] ?? '' );
+		$resource = self::text( $body, 'resource' );
 
 		if ( '' !== $resource && ! AuthorizationRequest::is_our_resource( $resource ) ) {
 			return $this->oauth_error( 'invalid_target', 'This server only issues tokens for its own MCP endpoint.' );
@@ -511,7 +511,7 @@ final class OAuthController {
 	 * @param array<string, mixed> $body Body parameters.
 	 */
 	private function refresh( array $body ): \WP_REST_Response {
-		$row = $this->store->find( (string) ( $body['refresh_token'] ?? '' ), OAuthStore::TYPE_REFRESH );
+		$row = $this->store->find( self::text( $body, 'refresh_token' ), OAuthStore::TYPE_REFRESH );
 
 		if ( null === $row ) {
 			return $this->oauth_error( 'invalid_grant', 'Unknown refresh token.' );
@@ -525,8 +525,8 @@ final class OAuthController {
 		 * moment and both refreshed with the token they held. Burning the
 		 * chain there disconnects a client that did nothing wrong — the likely
 		 * cause of claude.ai dropping on demo.zorem.dev with two refusals one
-		 * second apart — so inside the window the replay is answered with a
-		 * new pair, as the first refresh was.
+		 * second apart — so inside the window the replay is answered with
+		 * the pair the first refresh got.
 		 *
 		 * Outside it, a spent token turning up is what theft looks like
 		 * (RFC 9700 §4.14.2): the chain is burned and the client must be
@@ -579,23 +579,13 @@ final class OAuthController {
 		}
 
 		/*
-		 * The grace covers one replay, not any number: two requests racing
-		 * is the client, a stream of pairs from one spent token is not. The
-		 * replay that wins marks the token as spent long ago, so a further
-		 * presentation burns the chain like any other replay.
-		 */
-		if ( $reused && ! $this->store->spend_grace( (int) $row['id'], (string) $row['consumed_at'] ) ) {
-			return $this->oauth_error( 'invalid_grant', 'This refresh token has already been used.' );
-		}
-
-		/*
 		 * One predecessor, one successor. Only the request that spent the token
 		 * above issues a pair; a replay inside the grace gets that same pair
-		 * back and never a second, independent one. If the pair is not there
-		 * (the first refresh failed, or is still being written and does not
-		 * finish in time), the replay is refused rather than answered with a
-		 * fresh pair: two live refresh tokens for one connection is exactly
-		 * what rotation exists to prevent.
+		 * back, however many times it asks, and never a second, independent
+		 * one. If the pair is not there (the first refresh failed, or is still
+		 * being written and does not finish in time), the replay is refused
+		 * rather than answered with a fresh pair: two live refresh tokens for
+		 * one connection is exactly what rotation exists to prevent.
 		 */
 		if ( $reused ) {
 			$remembered = $this->await_remembered_pair( (string) $body['refresh_token'] );
@@ -711,18 +701,23 @@ final class OAuthController {
 	 * @return string|\WP_REST_Response The client id, or an error response.
 	 */
 	private function authenticate_client( array $body ) {
-		$client_id = (string) ( $body['client_id'] ?? '' );
+		$client_id = self::text( $body, 'client_id' );
 		$client    = $this->clients->resolve( $client_id );
 
 		if ( is_wp_error( $client ) ) {
 			$this->refusals->record( Decision::OAUTH_UNKNOWN_CLIENT, $client_id, '', 'At the token endpoint: ' . $client->get_error_message() );
+
+			// The app's own server did not answer. "invalid_client" would make the app forget a connection that is fine.
+			if ( CimdFetcher::is_outage( $client ) ) {
+				return $this->oauth_error( 'temporarily_unavailable', $client->get_error_message(), 503 );
+			}
 
 			return $this->oauth_error( 'invalid_client', $client->get_error_message(), 401 );
 		}
 
 		// A metadata document, or a registration with `none`, is a public client: there is no secret to check.
 		if ( 'none' !== $client['auth_method'] ) {
-			$secret = (string) ( $body['client_secret'] ?? '' );
+			$secret = self::text( $body, 'client_secret' );
 
 			if ( null === $client['secret_hash'] || ! $this->store->verify_secret( $secret, (string) $client['secret_hash'] ) ) {
 				$this->refusals->record( Decision::OAUTH_INVALID_REQUEST, (string) $client['name'], '', 'At the token endpoint: the client secret was missing or wrong.' );
@@ -732,6 +727,19 @@ final class OAuthController {
 		}
 
 		return (string) $client['client_id'];
+	}
+
+	/**
+	 * One body parameter as text; anything that is not a single value counts as the default.
+	 *
+	 * @param array<string, mixed> $body          Body parameters.
+	 * @param string               $key           Parameter name.
+	 * @param string               $default_value Returned when it is missing or a list.
+	 */
+	private static function text( array $body, string $key, string $default_value = '' ): string {
+		$value = $body[ $key ] ?? null;
+
+		return is_scalar( $value ) ? (string) $value : $default_value;
 	}
 
 	/**

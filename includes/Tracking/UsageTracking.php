@@ -236,47 +236,29 @@ final class UsageTracking {
 		<div id="aaos-usage-popup">
 			<div class="zorem-layout popupwrapper" style="text-align: left !important;">
 				<div id="ast_usagedata_connect" class="ud-box-container">
-					<div class="ud-content">
-						<h2>
-							<?php
-							/* translators: %s: plugin name. */
-							echo esc_html( sprintf( __( 'Help us improve %s', 'zorem-ai-agent-connector' ), AI_AGENT_OS_NAME ) );
-							?>
-						</h2>
-						<p><?php esc_html_e( 'Choose what you share with Zorem. Nothing is sent unless you tick a box below, and you can stop at any time.', 'zorem-ai-agent-connector' ); ?></p>
-						<p>
-							<?php
-							echo esc_html(
-								sprintf(
-									/* translators: 1: the site's admin email address, 2: the site address. */
-									__( 'Either choice sends this site\'s admin email address (%1$s) and site address (%2$s) to zorem.com. Basic site information adds your WordPress, PHP and database versions, language, server settings, theme, active plugins, the store\'s currency and country, and this plugin\'s on/off settings, once a week. No customer or order information is sent.', 'zorem-ai-agent-connector' ),
-									(string) get_option( 'admin_email' ),
-									home_url()
-								)
-							);
-							?>
-						</p>
-						<p style="margin-bottom: 0;">
-							<a href="https://www.zorem.com/plugins-usage-tracking/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'What we collect and how we use it', 'zorem-ai-agent-connector' ); ?></a>
-						</p>
+					<div class="ud-content" style="padding-bottom: 0;">
+						<h2><?php esc_html_e( 'Help us improve Zorem plugins', 'zorem-ai-agent-connector' ); ?></h2>
 					</div>
 					<form id="usage_data_form" action="" method="POST">
 						<ul class="ud-checkbox">
-							<li>
-								<label for="<?php echo esc_attr( $slug ); ?>_optin_email_notification">
-									<input type="hidden" name="<?php echo esc_attr( $slug ); ?>_optin_email_notification" value="0">
-									<input type="checkbox" id="<?php echo esc_attr( $slug ); ?>_optin_email_notification" name="<?php echo esc_attr( $slug ); ?>_optin_email_notification" value="1">
-									<span class="label"><?php esc_html_e( 'Email me about security and feature updates (sends the admin email address and site address)', 'zorem-ai-agent-connector' ); ?></span>
-								</label>
-							</li>
-							<li>
+							<li style="margin-bottom: 14px;">
 								<label for="<?php echo esc_attr( $slug ); ?>_enable_usage_data">
 									<input type="hidden" name="<?php echo esc_attr( $slug ); ?>_enable_usage_data" value="0">
 									<input type="checkbox" id="<?php echo esc_attr( $slug ); ?>_enable_usage_data" name="<?php echo esc_attr( $slug ); ?>_enable_usage_data" value="1">
-									<span class="label"><?php esc_html_e( 'Share basic site information each week (with the admin email address and site address)', 'zorem-ai-agent-connector' ); ?></span>
+									<span class="label"><strong><?php esc_html_e( 'Share usage data.', 'zorem-ai-agent-connector' ); ?></strong> <?php esc_html_e( 'Once a week, the plugin sends Zorem your site address, admin email, technical details and plugin settings. We never collect your customers\' details or individual orders. We use this data to improve our plugins and to choose which upgrade offers and plugin suggestions to send you, if you also opt in to emails.', 'zorem-ai-agent-connector' ); ?></span>
+								</label>
+							</li>
+							<li style="margin-bottom: 14px;">
+								<label for="<?php echo esc_attr( $slug ); ?>_optin_email_notification">
+									<input type="hidden" name="<?php echo esc_attr( $slug ); ?>_optin_email_notification" value="0">
+									<input type="checkbox" id="<?php echo esc_attr( $slug ); ?>_optin_email_notification" name="<?php echo esc_attr( $slug ); ?>_optin_email_notification" value="1">
+									<span class="label"><strong><?php esc_html_e( 'Send me emails.', 'zorem-ai-agent-connector' ); ?></strong> <?php esc_html_e( 'Get security news, new features, tips and offers at your admin email address. For this, the plugin sends us your admin email, site address and basic plugin details.', 'zorem-ai-agent-connector' ); ?></span>
 								</label>
 							</li>
 						</ul>
+						<div class="ud-content">
+							<p style="margin: 0;"><?php esc_html_e( 'Both are optional, and you can change them at any time.', 'zorem-ai-agent-connector' ); ?> <a href="https://www.zorem.com/plugins-usage-tracking/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'See exactly what we collect', 'zorem-ai-agent-connector' ); ?></a></p>
+						</div>
 						<div class="ud-actions">
 							<input type="hidden" name="action" value="<?php echo esc_attr( $slug ); ?>_activate_usage_data">
 							<?php wp_nonce_field( $slug . '_usage_data_form', $slug . '_usage_data_form_nonce' ); ?>

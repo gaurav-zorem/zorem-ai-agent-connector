@@ -35,7 +35,7 @@ defined( 'ABSPATH' ) || exit;
 final class Installer {
 
 	/** Schema version. Bump with every schema change. */
-	public const DB_VERSION = '1.2.0';
+	public const DB_VERSION = '1.2.1';
 
 	/** Option holding the installed schema version, once per site. */
 	public const DB_VERSION_OPTION = 'zorem_agent_brain_db_version';
@@ -213,6 +213,10 @@ final class Installer {
 			self::retire_review();
 		}
 
+		if ( '' !== $installed && version_compare( $installed, '1.2.1', '<' ) ) {
+			self::forget_copied_titles();
+		}
+
 		delete_option( self::FAILURE_OPTION );
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, true );
 
@@ -258,6 +262,27 @@ final class Installer {
 		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET trust_status = %s WHERE trust_status = %s AND source_type = %s', $knowledge, 'approved', 'draft', 'wp_content' ) );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE trust_status = %s AND source_type = %s', $knowledge, 'draft', 'ai_generated' ) );
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Schema 1.2.1: delete the ability lists that hold copies of private titles.
+	 *
+	 * A plugin's list of abilities also held the title and summary of every
+	 * Website Brain entry and skill, for agents that may not read those. The
+	 * lists are written again, without them, when the plugins are next read
+	 * (PluginChecksum::READING).
+	 */
+	private static function forget_copied_titles(): void {
+		global $wpdb;
+
+		$knowledge = self::table( self::TABLE_KNOWLEDGE );
+
+		foreach ( array( 'ai-agent-os/kb-', 'ai-agent-os/skill-' ) as $name ) {
+			$like = '%' . $wpdb->esc_like( $name ) . '%';
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-time cleanup of the Brain's own table; identifier through %i, values bound.
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE source_type = %s AND section = %s AND content LIKE %s', $knowledge, 'plugin_extracted', 'abilities', $like ) );
+		}
 	}
 
 	/**

@@ -95,14 +95,17 @@ $ai_agent_os_sections[ $ai_agent_os_open_section ]['active'] = true;
  */
 require_once __DIR__ . '/agent-status.php';
 
-// Connected or not, as in AI Agent OS PRO. A token leaves no sign-in, so only signed-in apps count here.
+// Connected or not, as on the agents list; the same helpers, so the two never disagree.
+$ai_agent_os_token_apps  = ai_agent_os_recent_token_apps( $ai_agent_os_agent );
 $ai_agent_os_head_signed = (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_agent->get_id() ] ?? array() );
 $ai_agent_os_status      = ai_agent_os_agent_status(
 	$ai_agent_os_agent,
-	array() !== $ai_agent_os_head_signed ? array( $ai_agent_os_agent->get_id() => true ) : array()
+	array() !== $ai_agent_os_head_signed ? array( $ai_agent_os_agent->get_id() => true ) : array(),
+	$ai_agent_os_token_apps
 );
 
-$ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_os_agent->get_id() )['total'] ?? 0 );
+// Counted as the Permissions screen lists them: a grant for a tool whose plugin is off is not one the agent holds now.
+$ai_agent_os_grant_count = array_sum( \AiAgentOs\Abilities\Agents\GetAgentPermissions::counts( $ai_agent_os_agent->get_id() ) );
 ?>
 <div class="zui-card aaos-agenthead">
 
@@ -151,7 +154,7 @@ $ai_agent_os_grant_count = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_o
 
 		<?php if ( 'connected' === $ai_agent_os_status['key'] ) : ?>
 			<span class="aaos-agenthead__sep">·</span>
-			<span class="aaos-agenthead__apps"><?php esc_html_e( 'Connected apps:', 'zorem-ai-agent-connector' ); ?> <?php ai_agent_os_render_app_chips( $ai_agent_os_head_signed ); ?></span>
+			<span class="aaos-agenthead__apps"><?php esc_html_e( 'Connected apps:', 'zorem-ai-agent-connector' ); ?> <?php ai_agent_os_render_app_chips( $ai_agent_os_head_signed, $ai_agent_os_token_apps ); ?></span>
 		<?php endif; ?>
 
 		<?php // The token only when there is one: most agents connect by signing in and never need it. ?>

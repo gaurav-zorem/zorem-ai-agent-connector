@@ -35,7 +35,7 @@ final class PostProjection {
 		return array(
 			'id'           => (int) $post->ID,
 			'type'         => (string) $post->post_type,
-			'title'        => (string) get_the_title( $post ),
+			'title'        => self::title( $post ),
 			'status'       => (string) $post->post_status,
 			'slug'         => (string) $post->post_name,
 			'link'         => (string) get_permalink( $post ),
@@ -68,6 +68,23 @@ final class PostProjection {
 				'terms'             => self::terms( $post ),
 			)
 		);
+	}
+
+	/**
+	 * An item's title as plain text, the way it was typed.
+	 *
+	 * Not get_the_title(): that is made for a web page (curly quotes as
+	 * `&#8217;`, "Protected:" in front), and an agent that saves it back
+	 * would change the title.
+	 *
+	 * @param \WP_Post $post The item.
+	 */
+	public static function title( \WP_Post $post ): string {
+		$title = (string) $post->post_title;
+		$plain = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		// A title that shows a tag as text keeps its entities: decoded, the tag would be stripped when saved back.
+		return false === strpos( $plain, '<' ) ? $plain : $title;
 	}
 
 	/**
@@ -108,6 +125,7 @@ final class PostProjection {
 			'menu_order'        => array( 'type' => 'integer' ),
 			'template'          => array( 'type' => 'string' ),
 			'featured_media_id' => array( 'type' => array( 'integer', 'null' ) ),
+			'notice'            => array( 'type' => 'string' ),
 			'terms'             => array(
 				'type'                 => 'object',
 				'additionalProperties' => array(

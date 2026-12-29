@@ -142,6 +142,13 @@ final class Brain {
 		// Old AI model lists are refreshed in the background, never while a screen renders.
 		add_action( Ai\ModelChoice::REFRESH_EVENT, array( Ai\ModelChoice::class, 'refresh_kept' ) );
 
+		// The Knowledgebase's private post type, whichever plugin hosts the Brain, so entries survive a change of plugin.
+		if ( did_action( 'init' ) ) {
+			Knowledgebase\PostType::register();
+		} else {
+			add_action( 'init', array( Knowledgebase\PostType::class, 'register' ) );
+		}
+
 		self::start_pipeline();
 	}
 
@@ -165,6 +172,7 @@ final class Brain {
 		self::get( WpContentSource::class )->register();
 		self::get( WooCommerceSource::class )->register();
 		self::get( CuratedSync::class )->register();
+		self::get( Knowledgebase\Entries::class )->register();
 
 		return true;
 	}
@@ -180,7 +188,7 @@ final class Brain {
 	 * Register `zorem-agent-brain/v1`.
 	 */
 	public static function register_rest_routes(): void {
-		foreach ( array( new Rest\KnowledgeController(), new Rest\SourcesController(), new Rest\ReviewController() ) as $controller ) {
+		foreach ( array( new Rest\KnowledgeController(), new Rest\SourcesController(), new Rest\ReviewController(), new Rest\KnowledgebaseController() ) as $controller ) {
 			$controller->register_routes();
 		}
 	}

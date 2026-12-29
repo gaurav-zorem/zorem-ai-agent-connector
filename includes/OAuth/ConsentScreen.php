@@ -278,6 +278,10 @@ final class ConsentScreen {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.CSRF.NonceVerification -- An inbound OAuth request carries no nonce; nothing is changed by viewing it.
 		$ai_agent_os_query = map_deep( wp_unslash( $_GET ), 'sanitize_text_field' );
 
+		// `state` belongs to the app and goes back unchanged, so it has its own cleaning.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.CSRF.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.VIP.ValidatedSanitizedInput -- As above; cleaned by clean_state().
+		$ai_agent_os_query['state'] = isset( $_GET['state'] ) ? AuthorizationRequest::clean_state( wp_unslash( $_GET['state'] ) ) : '';
+
 		$this->current = AuthorizationRequest::from_params( self::request_params( (array) $ai_agent_os_query ), $this->clients );
 	}
 
@@ -431,6 +435,9 @@ final class ConsentScreen {
 		$posted = isset( $_POST['oauth'] ) && is_array( $_POST['oauth'] )
 			? map_deep( wp_unslash( $_POST['oauth'] ), 'sanitize_text_field' )
 			: array();
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.VIP.ValidatedSanitizedInput -- Cleaned by clean_state(), which keeps the app's value intact.
+		$posted['state'] = isset( $_POST['oauth']['state'] ) ? AuthorizationRequest::clean_state( wp_unslash( $_POST['oauth']['state'] ) ) : '';
 
 		$request = AuthorizationRequest::from_params( self::request_params( (array) $posted ), $this->clients );
 
@@ -671,8 +678,8 @@ final class ConsentScreen {
 
 		$args[ self::ERROR_ARG ] = $error;
 
-		// `add_query_arg()` encodes these; encoding them here as well would double it.
-		wp_safe_redirect( add_query_arg( $args, OAuthEndpoints::consent_url() ) );
+		// `add_query_arg()` does not encode the values it is given.
+		wp_safe_redirect( add_query_arg( array_map( 'rawurlencode', $args ), OAuthEndpoints::consent_url() ) );
 		exit;
 	}
 

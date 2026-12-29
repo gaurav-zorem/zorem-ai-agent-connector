@@ -12,7 +12,7 @@ namespace AiAgentOs\Abilities\Cpt;
 defined( 'ABSPATH' ) || exit;
 
 use AiAgentOs\Abilities\Support\Access;
-
+use AiAgentOs\Abilities\Support\OwnTools;
 use AiAgentOs\Abilities\Support\PostProjection;
 use AiAgentOs\Abilities\Support\PostReader;
 use AiAgentOs\Abilities\Support\Schema;
@@ -60,6 +60,9 @@ final class GetCptItems {
 	public static function execute( $input = null ) {
 		$input = is_array( $input ) ? $input : array();
 
-		return PostReader::list_items( sanitize_key( (string) ( $input['post_type'] ?? '' ) ), $input );
+		$post_type = sanitize_key( (string) ( $input['post_type'] ?? '' ) );
+		$refused   = OwnTools::refusal( $post_type, OwnTools::LIST );
+
+		return null !== $refused ? $refused : PostReader::list_items( $post_type, $input );
 	}
 }

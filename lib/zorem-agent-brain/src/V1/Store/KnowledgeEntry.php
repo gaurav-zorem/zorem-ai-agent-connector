@@ -41,6 +41,28 @@ final class KnowledgeEntry {
 	 */
 	public const SOURCE_STORE_SETTINGS = 'store_settings';
 
+	/** Published entries of the Knowledgebase: read only by the agents an administrator allows. */
+	public const SOURCE_KNOWLEDGEBASE = 'knowledgebase';
+
+	/**
+	 * A source's name for a person: "Plugin files" rather than "plugin_extracted".
+	 *
+	 * @param string $source One of the SOURCE_* constants.
+	 */
+	public static function source_label( string $source ): string {
+		$labels = array(
+			self::SOURCE_PLUGIN_EXTRACTED => __( 'Plugin files', 'zorem-ai-agent-connector' ),
+			self::SOURCE_AI_GENERATED     => __( 'Written by AI', 'zorem-ai-agent-connector' ),
+			self::SOURCE_REMOTE_CURATED   => __( 'Zorem guides', 'zorem-ai-agent-connector' ),
+			self::SOURCE_MANUAL           => __( 'Written by you', 'zorem-ai-agent-connector' ),
+			self::SOURCE_WP_CONTENT       => __( 'Site pages', 'zorem-ai-agent-connector' ),
+			self::SOURCE_STORE_SETTINGS   => __( 'Store settings', 'zorem-ai-agent-connector' ),
+			self::SOURCE_KNOWLEDGEBASE    => __( 'Knowledgebase', 'zorem-ai-agent-connector' ),
+		);
+
+		return $labels[ $source ] ?? $source;
+	}
+
 	public const TRUST_APPROVED = 'approved';
 	public const TRUST_DRAFT    = 'draft';
 
@@ -63,6 +85,9 @@ final class KnowledgeEntry {
 	public const SECTION_HOOKS         = 'hooks';
 	public const SECTION_REST          = 'rest';
 	public const SECTION_CPTS          = 'cpts';
+
+	/** The Knowledgebase. Never a public section, and closed to the shopping assistants (Knowledgebase\ReaderAccess). */
+	public const SECTION_KNOWLEDGEBASE = 'knowledgebase';
 
 	/**
 	 * Row id.
@@ -400,6 +425,7 @@ final class KnowledgeEntry {
 		$map = array(
 			self::SOURCE_REMOTE_CURATED   => 10,
 			self::SOURCE_MANUAL           => 20,
+			self::SOURCE_KNOWLEDGEBASE    => 20,
 			self::SOURCE_STORE_SETTINGS   => 30,
 			self::SOURCE_WP_CONTENT       => 40,
 			self::SOURCE_AI_GENERATED     => 50,
@@ -422,6 +448,7 @@ final class KnowledgeEntry {
 			self::SOURCE_MANUAL,
 			self::SOURCE_WP_CONTENT,
 			self::SOURCE_STORE_SETTINGS,
+			self::SOURCE_KNOWLEDGEBASE,
 		);
 	}
 

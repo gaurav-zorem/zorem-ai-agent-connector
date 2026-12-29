@@ -141,7 +141,10 @@ final class WpContentSource {
 		 *
 		 * @param array<int, string> $types Post type names.
 		 */
-		return (array) apply_filters( 'zorem_agent_brain_policy_post_types', array_merge( array( 'page', 'post' ), self::post_types() ) );
+		$types = (array) apply_filters( 'zorem_agent_brain_policy_post_types', array_merge( array( 'page', 'post' ), self::post_types() ) );
+
+		// Never the Knowledgebase: what is read here may be quoted to a shopper.
+		return array_values( array_diff( $types, array( \ZoremAgentBrain\V1\Knowledgebase\PostType::POST_TYPE ) ) );
 	}
 
 	/**
@@ -280,6 +283,7 @@ final class WpContentSource {
 			if ( '' !== $reason ) {
 				$rejected[] = array(
 					'id'     => $id,
+					'title'  => html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ),
 					'reason' => $reason,
 				);
 
@@ -399,7 +403,8 @@ final class WpContentSource {
 	 * nothing. What is read here is served to every reader, the visitor
 	 * assistant included, so a post a restriction plugin protects is not read.
 	 * Known plugins are recognised by their own markers, never required:
-	 * Members, Restrict Content Pro, Paid Memberships Pro and MemberPress.
+	 * Members, Restrict Content Pro, Paid Memberships Pro, MemberPress and
+	 * WooCommerce Memberships.
 	 * Anything else can answer through the filter.
 	 *
 	 * @param \WP_Post $post The post.
@@ -422,10 +427,11 @@ final class WpContentSource {
 
 		$pmpro = function_exists( 'pmpro_has_membership_access' );
 		$mepr  = class_exists( '\MeprRule' ) && method_exists( '\MeprRule', 'is_locked' );
+		$wcm   = function_exists( 'wc_memberships_is_post_content_restricted' );
 
-		if ( $open && ( $pmpro || $mepr ) ) {
+		if ( $open && ( $pmpro || $mepr || $wcm ) ) {
 			/*
-			 * Asked as a logged-out visitor: both plugins answer for the current
+			 * Asked as a logged-out visitor: these plugins can answer for the current
 			 * user, and an administrator ticking the page may see everything.
 			 */
 			$previous = get_current_user_id();
@@ -435,6 +441,8 @@ final class WpContentSource {
 				if ( $pmpro && ! pmpro_has_membership_access( $post->ID ) ) {
 					$open = false;
 				} elseif ( $mepr && \MeprRule::is_locked( $post ) ) {
+					$open = false;
+				} elseif ( $wcm && wc_memberships_is_post_content_restricted( $post->ID ) ) {
 					$open = false;
 				}
 			} catch ( \Throwable $e ) {

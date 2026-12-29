@@ -122,11 +122,10 @@ final class ModelChoice {
 	 * The provider's models that can write text and call tools, as id => name.
 	 *
 	 * Asked from the provider with the site's key (so the list is what that key
-	 * can see) and kept. A list older than 12 hours is still returned, and a
-	 * newer one is fetched in the background, so rendering a screen never waits
-	 * on the provider; only the very first list is fetched while the screen
-	 * renders. Empty when the provider cannot be reached; the screen then
-	 * offers only the default.
+	 * can see) and kept. Without `$fresh` only the kept list is returned, and a
+	 * missing or old one is fetched in the background, so rendering a screen
+	 * never waits on a provider. Empty when there is none yet or the provider
+	 * cannot be reached; the screen then offers only the default.
 	 *
 	 * @param string $provider Provider id.
 	 * @param bool   $fresh    Ask again instead of using the kept list.
@@ -139,16 +138,12 @@ final class ModelChoice {
 
 		$kept = get_transient( self::CACHE . $provider );
 
-		if ( ! $fresh && is_array( $kept ) ) {
-			/*
-			 * A kept list is shown at once, even an old one, so a screen never
-			 * waits on the provider. An old list is refreshed in the background.
-			 */
-			if ( false === get_transient( self::FRESH . $provider ) && ! wp_next_scheduled( self::REFRESH_EVENT ) ) {
-				wp_schedule_single_event( time(), self::REFRESH_EVENT );
+		if ( ! $fresh ) {
+			if ( false === get_transient( self::FRESH . $provider ) ) {
+				self::refresh_soon();
 			}
 
-			return $kept;
+			return is_array( $kept ) ? $kept : array();
 		}
 
 		$models = array();
@@ -182,25 +177,80 @@ final class ModelChoice {
 	}
 
 	/**
-	 * Refresh the kept model list of every AI that has a key. Runs in the background.
+	 * What "the default model" stands for, such as "Gemini 4 Argon (Default)"; '' when it is not known.
+	 *
+	 * With nothing chosen, WordPress's AI client takes the first model in the
+	 * provider's list, so that one is named.
+	 *
+	 * @param array<string, string> $models The provider's models(), in their order.
+	 * @param string                $chosen The administrator's own default for this provider, or ''.
 	 */
-	public static function refresh_kept(): void {
-		foreach ( \ZoremAgentBrain\V1\Brain::get( ProviderResolver::class )->connections() as $provider => $resolved ) {
-			if ( empty( $resolved['configured'] ) || empty( $resolved['client_ready'] ) || false === get_transient( self::CACHE . $provider ) ) {
-				continue;
-			}
+	public static function default_label( array $models, string $chosen = '' ): string {
+		$model = '' !== $chosen ? $chosen : (string) array_key_first( $models );
 
-			// The lease hands a stored key to the AI client, so the provider can be asked.
-			\ZoremAgentBrain\V1\Brain::get( ModelGateway::class )->lease_for( (string) $provider, 'enrichment', ModelGateway::AUDIENCE_ADMIN );
-			self::models( (string) $provider, true );
+		if ( '' === $model ) {
+			return '';
+		}
+
+		/* translators: %s: AI model name, such as "Gemini 4 Argon". */
+		return sprintf( __( '%s (Default)', 'zorem-ai-agent-connector' ), $models[ $model ] ?? $model );
+	}
+
+	/**
+	 * Whether a provider should be asked for its first list now: there is none, and it was not just asked.
+	 *
+	 * @param string $provider Provider id.
+	 */
+	public static function due( string $provider ): bool {
+		return ! get_transient( self::CACHE . $provider ) && false === get_transient( self::FRESH . $provider );
+	}
+
+	/**
+	 * Ask a provider whether it accepts the site's key, and for its models.
+	 *
+	 * Waits on the provider, so never while a screen renders.
+	 *
+	 * @param string $provider Provider id.
+	 */
+	public static function ask( string $provider ): void {
+		// Hands a stored key to the AI client too, and notices a key that stopped working.
+		if ( KeyCheck::ACCEPTED === \ZoremAgentBrain\V1\Brain::get( ModelGateway::class )->check_key( $provider ) ) {
+			self::models( $provider, true );
+
+			return;
+		}
+
+		// One that did not answer, or refused the key, has no list to give: not asked again for a few minutes.
+		set_transient( self::FRESH . $provider, 1, 5 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * Refresh the model list of every AI that has a key, in the background.
+	 */
+	public static function refresh_soon(): void {
+		if ( ! wp_next_scheduled( self::REFRESH_EVENT ) ) {
+			wp_schedule_single_event( time(), self::REFRESH_EVENT );
 		}
 	}
 
 	/**
-	 * Forget every kept model list.
+	 * Refresh the model list of every AI that has a key. Runs in the background.
 	 */
-	public static function flush(): void {
-		foreach ( ProviderResolver::known_providers() as $provider ) {
+	public static function refresh_kept(): void {
+		foreach ( \ZoremAgentBrain\V1\Brain::get( ProviderResolver::class )->connections() as $provider => $resolved ) {
+			if ( ! empty( $resolved['configured'] ) && ! empty( $resolved['client_ready'] ) ) {
+				self::ask( (string) $provider );
+			}
+		}
+	}
+
+	/**
+	 * Forget the kept model lists, or one provider's: another key may see other models.
+	 *
+	 * @param string $only Provider id, '' for all.
+	 */
+	public static function flush( string $only = '' ): void {
+		foreach ( '' !== $only ? array( $only ) : ProviderResolver::known_providers() as $provider ) {
 			delete_transient( self::CACHE . $provider );
 			delete_transient( self::FRESH . $provider );
 		}

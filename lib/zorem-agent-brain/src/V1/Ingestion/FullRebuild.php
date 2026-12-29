@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace ZoremAgentBrain\V1\Ingestion;
 
 use ZoremAgentBrain\V1\Curated\CuratedSync;
+use ZoremAgentBrain\V1\Knowledgebase\Entries;
 use ZoremAgentBrain\V1\Sources\WooCommerceSource;
 use ZoremAgentBrain\V1\Sources\WpContentSource;
 use ZoremAgentBrain\V1\Store\KnowledgeRepository;
@@ -78,6 +79,13 @@ final class FullRebuild {
 	private Precedence $precedence;
 
 	/**
+	 * The Knowledgebase.
+	 *
+	 * @var Entries
+	 */
+	private Entries $knowledgebase;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param IngestionOrchestrator $orchestrator Plugin reading.
@@ -86,14 +94,17 @@ final class FullRebuild {
 	 * @param WpContentSource       $pages        Chosen pages.
 	 * @param KnowledgeRepository   $repository   Knowledge store.
 	 * @param Precedence            $precedence   Which entry wins.
+	 * @param Entries               $knowledgebase The Knowledgebase.
 	 */
-	public function __construct( IngestionOrchestrator $orchestrator, WooCommerceSource $store, CuratedSync $curated, WpContentSource $pages, KnowledgeRepository $repository, Precedence $precedence ) {
+	public function __construct( IngestionOrchestrator $orchestrator, WooCommerceSource $store, CuratedSync $curated, WpContentSource $pages, KnowledgeRepository $repository, Precedence $precedence, Entries $knowledgebase ) {
 		$this->orchestrator = $orchestrator;
 		$this->store        = $store;
 		$this->curated      = $curated;
 		$this->pages        = $pages;
 		$this->repository   = $repository;
 		$this->precedence   = $precedence;
+
+		$this->knowledgebase = $knowledgebase;
 	}
 
 	/**
@@ -102,7 +113,7 @@ final class FullRebuild {
 	 * `pages` is how many chosen pages were read again, `pages_changed` how
 	 * many of them had changed and were written.
 	 *
-	 * @return array{plugins: array<string, mixed>, store: array<string, mixed>, curated: array<string, mixed>, pages: int, pages_changed: int, precedence_restored: int}
+	 * @return array{plugins: array<string, mixed>, store: array<string, mixed>, curated: array<string, mixed>, pages: int, pages_changed: int, knowledgebase: int, precedence_restored: int}
 	 */
 	public function run(): array {
 		$report = array(
@@ -111,6 +122,7 @@ final class FullRebuild {
 			'curated'             => $this->curated->sync(),
 			'pages'               => 0,
 			'pages_changed'       => 0,
+			'knowledgebase'       => $this->knowledgebase->sync_all(),
 			'precedence_restored' => 0,
 		);
 

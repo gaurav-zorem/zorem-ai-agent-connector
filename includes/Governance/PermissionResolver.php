@@ -13,6 +13,7 @@ use ZoremAgentBrain\V1\Brain;
 use AiAgentOs\Agents\Agent;
 use AiAgentOs\Brain\AgentReaders;
 use AiAgentOs\Core\Settings;
+use AiAgentOs\Mcp\BrainResources;
 use AiAgentOs\Mcp\SkillResources;
 use AiAgentOs\Skills\SkillResolver;
 
@@ -145,7 +146,8 @@ final class PermissionResolver {
 		$entry_key = $this->brain_entry_of( $ability );
 
 		if ( null !== $entry_key ) {
-			$readable = null !== Brain::gate()->get( $this->readers->for_agent( $agent ), $entry_key );
+			$entry    = Brain::gate()->get( $this->readers->for_agent( $agent ), $entry_key );
+			$readable = null !== $entry && BrainResources::tool_permits( $this->permissions, $agent, $entry );
 
 			return $this->filter( $readable ? Decision::allow( PermissionRepository::LEVEL_READ ) : Decision::deny( Decision::NOT_GRANTED ), $agent, $ability );
 		}

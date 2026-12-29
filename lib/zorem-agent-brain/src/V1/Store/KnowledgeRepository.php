@@ -116,6 +116,7 @@ final class KnowledgeRepository {
 	 *     @type string             $section      Restrict to one section.
 	 *     @type array<int, string> $sections     Restrict to several sections.
 	 *     @type string             $source_type  Restrict to one source type.
+	 *     @type string             $not_source_type Leave out one source type.
 	 *     @type string             $trust_status approved or draft.
 	 *     @type bool               $include_stale Include entries whose plugin is inactive. Default false.
 	 *     @type array<int, string> $entry_keys   Restrict to specific keys.
@@ -236,6 +237,11 @@ final class KnowledgeRepository {
 		if ( ! empty( $args['source_type'] ) ) {
 			$where[]  = 'source_type = %s';
 			$params[] = (string) $args['source_type'];
+		}
+
+		if ( ! empty( $args['not_source_type'] ) ) {
+			$where[]  = 'source_type <> %s';
+			$params[] = (string) $args['not_source_type'];
 		}
 
 		if ( ! empty( $args['trust_status'] ) ) {
@@ -569,16 +575,19 @@ final class KnowledgeRepository {
 		 * (PATTERNS 4). Each $in() call appends its values as it is evaluated,
 		 * and PHP evaluates this concatenation left to right.
 		 */
-		$sql = '( ' . $in( 'entry_key', (array) ( $scope['allow_entries'] ?? array() ) )
+		$sql = '( NOT ' . $in( 'source_type', (array) ( $scope['closed_sources'] ?? array() ) )
+			. ' AND ( ' . $in( 'entry_key', (array) ( $scope['allow_entries'] ?? array() ) )
 			. ' OR ( NOT ' . $in( 'entry_key', (array) ( $scope['deny_entries'] ?? array() ) )
 			. ' AND ( ' . $in( 'section', (array) ( $scope['allow_sections'] ?? array() ) )
 			. ' OR ( NOT ' . $in( 'section', (array) ( $scope['deny_sections'] ?? array() ) )
 			. ' AND ( ' . $in( 'plugin_slug', (array) ( $scope['allow_plugins'] ?? array() ) )
-			. ' OR ( NOT ' . $in( 'plugin_slug', (array) ( $scope['deny_plugins'] ?? array() ) )
+			// An entry of no plugin holds NULL here, and NOT ( NULL IN … ) is never true: it would vanish for a reader with any plugin denied.
+			. ' OR ( NOT ' . $in( "COALESCE( plugin_slug, '' )", (array) ( $scope['deny_plugins'] ?? array() ) )
 			. ' AND ( ( ' . $in( 'plugin_slug', (array) ( $scope['derived_plugins'] ?? array() ) )
 			. ' AND ' . ( null === $derived_sections ? '1=1' : $in( 'section', $derived_sections ) )
 			. " ) OR ( COALESCE( plugin_slug, '' ) = '' AND " . $in( 'source_type', (array) ( $scope['store_sources'] ?? array() ) )
 			. ' AND ' . $in( 'section', (array) ( $scope['public_sections'] ?? array() ) )
+			. ' ) OR ' . $in( 'source_type', (array) ( $scope['open_sources'] ?? array() ) )
 			. ' ) ) ) ) ) ) ) )';
 
 		return array( $sql, $params );

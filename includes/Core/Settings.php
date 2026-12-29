@@ -38,6 +38,13 @@ final class Settings {
 		'delete_data_on_uninstall' => false,
 
 		/*
+		 * The Activity Log: what the agent did in the last seven days, without
+		 * customer details, kept in this site's own database. Off stops new
+		 * entries; the ones already there still expire.
+		 */
+		'activity_log_enabled'     => true,
+
+		/*
 		 * Let Grok sign in: Dynamic Client Registration, open only to callback
 		 * addresses on Grok's hosts (OAuth\RegistrationPolicy). On, because
 		 * the allow-list keeps it to Grok and every sign-in still needs an

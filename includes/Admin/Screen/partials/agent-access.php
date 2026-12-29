@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
 $ai_agent_os_expires = (string) ( $ai_agent_os_agent->get_expires_at() ?? '' );
 
 if ( '' !== $ai_agent_os_expires ) {
-	$ai_agent_os_expires = substr( $ai_agent_os_expires, 0, 10 );
+	// Stored in UTC; the field shows the store's own date.
+	$ai_agent_os_expires = (string) wp_date( 'Y-m-d', (int) strtotime( $ai_agent_os_expires . ' UTC' ) );
 }
 
 // A regular agent is stored as public or partner, which work the same: it keeps the one it has.

@@ -14,9 +14,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Keeps one fact: when the MCP address last refused a request, and why.
  *
- * This plugin keeps no log of the agent's calls (the Activity Log is part of
- * AI Agent OS PRO), so a connection that failed left no trace on the site at
- * all. A Claude connector that signed in and then failed on its first call
+ * Kept apart from the Activity Log, which can be switched off and leaves out
+ * requests without a sign-in: a connection that failed left no trace on the
+ * site at all. A Claude connector that signed in and then failed on its first call
  * showed only "returned an error when connecting", and the site had nothing
  * to say about it. One option holding the latest refusal is enough to tell a
  * stripped Authorization header from an expired token or a replaced address,

@@ -203,12 +203,60 @@ final class ProviderResolver {
 	}
 
 	/**
+	 * A hash that tells one key from another without giving the key away; '' when there is none.
+	 *
+	 * @param string $provider Provider id.
+	 */
+	public function key_id( string $provider ): string {
+		$key = '';
+
+		foreach ( self::KNOWN[ $provider ] ?? array() as $name ) {
+			$key = defined( $name ) ? (string) constant( $name ) : '';
+			$key = '' !== $key ? $key : (string) getenv( $name );
+
+			if ( '' !== $key ) {
+				break;
+			}
+		}
+
+		if ( '' === $key ) {
+			$key = $this->connector_key( $provider );
+		}
+
+		if ( '' === $key ) {
+			$key = (string) $this->credentials->get( $provider );
+		}
+
+		return '' === $key ? '' : hash_hmac( 'sha256', $provider . '|' . $key, wp_salt( 'auth' ) );
+	}
+
+	/**
 	 * The provider chosen as the site default, '' when none was chosen.
 	 */
 	public static function default_provider(): string {
 		$provider = (string) get_option( self::DEFAULT_OPTION, '' );
 
 		return isset( self::KNOWN[ $provider ] ) ? $provider : '';
+	}
+
+	/**
+	 * Keep the AI the site used before another key was added, so a new key switches nothing by itself.
+	 *
+	 * Only when nobody has chosen a default. An AI that refused its key is not
+	 * kept: the new one then takes its place, as before.
+	 *
+	 * @param array{provider: string, configured: bool} $before resolve(), from before the key was added.
+	 */
+	public function keep( array $before ): void {
+		if ( '' !== self::default_provider() || ! $before['configured'] || $this->resolve()['provider'] === $before['provider'] ) {
+			return;
+		}
+
+		if ( KeyCheck::REJECTED === KeyCheck::state( $before['provider'], $this->key_id( $before['provider'] ) ) ) {
+			return;
+		}
+
+		self::set_default( $before['provider'] );
 	}
 
 	/**
@@ -254,32 +302,41 @@ final class ProviderResolver {
 	 * @param string $provider Provider id.
 	 */
 	private function has_connector_key( string $provider ): bool {
+		return '' !== $this->connector_key( $provider );
+	}
+
+	/**
+	 * The key WordPress's Connectors screen (or its env/constant) holds for a provider, '' for none.
+	 *
+	 * @param string $provider Provider id.
+	 */
+	private function connector_key( string $provider ): string {
 		// Asking for a connector WordPress does not know (DeepSeek) raises a "doing it wrong" notice.
 		if ( ! function_exists( 'wp_get_connector' ) || ! function_exists( 'wp_is_connector_registered' ) || ! wp_is_connector_registered( $provider ) ) {
-			return false;
+			return '';
 		}
 
 		$auth = (array) ( wp_get_connector( $provider )['authentication'] ?? array() );
 
 		if ( 'api_key' !== ( $auth['method'] ?? '' ) || empty( $auth['setting_name'] ) ) {
-			return false;
+			return '';
 		}
 
-		foreach ( array( (string) ( $auth['env_var_name'] ?? '' ) ) as $env ) {
-			if ( '' !== $env && is_string( getenv( $env ) ) && '' !== getenv( $env ) ) {
-				return true;
-			}
+		$env = (string) ( $auth['env_var_name'] ?? '' );
+
+		if ( '' !== $env && is_string( getenv( $env ) ) && '' !== getenv( $env ) ) {
+			return (string) getenv( $env );
 		}
 
 		$constant = (string) ( $auth['constant_name'] ?? '' );
 
 		if ( '' !== $constant && defined( $constant ) && '' !== (string) constant( $constant ) ) {
-			return true;
+			return (string) constant( $constant );
 		}
 
 		$option = get_option( (string) $auth['setting_name'], '' );
 
-		return is_string( $option ) && '' !== $option;
+		return is_string( $option ) ? $option : '';
 	}
 
 	/**

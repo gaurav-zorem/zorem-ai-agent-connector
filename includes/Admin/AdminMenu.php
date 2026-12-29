@@ -90,7 +90,7 @@ final class AdminMenu {
 	}
 
 	/**
-	 * On this screen and the Website Brain's page: every zui-select opens a
+	 * On this screen and the Website Brain's two pages: every zui-select opens a
 	 * ZUI-styled list instead of the browser's own (assets/js/select-menu.js).
 	 *
 	 * @param string $hook_suffix Current admin page.
@@ -99,7 +99,7 @@ final class AdminMenu {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only tells which screen this is.
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 
-		if ( $hook_suffix !== $this->hook_suffix && 'zorem-agent-brain' !== $page ) {
+		if ( $hook_suffix !== $this->hook_suffix && ! in_array( $page, array( 'zorem-agent-brain', 'zorem-agent-knowledgebase' ), true ) ) {
 			return;
 		}
 
@@ -127,7 +127,7 @@ final class AdminMenu {
 		 * ships: these screens render tables, badges, a textarea, filter bars,
 		 * notes, row action menus and the Status tiles. Loaded from
 		 * the same vendored copy, unmodified. Plus the lock card, PRO pill and
-		 * upsell panel of the locked AI Agent OS PRO previews.
+		 * upsell panel of the locked AI Agent OS PRO previews and the Activity Log.
 		 */
 		foreach ( array( 'table', 'badge', 'textarea', 'filter-bar', 'note', 'actions-menu', 'stat-card', 'lock-section', 'pro-feature', 'upsell', 'list-row', 'numbered-steps', 'subgroup', 'plugin-notice' ) as $component ) {
 			wp_enqueue_style( 'zui-' . $component, $zui_url . 'css/components/' . $component . '.css', array( 'zui' ), $zui_version );
@@ -150,7 +150,7 @@ final class AdminMenu {
 			true
 		);
 
-		foreach ( array( 'agent', 'skills' ) as $screen ) {
+		foreach ( array( 'agent', 'skills', 'activity' ) as $screen ) {
 			wp_enqueue_script(
 				'ai-agent-os-' . $screen,
 				AI_AGENT_OS_URL . 'assets/js/' . $screen . '.js',
@@ -192,6 +192,7 @@ final class AdminMenu {
 				'draftPickOne'     => __( 'Tick at least one change to save.', 'zorem-ai-agent-connector' ),
 				'changesSaved'     => __( 'Your changes have been saved.', 'zorem-ai-agent-connector' ),
 				'copied'           => __( 'Copied', 'zorem-ai-agent-connector' ),
+				'stillExpired'     => __( 'The agent is switched on, but its end date has passed, so it still cannot work. Change or clear the date under Access & safety.', 'zorem-ai-agent-connector' ),
 
 				/*
 				 * Separate strings rather than one with %d: `_n()` cannot run in
@@ -211,6 +212,7 @@ final class AdminMenu {
 				'unsavedChanges'   => __( 'You have unsaved changes on this screen. Leave without saving?', 'zorem-ai-agent-connector' ),
 				/* translators: 1: the value that was entered, 2: the value that was stored. */
 				'adjusted'         => __( '%1$s is outside the allowed range — saved as %2$s.', 'zorem-ai-agent-connector' ),
+				'logCleared'       => __( 'The Activity Log is cleared.', 'zorem-ai-agent-connector' ),
 				'allRevoked'       => __( 'Every permission revoked.', 'zorem-ai-agent-connector' ),
 				'details'          => __( 'Details', 'zorem-ai-agent-connector' ),
 				'hide'             => __( 'Hide', 'zorem-ai-agent-connector' ),

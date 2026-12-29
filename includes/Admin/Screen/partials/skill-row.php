@@ -42,13 +42,15 @@ $ai_agent_os_row_text  = trim( $ai_agent_os_row['not_sent'] . ' ' . $ai_agent_os
 			<?php disabled( $ai_agent_os_row['locked'] ); ?>>
 		<span class="zui-checkbox__box"></span>
 		<span class="aaos-nskill__lock"><?php \Zorem\UI\icon( 'lock' ); ?></span>
-		<span class="aaos-nskill__name"><?php echo esc_html( $ai_agent_os_row['title'] ); ?></span>
+		<span class="aaos-nskill__text">
+			<span class="aaos-nskill__name" title="<?php echo esc_attr( $ai_agent_os_row['title'] ); ?>"><?php echo esc_html( $ai_agent_os_row['title'] ); ?></span>
+			<?php if ( '' !== $ai_agent_os_row['not_sent'] ) : ?>
+				<span class="zui-badge zui-badge--warning aaos-nskill__from"><?php esc_html_e( 'Not sent', 'zorem-ai-agent-connector' ); ?></span>
+			<?php elseif ( '' !== $ai_agent_os_row['from'] ) : ?>
+				<span class="zui-badge zui-badge--info aaos-nskill__from" title="<?php echo esc_attr( $ai_agent_os_row['from'] ); ?>"><?php echo esc_html( $ai_agent_os_row['from'] ); ?></span>
+			<?php endif; ?>
+		</span>
 	</label>
-	<?php if ( '' !== $ai_agent_os_row['not_sent'] ) : ?>
-		<span class="zui-badge zui-badge--warning aaos-nskill__from"><?php esc_html_e( 'Not sent', 'zorem-ai-agent-connector' ); ?></span>
-	<?php elseif ( '' !== $ai_agent_os_row['from'] ) : ?>
-		<span class="zui-badge zui-badge--info aaos-nskill__from" title="<?php echo esc_attr( $ai_agent_os_row['from'] ); ?>"><?php echo esc_html( $ai_agent_os_row['from'] ); ?></span>
-	<?php endif; ?>
 	<button type="button" class="zui-btn zui-btn-secondary aaos-btn--sm" <?php echo esc_attr( $ai_agent_os_row['turn_on'] ); ?>
 		<?php /* translators: %s: skill name. */ ?>
 		aria-label="<?php echo esc_attr( sprintf( __( 'Turn on %s', 'zorem-ai-agent-connector' ), $ai_agent_os_row['title'] ) ); ?>"

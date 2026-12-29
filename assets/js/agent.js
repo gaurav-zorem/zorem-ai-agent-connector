@@ -277,13 +277,9 @@
 		}
 
 		const $label = $button.find( 'span' );
-		const previous = $label.text();
 
 		const done = function () {
-			$label.text( settings.i18n.copied || 'Copied' );
-			window.setTimeout( function () {
-				$label.text( previous );
-			}, 2000 );
+			api.flash( $label, settings.i18n.copied || 'Copied' );
 		};
 
 		/*
@@ -416,6 +412,9 @@
 				if ( action === 'revoke-all-permissions' ) {
 					api.say( settings.i18n.allRevoked, 'success' );
 
+					// Edits not saved are gone with the permissions: no "unsaved changes" question on the reload.
+					api.markDirty( $matrix()[ 0 ], false );
+
 					window.setTimeout( function () {
 						window.location.reload();
 					}, 1400 );
@@ -437,7 +436,18 @@
 		$button.prop( 'disabled', true );
 
 		api.put( '/agent', { status: 'active' } )
-			.then( function () {
+			.then( function ( data ) {
+				// Switched on, but past its end date: say so before the page is shown again.
+				if ( data && data.is_expired ) {
+					api.say( settings.i18n.stillExpired, 'warning' );
+
+					window.setTimeout( function () {
+						window.location.reload();
+					}, 4000 );
+
+					return;
+				}
+
 				window.location.reload();
 			} )
 			.fail( function ( error ) {
@@ -602,11 +612,14 @@
 			return;
 		}
 
-		$( '[data-aaos-save-permissions]' ).prop(
-			'disabled',
-			JSON.stringify( readMatrix() ) === matrixBaseline
-		);
+		const dirty = JSON.stringify( readMatrix() ) !== matrixBaseline;
 
+		$( '[data-aaos-save-permissions]' ).prop( 'disabled', ! dirty );
+
+		// Leaving with unsaved permissions asks first, as every settings form does.
+		if ( $matrix().length ) {
+			api.markDirty( $matrix()[ 0 ], dirty );
+		}
 	}
 
 	$( document ).on(
@@ -693,6 +706,7 @@
 	 * numbers agree with what was stored rather than with what was clicked.
 	 *
 	 * @param {Object} grants Ability name => level, as stored.
+	 * @return {number} How many tools on this screen are granted.
 	 */
 	function updateGrantCounts( grants ) {
 		const $rows = $matrix().find( '[data-aaos-ability]' );
@@ -741,6 +755,8 @@
 		$( '[data-aaos-grant-count]' ).text(
 			template.replace( '%s', String( granted ) )
 		);
+
+		return granted;
 	}
 
 	/* ------------------------------------------------------------------
@@ -946,12 +962,13 @@
 				 *
 				 * Taken from the response rather than from the form, because
 				 * the route drops abilities it does not recognise and the
-				 * merchant should be told what actually landed.
+				 * merchant should be told what actually landed. Only the tools
+				 * on this screen count: the store also keeps grants for tools
+				 * whose plugin is switched off.
 				 */
-				const grants = ( data && data.grants ) || {};
-				const granted = Object.keys( grants ).filter(
-					( name ) => 'none' !== grants[ name ]
-				).length;
+				const granted = updateGrantCounts(
+					( data && data.grants ) || {}
+				);
 
 				let message;
 
@@ -975,8 +992,6 @@
 				}
 
 				api.say( message, 'success' );
-
-				updateGrantCounts( grants );
 
 				$button.text( previous );
 				refreshMatrix();

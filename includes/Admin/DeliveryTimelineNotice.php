@@ -40,7 +40,7 @@ final class DeliveryTimelineNotice {
 	public const AJAX_ACTION = 'ai_agent_os_dismiss_delivery_timeline';
 
 	/** Admin pages that belong to this plugin, where the notice never shows. */
-	private const OWN_PAGES = array( AdminMenu::MENU_SLUG, 'zorem-agent-brain' );
+	private const OWN_PAGES = array( AdminMenu::MENU_SLUG, 'zorem-agent-brain', 'zorem-agent-knowledgebase' );
 
 	/**
 	 * Register hooks.

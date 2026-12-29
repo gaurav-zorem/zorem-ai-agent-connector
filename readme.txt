@@ -1,12 +1,12 @@
 === Zorem Agents OS – Connect Claude & ChatGPT via MCP ===
 Contributors: zorem,gaurav1092,eranzorem,yashpatel1007
-Tags: mcp, ai agent, mcp server, mcp connector, agent permissions
+Tags: mcp connector, ai agent connector, agent permissions, ai guardrails, ai governance
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 5.0
 WC tested up to: 11.4.1
-Stable tag: 2.0
+Stable tag: 2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,7 +33,7 @@ The free plugin gives you one agent and its permissions. **[Zorem Agents OS Pro]
 * **Let agents work on a timetable.** Jobs run by themselves, with 13 ready-made recipes for Zorem plugins. Every change a job wants waits for your yes.
 * **Choose the AI for each agent.** Claude, ChatGPT, Gemini, DeepSeek or Grok, with your own key.
 * **Send emails and draft Brevo campaigns.** A campaign goes out only after you approve it.
-* **See everything AI did.** The Activity Log keeps each request, change and refusal, with CSV export.
+* **Keep a longer history.** The Activity Log goes back up to a year, with the full request and reply, and CSV export.
 * **Know when something is wrong.** Alerts by email or Slack, and a weekly or monthly report.
 * **Limit fast or large changes.** Set how many items, how big a price change and how many changes in 10 minutes.
 * **Get warned about hidden instructions.** Reviews, comments and messages are checked before the AI reads them.
@@ -49,22 +49,23 @@ https://www.youtube.com/watch?v=IDAZMM6Oefg
 
 = The Security Layer, Included Free =
 
-An AI app with your admin login can do everything you can. An agent can do only what you allow:
+An AI app with your admin login can do everything you can. An agent can do only what you allow. Think of it as AI guardrails for your WordPress site, or simple AI governance for a small team:
 
 * **Its own identity.** The AI connects as the agent, never as you. No shared passwords.
 * **Permissions for each tool.** Every tool is marked View, Change or Delete.
-* **Delete is locked.** It stays off until you switch it on, and it only moves content to the trash.
+* **Delete is locked.** It stays off until you switch it on, and the plugin's own delete tools only move content to the trash.
 * **Drafts first.** New posts and pages are saved as drafts unless the agent asks to publish.
 * **Customer details can be hidden.** One switch masks names, emails, phone numbers and addresses.
-* **No access to users, plugins or site code.** The agent cannot change its own permissions either.
+* **No tools to change users, plugins or site code.** The built-in tools can read your user list and the names of your active plugins, and you can switch both off. The agent cannot change its own permissions either.
+* **See what it did.** The Activity Log shows the last 7 days: what was done, refused or failed.
 * **Off in one click.** Revoke the agent and its token and sign-ins stop working at once.
 * **Private by default.** Nothing about your site is sent to Zorem unless you opt in.
 
 = What Your AI Can Do =
 
 * **Content:** posts, pages, categories, tags, media, menus, comments and custom post types.
-* **WooCommerce:** look up orders and products, add order notes, change an order's status, and create or update products. Off until you turn it on.
-* **Answer from your own site:** the Website Brain gives the agent your store policies, the pages you pick and what your plugins do.
+* **WooCommerce:** look up orders and products, add order notes, change an order's status, and create, update or delete products. Off until you turn it on, and deleting also needs the Delete switch.
+* **Answer from your own site:** the Website Brain gives the agent your store policies, the pages you pick, facts you write in the Knowledgebase and what your plugins do.
 * **Follow your rules:** write one skill with your tone, rules and steps, and the AI receives it each time it connects.
 * **Use your other plugins:** any plugin that registers tools with the WordPress Abilities API appears on the Permissions page.
 
@@ -108,9 +109,9 @@ An AI app with your admin login can do everything you can. An agent can do only 
 
 This plugin sends no data about your site anywhere by default. It downloads messages from zorem.com, described under External services.
 
-**The agent you connect.** The agent reaches your site only through its MCP address, after you approve its sign-in or with the token you issued. What it receives is exactly what its permissions allow, and it goes to the app the agent runs in, such as Claude Desktop, and to that app's AI provider. Names, emails, phone numbers and addresses are masked when the agent does not act for the administrator, unless you turn masking off. Revoke the agent and nothing more is sent. The plugin keeps no log of the agent's calls.
+**The agent you connect.** The agent reaches your site only through its MCP address, after you approve its sign-in or with the token you issued. What it receives is exactly what its permissions allow, and it goes to the app the agent runs in, such as Claude Desktop, and to that app's AI provider. Names, emails, phone numbers and addresses are masked when the agent does not act for the administrator, unless you turn masking off. Revoke the agent and nothing more is sent. The Activity Log keeps the agent's calls for 7 days in your own database: the time, the agent and app, the tool, the result and the item's number. Names, emails, phone numbers, addresses, tokens and the content of requests are never saved in it. You can clear it or turn it off in Settings.
 
-**The Website Brain.** What the Website Brain knows is stored in its own tables in your database: copies of the pages and posts you choose (your published posts are read only after you switch that on), your WooCommerce settings (never prices, stock or orders), and facts read from your installed plugins' files. Secrets such as keys and passwords are redacted before an agent sees an entry. It is read only by the agent, within its permissions, and leaves your site only in the answers the agent receives. It is deleted on uninstall when "Delete all data when uninstalling" is on in Settings, unless Zorem Agents OS Pro or AI Shopping Assistant is still installed and using it.
+**The Website Brain.** What the Website Brain knows is stored in its own tables in your database: copies of the pages and posts you choose (your published posts are read only after you switch that on), your WooCommerce settings (never prices, stock or orders), and facts read from your installed plugins' files. Secrets such as keys and passwords are redacted before an agent sees an entry. Facts you write in the Knowledgebase are saved as private posts, and only the published ones reach the agent. What the Website Brain knows is read only by the agent, within its permissions, and leaves your site only in the answers the agent receives. It is deleted on uninstall when "Delete all data when uninstalling" is on in Settings, unless Zorem Agents OS Pro or AI Shopping Assistant is still installed and using it.
 
 == External services ==
 
@@ -120,7 +121,7 @@ That document belongs to the AI app's own publisher, not to Zorem, so the terms 
 
 **An AI provider you set up yourself (Website Brain AI drafts, off by default).** Only if you configure an AI provider in WordPress (for example an Anthropic or OpenAI key) and turn on AI drafts, offered alongside AI Shopping Assistant, does the Website Brain send a chosen plugin's documentation to that provider to draft a summary, which waits for your approval. That provider's terms apply, for example [Anthropic](https://www.anthropic.com/legal) or [OpenAI](https://openai.com/policies/).
 
-**Zorem usage tracking (off until you opt in).** On the plugin's screen you are asked once whether to share usage details with Zorem. If you press Skip, nothing is sent. If you opt in to emails, your site address and admin email address are sent to tracking.zorem.com, with one confirmation email sent to you. If you also opt in to usage data, a weekly report adds your WordPress, PHP, database and theme versions and basic server settings, your active plugins, your store's currency and country when WooCommerce is active, and whether three of this plugin's settings are on or off. Orders, sales, customers, tokens and anything the agent reads or does are never sent. [What we collect](https://www.zorem.com/plugins-usage-tracking/), [privacy policy](https://www.zorem.com/privacy-policy/).
+**Zorem usage tracking (off until you opt in).** On the plugin's screen you are asked once whether to share usage details with Zorem. If you press Skip, nothing is sent. If you choose either option, a weekly report sends your site address, admin email address and your email choice to tracking.zorem.com. If you opt in to emails, one confirmation email is sent to you; switching emails off later sends one last report, so that they stop. If you share usage data, the report adds your WordPress, PHP, database and theme versions and basic server settings, your active plugins, your store's currency and country when WooCommerce is active, and whether three of this plugin's settings are on or off. Orders, sales, customers, tokens and anything the agent reads or does are never sent. [What we collect](https://www.zorem.com/plugins-usage-tracking/), [privacy policy](https://www.zorem.com/privacy-policy/).
 
 **Messages from Zorem.** This plugin connects to zorem.com to show news, offers and important updates from Zorem in your WordPress admin.
 
@@ -167,17 +168,25 @@ MCP (Model Context Protocol) is the open standard AI apps use to work with other
 
 It is safer than sharing an admin login, because the AI can use only the tools you allow. No setting makes an AI free of mistakes, so start with View, keep Delete off, and add more when you need it. What the agent reads goes to your AI app and its AI provider.
 
+= How do I connect Claude to WordPress? =
+
+Open **Agents OS > Agent > Connect** and copy the agent's address. In Claude, go to Settings > Connectors > Add custom connector and paste it. Then approve the connection in the popup on your site. Your site needs HTTPS.
+
+= The app is connected, but it cannot see any tools. What should I do? =
+
+Update the plugin first, then check that the tools are allowed on the **Permissions** tab. In ChatGPT, open your site's connection and click **Refresh**, then start a new chat and select the connector there. If the tools are still missing, copy the diagnostics from the **Status** screen into a [support thread](https://wordpress.org/support/plugin/zorem-ai-agent-connector/).
+
 = Can the AI delete content or publish without asking? =
 
-Deleting works only after you switch on destructive abilities, and it only moves content to the trash. New posts and pages are drafts unless the agent asks to publish. With PRO you can hold each delete, cancel and refund for your approval.
+Deleting works only after you switch on destructive abilities, and the plugin's own delete tools only move content to the trash. New posts and pages are drafts unless the agent asks to publish. With PRO you can hold each delete, cancel and refund for your approval.
 
 = Can the AI see my customers' details? =
 
-Only through the tools you turn on. The Admin Assistant acts for you, so it sees real details until you switch on **Mask customer personal data** under **Access & safety**.
+It can see what its tools can read. WooCommerce orders stay off until you turn them on, but **See the user list** is on when the agent is first set up, and it shows names, emails and roles, including customers who have an account. Switch it off on the **Permissions** tab if the agent does not need it. The Admin Assistant acts for you, so it sees real details until you switch on **Mask customer personal data** under **Access & safety**.
 
 = Can I see what the AI did? =
 
-This plugin keeps no log. Changes show where WordPress records them, such as a post's revisions. [Zorem Agents OS Pro](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq) adds an Activity Log of every request and refusal.
+Yes. Open **Agents OS > Activity Log** to see the last 7 days: what the agent did, with which app, and what it was refused and why. Customer details are never saved in it. [Zorem Agents OS Pro](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq) keeps a longer history with the full request and reply, CSV export and alerts.
 
 = Does it work without WooCommerce? =
 
@@ -189,7 +198,7 @@ It is built on the WordPress Abilities API, which starts with WordPress 6.9.
 
 = What does Zorem Agents OS Pro add? =
 
-More than one agent, approvals before risky actions, the Activity Log, alerts and reports, change limits, ready-made agents, store reports, and tools for publishing, SEO, plugins and site building. [Compare on zorem.com](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq).
+More than one agent, approvals before risky actions, a longer Activity Log, alerts and reports, change limits, ready-made agents, store reports, and tools for publishing, SEO, plugins and site building. [Compare on zorem.com](https://www.zorem.com/product/agents-os/?utm_source=zorem-agents-os&utm_medium=wp-org-readme&utm_campaign=go-pro&utm_content=faq).
 
 == Upgrade Notice ==
 
@@ -203,6 +212,23 @@ AI apps now see permission changes without reconnecting. Also fixes some WordPre
 The plugin is now called Zorem Agents OS. Your agent, token, MCP address and permissions are unchanged. Also fixes a fatal error on servers without mbstring.
 
 == Changelog ==
+
+= 2.1 =
+* New: Activity Log. See what your agent did in the last 7 days: the tool, the app, the result and why something was refused. Customer details are never saved, and you can turn it off in Settings.
+* New: Knowledgebase. Write facts about your business, and your agent uses them in its answers. Drafts stay private.
+* New: Settings > Zorem Data Sharing, one place to change what you share with Zorem.
+* Improvement: the "Other content" tools now also need the matching Posts or Pages permission. If your agent stops seeing some content, check its Permissions tab.
+* Improvement: taking any published or scheduled item offline, pages included, now needs the Delete switch.
+* Improvement: tools from other plugins that delete, cancel or refund now need the Delete switch.
+* Improvement: more customer details are masked, including full names.
+* Improvement: an agent's end date now lasts until the end of that day in your store's time zone.
+* Improvement: the Connect page warns you when connections are off or the agent has expired.
+* Fix: Security: agents can no longer read custom fields or comments of password-protected items.
+* Fix: some desktop apps could not sign in, or lost their connection after a short outage.
+* Fix: an error when connecting on sites with a security plugin such as Wordfence.
+* Fix: ChatGPT could connect but show no tools.
+* Fix: find and replace no longer breaks a block's settings.
+* Fix: titles reach the AI as you typed them, without codes such as &#8217;.
 
 = 2.0 =
 * New: Quick start, a short guide in five steps to set up your agent and connect Claude or ChatGPT. Open it any time from the top of the Agents OS screens.

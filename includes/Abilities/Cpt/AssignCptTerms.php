@@ -11,9 +11,9 @@ namespace AiAgentOs\Abilities\Cpt;
 
 defined( 'ABSPATH' ) || exit;
 
-use AiAgentOs\Abilities\Support\Access;
-
 use AiAgentOs\Abilities\Content\AssignPostTerms;
+use AiAgentOs\Abilities\Support\Access;
+use AiAgentOs\Abilities\Support\OwnTools;
 use AiAgentOs\Abilities\Support\PostReader;
 use AiAgentOs\Abilities\Support\Schema;
 use AiAgentOs\Governance\RiskClassifier;
@@ -54,6 +54,9 @@ final class AssignCptTerms {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function execute( $input = null ) {
-		return AssignPostTerms::assign( is_array( $input ) ? $input : array(), array() );
+		$input   = is_array( $input ) ? $input : array();
+		$refused = OwnTools::refusal_for( absint( $input['id'] ?? 0 ), OwnTools::TERMS );
+
+		return null !== $refused ? $refused : AssignPostTerms::assign( $input, array() );
 	}
 }

@@ -125,10 +125,14 @@ final class CimdFetcher {
 			return $this->refuse( $failure );
 		}
 
+		if ( is_array( $failure ) && isset( $failure['outage'] ) ) {
+			return $this->outage( (string) $failure['outage'] );
+		}
+
 		$target = $this->check_url( $url );
 
 		if ( is_wp_error( $target ) ) {
-			set_transient( $failure_key, $target->get_error_message(), self::FAILURE_TTL );
+			set_transient( $failure_key, self::kept_failure( $target ), self::FAILURE_TTL );
 
 			return $target;
 		}
@@ -136,7 +140,7 @@ final class CimdFetcher {
 		$document = $this->request( $url, $target['host'], $target['ip'] );
 
 		if ( is_wp_error( $document ) ) {
-			set_transient( $failure_key, $document->get_error_message(), self::FAILURE_TTL );
+			set_transient( $failure_key, self::kept_failure( $document ), self::FAILURE_TTL );
 
 			return $document;
 		}
@@ -186,7 +190,7 @@ final class CimdFetcher {
 		$addresses = $this->resolve( $host );
 
 		if ( array() === $addresses ) {
-			return $this->refuse( __( 'The client metadata address does not resolve.', 'zorem-ai-agent-connector' ) );
+			return $this->outage( __( 'The client metadata address does not resolve.', 'zorem-ai-agent-connector' ) );
 		}
 
 		foreach ( $addresses as $ip ) {
@@ -352,10 +356,16 @@ final class CimdFetcher {
 		}
 
 		if ( is_wp_error( $response ) ) {
-			return $this->refuse( __( 'The client metadata document could not be fetched.', 'zorem-ai-agent-connector' ) );
+			return $this->outage( __( 'The client metadata document could not be fetched.', 'zorem-ai-agent-connector' ) );
 		}
 
-		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+		$code = (int) wp_remote_retrieve_response_code( $response );
+
+		if ( 429 === $code || $code >= 500 ) {
+			return $this->outage( __( 'The client metadata address is not answering right now.', 'zorem-ai-agent-connector' ) );
+		}
+
+		if ( 200 !== $code ) {
 			return $this->refuse( __( 'The client metadata address did not answer with a document.', 'zorem-ai-agent-connector' ) );
 		}
 
@@ -390,7 +400,37 @@ final class CimdFetcher {
 	}
 
 	/**
-	 * The refusal every failure here maps to.
+	 * Whether an error means the app's own server could not be reached, not that the app is wrong.
+	 *
+	 * @param \WP_Error $error An error from fetch().
+	 */
+	public static function is_outage( \WP_Error $error ): bool {
+		$data = $error->get_error_data();
+
+		return is_array( $data ) && ! empty( $data['outage'] );
+	}
+
+	/**
+	 * What to remember of a failure, so its kind survives as well as its message.
+	 *
+	 * @param \WP_Error $error The failure.
+	 * @return string|array{outage: string}
+	 */
+	private static function kept_failure( \WP_Error $error ) {
+		return self::is_outage( $error ) ? array( 'outage' => $error->get_error_message() ) : $error->get_error_message();
+	}
+
+	/**
+	 * A failure of the app's own server or its name lookup: worth trying again soon.
+	 *
+	 * @param string $why Detail for the consent screen.
+	 */
+	private function outage( string $why ): \WP_Error {
+		return new \WP_Error( 'ai_agent_os_oauth_invalid_client', $why, array( 'outage' => true ) );
+	}
+
+	/**
+	 * The refusal every other failure here maps to.
 	 *
 	 * @param string $why Detail for the consent screen.
 	 */

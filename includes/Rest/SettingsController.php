@@ -92,9 +92,13 @@ final class SettingsController extends AbstractAdminController {
 	/**
 	 * Write settings. Unknown keys are ignored; values are sanitised by type.
 	 *
+	 * An on/off setting takes only on or off: anything else (`"maybe"`, `[]`)
+	 * was read as on, and one of these switches opens the MCP address.
+	 *
 	 * @param \WP_REST_Request $request The request.
+	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function update_settings( \WP_REST_Request $request ): \WP_REST_Response {
+	public function update_settings( \WP_REST_Request $request ) {
 		/**
 		 * Settings.
 		 *
@@ -104,6 +108,16 @@ final class SettingsController extends AbstractAdminController {
 
 		$params = $request->get_json_params();
 		$params = is_array( $params ) ? $params : $request->get_body_params();
+
+		foreach ( Settings::defaults() as $key => $default_value ) {
+			if ( is_bool( $default_value ) && array_key_exists( $key, (array) $params ) && ! rest_is_boolean( $params[ $key ] ) ) {
+				return $this->error(
+					'ai_agent_os_invalid_setting',
+					/* translators: %s: setting name. */
+					sprintf( __( 'The setting %s can only be on or off.', 'zorem-ai-agent-connector' ), $key )
+				);
+			}
+		}
 
 		return rest_ensure_response( array( 'settings' => $settings->update( (array) $params ) ) );
 	}

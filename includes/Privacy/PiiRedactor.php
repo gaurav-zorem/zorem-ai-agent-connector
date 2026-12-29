@@ -229,7 +229,50 @@ final class PiiRedactor {
 		}
 
 		// Address parts are masked anywhere in a covered result; elsewhere only under a customer or address key.
-		return $this->redact_value( $result, $this->covered->is_covered( $ability_name ) );
+		$result = $this->redact_value( $result, $this->covered->is_covered( $ability_name ) );
+
+		return 'core/users-query' === $ability_name && is_array( $result ) ? $this->mask_profiles( $result ) : $result;
+	}
+
+	/**
+	 * Mask what names a person in WordPress's own user list.
+	 *
+	 * Its keys (`name`, `slug`, `link`) are ordinary words elsewhere, so they are
+	 * not in the field list. The address of the author page holds the user's
+	 * name and the avatar's holds a hash of the email; both must stay an
+	 * address or null to pass the ability's output schema.
+	 *
+	 * @param array<mixed, mixed> $result The ability's result.
+	 * @return array<mixed, mixed>
+	 */
+	private function mask_profiles( array $result ): array {
+		if ( ! isset( $result['users'] ) || ! is_array( $result['users'] ) ) {
+			return $result;
+		}
+
+		foreach ( $result['users'] as $index => $user ) {
+			if ( ! is_array( $user ) ) {
+				continue;
+			}
+
+			foreach ( array( 'name', 'slug', 'url', 'description' ) as $key ) {
+				if ( isset( $user[ $key ] ) ) {
+					$user[ $key ] = $this->mask_scalar( $user[ $key ] );
+				}
+			}
+
+			if ( isset( $user['link'] ) ) {
+				$user['link'] = home_url( '/' );
+			}
+
+			if ( isset( $user['avatar_urls'] ) && is_array( $user['avatar_urls'] ) ) {
+				$user['avatar_urls'] = array_fill_keys( array_keys( $user['avatar_urls'] ), null );
+			}
+
+			$result['users'][ $index ] = $user;
+		}
+
+		return $result;
 	}
 
 	/**

@@ -67,17 +67,10 @@ final class CredentialStore {
 	public function store( string $provider, string $key, int $user_id ) {
 		$provider = sanitize_key( $provider );
 		$key      = trim( $key );
+		$refused  = $this->refuses( $provider, $key );
 
-		if ( ! in_array( $provider, ProviderResolver::known_providers(), true ) ) {
-			return new \WP_Error( 'zorem_agent_brain_ai_unknown_provider', __( 'Unknown AI provider.', 'zorem-ai-agent-connector' ) );
-		}
-
-		if ( '' === $key || strlen( $key ) > 512 || 1 !== preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
-			return new \WP_Error( 'zorem_agent_brain_ai_invalid_key', __( 'That does not look like an API key.', 'zorem-ai-agent-connector' ) );
-		}
-
-		if ( ! $this->consent->recorded() ) {
-			return new \WP_Error( 'zorem_agent_brain_ai_consent_required', __( 'Storing a key in the database needs your acknowledgement of what that protection does and does not cover.', 'zorem-ai-agent-connector' ) );
+		if ( null !== $refused ) {
+			return $refused;
 		}
 
 		$sealed = SecretBox::seal( $key, self::CONTEXT );
@@ -98,6 +91,28 @@ final class CredentialStore {
 		update_option( self::KEYS_OPTION, $all, false );
 
 		return true;
+	}
+
+	/**
+	 * Why a key may not be stored, before any provider is asked about it; null when it may.
+	 *
+	 * @param string $provider Provider id.
+	 * @param string $key      The key, trimmed.
+	 */
+	public function refuses( string $provider, string $key ): ?\WP_Error {
+		if ( ! in_array( $provider, ProviderResolver::known_providers(), true ) ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_unknown_provider', __( 'Unknown AI provider.', 'zorem-ai-agent-connector' ) );
+		}
+
+		if ( '' === $key || strlen( $key ) > 512 || 1 !== preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_invalid_key', __( 'That does not look like an API key.', 'zorem-ai-agent-connector' ) );
+		}
+
+		if ( ! $this->consent->recorded() ) {
+			return new \WP_Error( 'zorem_agent_brain_ai_consent_required', __( 'Storing a key in the database needs your acknowledgement of what that protection does and does not cover.', 'zorem-ai-agent-connector' ) );
+		}
+
+		return null;
 	}
 
 	/**

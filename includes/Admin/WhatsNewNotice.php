@@ -51,6 +51,11 @@ final class WhatsNewNotice {
 	 */
 	public static function highlights( string $version ): array {
 		$news = array(
+			'2.1' => array(
+				__( 'Activity Log: see what your agent did in the last 7 days', 'zorem-ai-agent-connector' ),
+				__( 'Knowledgebase: write facts for your agent to use in its answers', 'zorem-ai-agent-connector' ),
+				__( 'Safer permissions, and fixes for connecting ChatGPT and desktop apps', 'zorem-ai-agent-connector' ),
+			),
 			'2.0' => array(
 				__( 'Quick start: set up your agent and connect Claude or ChatGPT in five steps', 'zorem-ai-agent-connector' ),
 				__( 'The approval popup shows which site you are connecting', 'zorem-ai-agent-connector' ),
@@ -159,7 +164,7 @@ final class WhatsNewNotice {
 				</ul>
 				<p class="zui-pnotice__text aaos-whatsnew__pro">
 					<strong><?php esc_html_e( 'Zorem Agents OS Pro adds:', 'zorem-ai-agent-connector' ); ?></strong>
-					<?php esc_html_e( 'unlimited agents and skills, the Activity Log, email and Slack alerts, and approvals.', 'zorem-ai-agent-connector' ); ?>
+					<?php esc_html_e( 'unlimited agents and skills, up to a year of Activity Log history, email and Slack alerts, and approvals.', 'zorem-ai-agent-connector' ); ?>
 				</p>
 				<div class="zui-pnotice__actions">
 					<a class="zui-pnotice__btn" href="<?php echo esc_url( admin_url( 'admin.php?page=' . AdminMenu::MENU_SLUG ) ); ?>"><?php esc_html_e( 'Open Agents OS', 'zorem-ai-agent-connector' ); ?></a>

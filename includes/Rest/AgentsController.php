@@ -335,16 +335,33 @@ final class AgentsController extends AbstractAdminController {
 			if ( empty( $expires ) ) {
 				$data['expires_at'] = null;
 			} else {
-				$timestamp = strtotime( (string) $expires );
+				$timestamp = self::expiry_timestamp( $expires );
 
-				if ( false === $timestamp ) {
+				if ( null === $timestamp ) {
 					return $this->error(
 						'ai_agent_os_invalid_expiry',
 						__( 'That expiry date could not be understood.', 'zorem-ai-agent-connector' )
 					);
 				}
 
-				$data['expires_at'] = gmdate( 'Y-m-d H:i:s', $timestamp );
+				/*
+				 * The form sends its date with every save. One that is not
+				 * changed is left as stored, so an expired agent's other
+				 * settings can still be saved.
+				 */
+				$stored    = strtotime( (string) $agent->get_expires_at() . ' UTC' );
+				$unchanged = null !== $agent->get_expires_at() && false !== $stored && wp_date( 'Y-m-d', $stored ) === $expires;
+
+				if ( ! $unchanged ) {
+					if ( $timestamp <= time() ) {
+						return $this->error(
+							'ai_agent_os_past_expiry',
+							__( 'That expiry date has already passed. Choose today or a later date, or clear it.', 'zorem-ai-agent-connector' )
+						);
+					}
+
+					$data['expires_at'] = gmdate( 'Y-m-d H:i:s', $timestamp );
+				}
 			}
 		}
 
@@ -387,6 +404,30 @@ final class AgentsController extends AbstractAdminController {
 		$updated = $agents->get();
 
 		return rest_ensure_response( $updated instanceof Agent ? $updated->to_array() : array() );
+	}
+
+	/**
+	 * When an expiry date takes effect, or null when it cannot be read.
+	 *
+	 * A date on its own means that whole day on the store's clock ("stops
+	 * working after this date"), not midnight UTC at its start.
+	 *
+	 * @param mixed $expires Date, or date and time, as sent.
+	 */
+	private static function expiry_timestamp( $expires ): ?int {
+		if ( ! is_string( $expires ) ) {
+			return null;
+		}
+
+		if ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $expires, $parts ) ) {
+			return checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] )
+				? ( new \DateTimeImmutable( $expires . ' 23:59:59', wp_timezone() ) )->getTimestamp()
+				: null;
+		}
+
+		$timestamp = strtotime( $expires );
+
+		return false === $timestamp ? null : $timestamp;
 	}
 
 	/**

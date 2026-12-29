@@ -25,10 +25,10 @@ use AiAgentOs\Auth\AgentContext;
  * passed through wp_kses_post(), and the agent never holds `unfiltered_html`, so
  * WordPress filters it again on save.
  *
- * Taking a published blog post off the site is destructive, as in AI Agent OS
+ * Taking a published item off the site is destructive, as in AI Agent OS
  * PRO (where unpublish-post is destructive): through here it needs the agent's
- * destructive switch on. This holds for every caller, the custom post type
- * abilities included. Publishing stays an ordinary change, as PRO's
+ * destructive switch on. This holds for every caller and every post type, a
+ * page as much as a blog post. Publishing stays an ordinary change, as PRO's
  * publish-post is.
  */
 final class PostWriter {
@@ -225,7 +225,7 @@ final class PostWriter {
 			return self::forbidden();
 		}
 
-		$refused = self::unpublishing_refusal( $type, $postarr, $current );
+		$refused = self::unpublishing_refusal( $postarr, $current );
 
 		if ( null !== $refused ) {
 			return $refused;
@@ -263,18 +263,17 @@ final class PostWriter {
 	}
 
 	/**
-	 * Why this write may not take a published blog post off the site, or null when it may.
+	 * Why this write may not take a published item off the site, or null when it may.
 	 *
-	 * Moving a published or scheduled post to another status is destructive
+	 * Moving a published or scheduled item to another status is destructive
 	 * (PRO's unpublish-post), so the agent needs its destructive switch on.
 	 * Without an agent (a person's own call) nothing is refused here.
 	 *
-	 * @param \WP_Post_Type        $type    The item's post type.
 	 * @param array<string, mixed> $postarr The fields about to be saved.
 	 * @param \WP_Post|null        $current The item being updated, or null.
 	 */
-	private static function unpublishing_refusal( \WP_Post_Type $type, array $postarr, ?\WP_Post $current ): ?\WP_Error {
-		if ( 'post' !== $type->name || ! $current instanceof \WP_Post || ! isset( $postarr['post_status'] ) ) {
+	private static function unpublishing_refusal( array $postarr, ?\WP_Post $current ): ?\WP_Error {
+		if ( ! $current instanceof \WP_Post || ! isset( $postarr['post_status'] ) ) {
 			return null;
 		}
 
@@ -293,7 +292,7 @@ final class PostWriter {
 
 		return new \WP_Error(
 			'ai_agent_os_unpublish_destructive',
-			__( 'This post is published or scheduled. Taking it off the site is a destructive change: turn on destructive actions for this agent, or change it in WP Admin.', 'zorem-ai-agent-connector' ),
+			__( 'This item is published or scheduled. Taking it off the site is a destructive change: turn on destructive actions for this agent, or change it in WP Admin.', 'zorem-ai-agent-connector' ),
 			array( 'status' => 403 )
 		);
 	}
@@ -337,7 +336,29 @@ final class PostWriter {
 
 		$post = get_post( $id );
 
-		return $post instanceof \WP_Post ? PostProjection::full( $post ) : new \WP_Error( 'ai_agent_os_save_failed', __( 'WordPress did not save the item.', 'zorem-ai-agent-connector' ), array( 'status' => 500 ) );
+		if ( ! $post instanceof \WP_Post ) {
+			return new \WP_Error( 'ai_agent_os_save_failed', __( 'WordPress did not save the item.', 'zorem-ai-agent-connector' ), array( 'status' => 500 ) );
+		}
+
+		$result = PostProjection::full( $post );
+
+		// The markup filter works silently, so the agent is told what it asked for was not all saved.
+		if ( isset( $input['content'] ) && self::loses_markup( (string) $input['content'] ) ) {
+			$result['notice'] = __( 'Some markup in the content was not saved, because agents may not add it (such as embeds, scripts, forms or SVG). Tell the user; a person can add it in WP Admin.', 'zorem-ai-agent-connector' );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Whether the markup filter removes any element or attribute from this content.
+	 *
+	 * @param string $content Content as sent.
+	 */
+	private static function loses_markup( string $content ): bool {
+		$content = mb_substr( $content, 0, self::CONTENT_MAX );
+
+		return BlockMarkup::elements( wp_kses_post( $content ) ) !== BlockMarkup::elements( $content );
 	}
 
 	/**

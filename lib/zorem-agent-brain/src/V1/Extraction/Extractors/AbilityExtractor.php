@@ -12,6 +12,7 @@ namespace ZoremAgentBrain\V1\Extraction\Extractors;
 use ZoremAgentBrain\V1\Extraction\AbilityRisk;
 use ZoremAgentBrain\V1\Extraction\ExtractionContext;
 use ZoremAgentBrain\V1\Extraction\ExtractorInterface;
+use ZoremAgentBrain\V1\Extraction\PluginAttributionResolver;
 use ZoremAgentBrain\V1\Extraction\Provenance;
 use ZoremAgentBrain\V1\Store\KnowledgeEntry;
 
@@ -319,7 +320,8 @@ final class AbilityExtractor implements ExtractorInterface {
 			 */
 			$ability = function_exists( 'wp_has_ability' ) && wp_has_ability( (string) $name ) ? wp_get_ability( (string) $name ) : null;
 
-			if ( $ability instanceof \WP_Ability ) {
+			// Asked here too: this is where a label becomes text agents read.
+			if ( $ability instanceof \WP_Ability && ! PluginAttributionResolver::is_resource( $ability ) ) {
 				$abilities[] = $ability;
 			}
 		}

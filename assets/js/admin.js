@@ -117,6 +117,32 @@
 
 	api.say = say;
 
+	/**
+	 * Show a word ("Copied") on a label for two seconds, then its own text again.
+	 *
+	 * The label's own text is remembered from the first click: read again on a
+	 * second click inside the two seconds, it is "Copied", which then stayed.
+	 *
+	 * @param {jQuery} $label The label.
+	 * @param {string} text   What to show.
+	 */
+	function flash( $label, text ) {
+		if ( undefined === $label.data( 'aaosOwnText' ) ) {
+			$label.data( 'aaosOwnText', $label.text() );
+		}
+
+		window.clearTimeout( $label.data( 'aaosTimer' ) );
+		$label.text( text ).data(
+			'aaosTimer',
+			window.setTimeout( function () {
+				$label.text( $label.data( 'aaosOwnText' ) ).removeData( 'aaosOwnText' );
+			}, 2000 )
+		);
+	}
+
+	api.flash = flash;
+	api.markDirty = markDirty;
+
 	window.aiAgentOsAdmin = api;
 
 	/**
@@ -206,6 +232,10 @@
 		).toLowerCase();
 		let baseline = JSON.stringify( readForm( form ) );
 
+		// Read once: during a second save the label can still say "Saved".
+		const previous = $save.first().find( '.zui-savebtn__label' ).text();
+		let savedTimer = 0;
+
 		function refresh() {
 			const dirty = JSON.stringify( readForm( form ) ) !== baseline;
 			$save.prop( 'disabled', ! dirty );
@@ -217,8 +247,8 @@
 		$save.on( 'click', function () {
 			const $button = $( this );
 			const $label = $button.find( '.zui-savebtn__label' );
-			const previous = $label.text();
 
+			window.clearTimeout( savedTimer );
 			$button.prop( 'disabled', true ).addClass( 'is-saving' );
 			$label.text( settings.i18n.saving );
 
@@ -271,7 +301,7 @@
 					} );
 
 					$label.text( settings.i18n.saved );
-					window.setTimeout( function () {
+					savedTimer = window.setTimeout( function () {
 						$label.text( previous );
 					}, 2000 );
 
@@ -295,6 +325,9 @@
 					 */
 					baseline = JSON.stringify( readForm( form ) );
 					refresh();
+
+					// Other tabs on this page show some of these settings.
+					$( document ).trigger( 'aaos:settings-saved', [ saved ] );
 				} )
 				.fail( function ( error ) {
 					$label.text( previous );
@@ -558,6 +591,9 @@
 			// The agent's Connection section became Connect (old links and bookmarks).
 			if ( 'connection' === wanted ) {
 				wanted = 'connect';
+			} else if ( 'knowledge' === wanted ) {
+				// Every agent reads the whole Knowledgebase now.
+				wanted = 'permissions';
 			}
 
 			// Matched by comparing the attribute, never by building a selector from the address bar (a stray quote would throw).
@@ -620,6 +656,41 @@
 			restoreSection();
 		} );
 	}
+
+	/*
+	 * Keep a help bubble on the screen. ZUI centres it on its icon, so near an
+	 * edge (on a phone, most of them) part of it was cut off. It is moved
+	 * sideways by what is missing, and its arrow back by the same.
+	 */
+	$( document ).on( 'mouseenter focusin', '.zui-scope .zui-tooltip', function () {
+		const bubble = this.querySelector( '.zui-tooltip__bubble' );
+
+		if ( ! bubble ) {
+			return;
+		}
+
+		const arrow = bubble.querySelector( '.zui-tooltip__arrow' );
+		const content = document.getElementById( 'wpcontent' );
+
+		bubble.style.translate = '';
+
+		const box = bubble.getBoundingClientRect();
+		const min = ( content ? content.getBoundingClientRect().left : 0 ) + 8;
+		const max = document.documentElement.clientWidth - 8;
+		let shift = 0;
+
+		if ( box.left < min ) {
+			shift = min - box.left;
+		} else if ( box.right > max ) {
+			shift = max - box.right;
+		}
+
+		bubble.style.translate = shift ? shift + 'px 0' : '';
+
+		if ( arrow ) {
+			arrow.style.translate = shift ? -shift + 'px 0' : '';
+		}
+	} );
 
 	$( function () {
 		bindNavigationState();
@@ -781,7 +852,6 @@
 				const payload = window.aiAgentOsDiagnostics || '{}';
 				const $button = $( this );
 				const $label = $button.find( 'span' );
-				const previous = $label.text();
 
 				/*
 				 * `navigator.clipboard` needs a secure context, which a local dev
@@ -790,10 +860,7 @@
 				 * exactly the installs most likely to need a support ticket.
 				 */
 				const done = function () {
-					$label.text( settings.i18n.copied || 'Copied' );
-					window.setTimeout( function () {
-						$label.text( previous );
-					}, 2000 );
+					flash( $label, settings.i18n.copied || 'Copied' );
 
 					/*
 					 * A snackbar as well as the label.

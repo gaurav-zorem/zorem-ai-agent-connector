@@ -15,14 +15,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/locked.php';
-require_once __DIR__ . '/app-label.php';
-
-/**
- * Permission repository.
- *
- * @var \AiAgentOs\Governance\PermissionRepository $ai_agent_os_perms
- */
-$ai_agent_os_perms = ai_agent_os_service( \AiAgentOs\Governance\PermissionRepository::class );
+require_once __DIR__ . '/agent-status.php';
 
 /**
  * Customer data exposure.
@@ -33,35 +26,17 @@ $ai_agent_os_exposure = ai_agent_os_service( \AiAgentOs\Privacy\CustomerDataExpo
 
 $ai_agent_os_id    = $ai_agent_os_agent->get_id();
 $ai_agent_os_name  = $ai_agent_os_agent->get_name();
-$ai_agent_os_tools = (int) ( $ai_agent_os_perms->count_grants( $ai_agent_os_id )['total'] ?? 0 );
+$ai_agent_os_tools = array_sum( \AiAgentOs\Abilities\Agents\GetAgentPermissions::counts( $ai_agent_os_id ) );
 $ai_agent_os_data  = $ai_agent_os_exposure->describe( $ai_agent_os_id, $ai_agent_os_agent->masks_pii() );
 
-// Every app signed in as the agent now, newest first, without repeats.
-$ai_agent_os_apps = array();
-
-foreach ( (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_id ] ?? array() ) as $ai_agent_os_grant ) {
-	$ai_agent_os_apps[] = ai_agent_os_app_label( (string) $ai_agent_os_grant['client_id'] );
-}
-
-$ai_agent_os_apps = array_values( array_unique( $ai_agent_os_apps ) );
-
-// Connected, not connected, or why it cannot connect: the one thing this column needs to say.
-if ( ! $ai_agent_os_agent->is_active() ) {
-	$ai_agent_os_status = array(
-		'key'   => 'revoked' === $ai_agent_os_agent->get_status() ? 'revoked' : 'expired',
-		'label' => 'revoked' === $ai_agent_os_agent->get_status() ? __( 'Revoked', 'zorem-ai-agent-connector' ) : __( 'Not active', 'zorem-ai-agent-connector' ),
-	);
-} elseif ( array() !== $ai_agent_os_apps || null !== $ai_agent_os_agent->get_token_last_used_at() ) {
-	$ai_agent_os_status = array(
-		'key'   => 'connected',
-		'label' => __( 'Connected', 'zorem-ai-agent-connector' ),
-	);
-} else {
-	$ai_agent_os_status = array(
-		'key'   => 'idle',
-		'label' => __( 'Not connected', 'zorem-ai-agent-connector' ),
-	);
-}
+// Status and apps, as in the agent's header; the same helpers, so the two never disagree.
+$ai_agent_os_token_apps = ai_agent_os_recent_token_apps( $ai_agent_os_agent );
+$ai_agent_os_signed     = (array) ( ai_agent_os_service( \AiAgentOs\OAuth\OAuthStore::class )->signed_in_apps()[ $ai_agent_os_id ] ?? array() );
+$ai_agent_os_status     = ai_agent_os_agent_status(
+	$ai_agent_os_agent,
+	array() !== $ai_agent_os_signed ? array( $ai_agent_os_id => true ) : array(),
+	$ai_agent_os_token_apps
+);
 
 $ai_agent_os_detail_url = add_query_arg(
 	array(
@@ -130,7 +105,8 @@ $ai_agent_os_detail_url = add_query_arg(
 								</td>
 								<td class="aaos-atable__muted"><?php echo esc_html( \AiAgentOs\Agents\Agent::acts_for_label( $ai_agent_os_agent->get_acts_for() ) ); ?></td>
 								<td>
-									<span class="aaos-pill aaos-pill--<?php echo esc_attr( $ai_agent_os_status['key'] ); ?>">
+									<?php // A plain title, not the header's tooltip bubble: the table scrolls sideways and would cut the bubble off. ?>
+									<span class="aaos-pill aaos-pill--<?php echo esc_attr( $ai_agent_os_status['key'] ); ?>" title="<?php echo esc_attr( $ai_agent_os_status['title'] ); ?>">
 										<span class="aaos-pill__dot" aria-hidden="true"></span>
 										<?php echo esc_html( $ai_agent_os_status['label'] ); ?>
 									</span>
@@ -139,18 +115,7 @@ $ai_agent_os_detail_url = add_query_arg(
 									<?php endif; ?>
 								</td>
 								<td>
-									<?php if ( array() === $ai_agent_os_apps ) : ?>
-										<span class="aaos-appchips__none">—</span>
-									<?php else : ?>
-										<span class="aaos-appchips">
-											<?php foreach ( $ai_agent_os_apps as $ai_agent_os_app ) : ?>
-												<span class="aaos-appchip aaos-appchip--<?php echo esc_attr( sanitize_html_class( strtolower( $ai_agent_os_app ) ) ); ?>">
-													<span class="aaos-appchip__dot" aria-hidden="true"></span>
-													<?php echo esc_html( $ai_agent_os_app ); ?>
-												</span>
-											<?php endforeach; ?>
-										</span>
-									<?php endif; ?>
+									<?php ai_agent_os_render_app_chips( $ai_agent_os_signed, $ai_agent_os_token_apps ); ?>
 								</td>
 								<td class="aaos-atable__mono">
 									<?php

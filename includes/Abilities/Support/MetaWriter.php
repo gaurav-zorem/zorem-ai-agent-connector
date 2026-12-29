@@ -11,7 +11,6 @@ namespace AiAgentOs\Abilities\Support;
 
 defined( 'ABSPATH' ) || exit;
 
-use AiAgentOs\Abilities\Site\SearchReplace;
 
 /**
  * The one meta write path, and the keys it will not touch.
@@ -84,7 +83,7 @@ final class MetaWriter {
 		if ( false !== strpos( $value, '<' ) && ! current_user_can( 'unfiltered_html' ) ) {
 			$clean = wp_kses_post( $value );
 
-			if ( SearchReplace::markup( $clean ) !== SearchReplace::markup( $value ) ) {
+			if ( BlockMarkup::elements( $clean ) !== BlockMarkup::elements( $value ) ) {
 				return new \WP_Error(
 					'ai_agent_os_markup_would_be_removed',
 					__( 'The value contains markup that agents may not save (such as a script, an embed or an event attribute). Use plain text or allowed HTML.', 'zorem-ai-agent-connector' ),

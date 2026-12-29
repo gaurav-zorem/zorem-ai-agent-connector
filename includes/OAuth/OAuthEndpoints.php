@@ -79,7 +79,7 @@ final class OAuthEndpoints {
 	 */
 	public static function resource( string $code = '' ): string {
 		if ( '' === $code ) {
-			return untrailingslashit( Routes::url() );
+			return untrailingslashit( self::early_rest_url( Routes::NAMESPACE . '/' . Routes::ROUTE ) );
 		}
 
 		return untrailingslashit( self::early_rest_url( Routes::NAMESPACE . '/' . AgentAddress::route( $code ) ) );

@@ -186,6 +186,8 @@ final class AgentContext {
 		self::$channel                  = '';
 		self::$credential_problem       = '';
 		self::$credential_problem_agent = 0;
+
+		\AiAgentOs\Audit\CallingApp::reset();
 	}
 
 	/**

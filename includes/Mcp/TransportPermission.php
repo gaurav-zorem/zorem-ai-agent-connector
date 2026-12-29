@@ -66,11 +66,6 @@ final class TransportPermission {
 	private ?string $refusal_logged_for = null;
 
 	/**
-	 * Most rows a minute for refusals with no agent behind them.
-	 */
-	private const ANONYMOUS_PER_MINUTE = 30;
-
-	/**
 	 * Constructor.
 	 *
 	 * @param ActivityRecorder $activity Audit trail.
@@ -160,41 +155,8 @@ final class TransportPermission {
 
 		$this->refusal_logged_for = $request_id;
 
-		// Kept whatever the throttle below decides: LastRefusal limits its own writes.
 		$this->last->record( $reason );
 
-		if ( null === $agent && ! self::anonymous_row_allowed( $reason ) ) {
-			return;
-		}
-
 		$this->activity->blocked( $agent, '', $reason, null, array( 'stage' => 'transport' ) );
-	}
-
-	/**
-	 * Whether a refusal with no agent behind it may write a row.
-	 *
-	 * Anyone can send a bad token, as fast as they like. One row per IP
-	 * address and reason per minute, and at most ANONYMOUS_PER_MINUTE rows a
-	 * minute for the site however many IP addresses there are, keeps the log
-	 * about the agent rather than about whoever is knocking. Per reason, so a
-	 * burst of one kind of refusal cannot hide another.
-	 *
-	 * @param string $reason Block reason code.
-	 */
-	private static function anonymous_row_allowed( string $reason ): bool {
-		$minute  = (int) floor( time() / MINUTE_IN_SECONDS );
-		$address = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$mine    = 'aaos_anon_' . md5( $address . '|' . $reason . '|' . $minute );
-		$site    = 'aaos_anon_site_' . $minute;
-		$count   = (int) get_transient( $site );
-
-		if ( false !== get_transient( $mine ) || $count >= self::ANONYMOUS_PER_MINUTE ) {
-			return false;
-		}
-
-		set_transient( $mine, 1, 2 * MINUTE_IN_SECONDS );
-		set_transient( $site, $count + 1, 2 * MINUTE_IN_SECONDS );
-
-		return true;
 	}
 }

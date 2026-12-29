@@ -265,6 +265,7 @@
 	justify-content: space-between;
 }
 
+.zui-scope .zorem-brain__cardhead > .zui-btn-secondary,
 .zui-scope .zorem-brain__cardhead > .zui-btn-primary {
 	flex: 0 0 auto;
 }
@@ -934,6 +935,21 @@
 	border-color: #abefc6;
 }
 
+.zui-scope .zorem-brain__conn.is-bad {
+	border-color: #fecdca;
+}
+
+.zui-scope .zorem-brain__connwhy {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--zui-text, #1f2937);
+}
+
+.zui-scope .zorem-brain__connwhy.is-bad {
+	color: #b42318;
+}
+
 .zui-scope .zorem-brain__connhead {
 	display: flex;
 	gap: 12px;
@@ -983,6 +999,12 @@
 	flex: 1 1 220px;
 	max-width: none;
 	min-width: 0;
+}
+
+/* WordPress stops every admin select at 25rem; in a wider row the arrow then sits outside the field. */
+.zui-scope .zorem-brain__connform .zui-select,
+.zui-scope .zorem-brain__modelform .zui-select {
+	max-width: none;
 }
 
 .zui-scope .zorem-brain__connform button,
@@ -1209,6 +1231,24 @@
 .zui-scope .zui-table-scroll:has(.zui-actions-menu:not([hidden])),
 .zui-scope .zui-card:has( > .zui-table-scroll:last-child ):has(.zui-actions-menu:not([hidden])) {
 	overflow: visible;
+}
+
+/* Entries: a long title or key wraps instead of making the table wider than its card. */
+.zui-scope .zui-table.zorem-brain__entries td {
+	white-space: normal;
+}
+
+.zui-scope .zui-table.zorem-brain__entries td:first-child {
+	overflow-wrap: anywhere;
+	min-width: 220px;
+}
+
+.zui-scope .zui-table.zorem-brain__entries th:first-child {
+	width: 45%;
+}
+
+.zui-scope .zui-table.zorem-brain__entries .zui-badge {
+	white-space: nowrap;
 }
 
 /* A disabled button looks disabled: ZUI's primary keeps its colour otherwise. */
